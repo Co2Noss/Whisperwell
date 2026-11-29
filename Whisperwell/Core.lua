@@ -4,6 +4,8 @@ ns.ADDON = addonName
 ns.AWAY_GAP = 900
 ns.DEFAULTS = {
     side = "right",
+    grow = "right",
+    flyout = "right",
     cardWidth = 280,
     cardHeight = 220,
     preview = true,
@@ -189,26 +191,56 @@ function ns.ToonKey(name)
     return base .. "-" .. realm
 end
 
+-- Name-Realm of this character, same shape WIM uses for a history slot.
+-- A secret unit id cannot be a saved key, so the name is preferred.
+function ns.PlayerKey()
+    local name, realm
+    if type(UnitFullName) == "function" then
+        name, realm = UnitFullName("player")
+    end
+    if not ns.Plain(name) or type(name) ~= "string" or name == "" then
+        name = UnitName("player")
+    end
+    if not ns.Plain(name) or type(name) ~= "string" or name == "" then
+        return ns.PlayerGUID()
+    end
+    if not ns.Plain(realm) or type(realm) ~= "string" or realm == "" then
+        realm = nil
+    end
+    if realm then
+        return ns.ToonKey(name .. "-" .. realm)
+    end
+    return ns.ToonKey(name)
+end
+
 function ns.Bucket()
-    local guid = ns.PlayerGUID()
-    if not guid then return nil end
+    ns.InitDB()
+    local id = ns.PlayerKey()
+    if not id then return nil end
     local chars = WhisperwellDB.chars
-    local bucket = chars[guid]
+    local bucket = chars[id]
     if type(bucket) ~= "table" then
         bucket = {}
-        chars[guid] = bucket
+        chars[id] = bucket
     end
     if type(bucket.convos) ~= "table" then
         bucket.convos = {}
     end
-    return bucket
+    return bucket, id
 end
 
 function ns.Save(c)
-    if not c or c.bn then return end
+    if not c or c.demo then return end
+    if c.bn and not ns.Plain(c.bn) then return end
     local bucket = ns.Bucket()
     if not bucket then return end
     bucket.convos[c.key] = c
+end
+
+function ns.SaveAll()
+    for _, c in pairs(ns.convos) do
+        ns.Save(c)
+    end
 end
 
 function ns.Get(key)
@@ -246,7 +278,7 @@ function ns.Note(c)
 end
 
 function ns.SetNote(c, text)
-    if not c or c.bn then return end
+    if not c or c.bn or c.demo then return end
     ns.InitDB()
     if type(text) ~= "string" or text == "" then
         WhisperwellDB.notes[c.name] = nil
@@ -261,13 +293,31 @@ function ns.DisplayName(c)
     if c.bn then
         return c.tag or "Battle.net"
     end
-    if type(Ambiguate) == "function" and type(c.name) == "string" then
-        return Ambiguate(c.name, "short")
+    local name = c.name
+    if type(name) ~= "string" or name == "" then
+        return ""
     end
-    return c.name or ""
+    local base, realm = string.match(name, "^([^%-]+)%-(.+)$")
+    if not base or not realm or realm == "" then
+        return name
+    end
+    local mine = ns.RealmToken(nil)
+    if mine ~= "" and ns.RealmToken(realm) == mine then
+        return base
+    end
+    return base .. "-" .. realm
 end
 
 function ns.ClassColor(class)
+    if type(class) == "string" and class ~= "" and C_ClassColor and C_ClassColor.GetClassColor then
+        local color = C_ClassColor.GetClassColor(class)
+        if color and color.GetRGB then
+            return color:GetRGB()
+        end
+        if color and color.r then
+            return color.r, color.g, color.b
+        end
+    end
     local colors = RAID_CLASS_COLORS
     local entry = colors and class and colors[class]
     if entry then
@@ -277,6 +327,35 @@ function ns.ClassColor(class)
         return ns.Accent()
     end
     return 12 / 255, 210 / 255, 157 / 255
+end
+
+function ns.ApplyClassIcon(tex, class)
+    if not tex then
+        return false
+    end
+    local atlas
+    if type(class) == "string" and class ~= "" and type(GetClassAtlas) == "function" then
+        local ok, result = pcall(GetClassAtlas, class)
+        if ok and type(result) == "string" and result ~= "" then
+            atlas = result
+        end
+    end
+    if atlas and tex.SetAtlas then
+        local ok = pcall(tex.SetAtlas, tex, atlas)
+        if ok then
+            tex:Show()
+            return true
+        end
+    end
+    local coords = CLASS_ICON_TCOORDS and type(class) == "string" and CLASS_ICON_TCOORDS[class]
+    if coords then
+        tex:SetTexture("Interface\\GLUES\\CHARACTERCREATE\\UI-CHARACTERCREATE-CLASSES")
+        tex:SetTexCoord(coords[1], coords[2], coords[3], coords[4])
+        tex:Show()
+        return true
+    end
+    tex:Hide()
+    return false
 end
 
 local function utf8Take(text, count)
@@ -358,6 +437,61 @@ function ns.ForgetLoose()
     ns.Fire(nil, "forget")
 end
 
+local demoGen = 0
+
+local DEMO_LINES = {
+    { name = "Liriel-Area52", class = "MAGE", text = "The well is open if you want a look." },
+    { name = "Thorn-Stormrage", class = "DRUID", text = "On my way. Two minutes." },
+    { name = "Vesper-MoonGuard", class = "WARLOCK", text = "Did you see that beam?" },
+    { name = "Kael-Silvermoon", class = "PALADIN", text = "Pin this one. I will be right there." },
+    { name = "Liriel-Area52", class = "MAGE", text = "Bring the spare key." },
+}
+
+function ns.ClearDemo()
+    demoGen = demoGen + 1
+    local any = false
+    local list = ns.List()
+    for i = 1, #list do
+        if list[i].demo then
+            any = true
+            ns.Forget(list[i], true)
+        end
+    end
+    if any then
+        ns.Fire(nil, "forget")
+    end
+    return any
+end
+
+function ns.PlayDemo()
+    ns.ClearDemo()
+    local gen = demoGen
+    local function step(i)
+        if gen ~= demoGen then
+            return
+        end
+        local line = DEMO_LINES[i]
+        if not line then
+            return
+        end
+        local key = "demo:" .. line.name
+        local c = ns.convos[key]
+        if not c then
+            c = { key = key, name = line.name, demo = true, msgs = {}, unread = 0 }
+            ns.convos[key] = c
+        end
+        c.class = line.class
+        ns.Add(c, line.text, false)
+        if i < #DEMO_LINES then
+            C_Timer.After(1.5, function()
+                step(i + 1)
+            end)
+        end
+    end
+    print("|cff0cd29fWhisperwell:|r Demo whispers are arriving beside the chat. Nothing is saved or sent.")
+    step(1)
+end
+
 function ns.Pin(c, on)
     if not c then return end
     c.pinned = on and true or nil
@@ -389,9 +523,14 @@ end
 local function trim()
     local list = ns.List()
     local keep = ns.Setting("maxConvos") or 30
-    for i = #list, keep + 1, -1 do
-        if not list[i].pinned then
-            ns.Forget(list[i], true)
+    local real = 0
+    for i = 1, #list do
+        local c = list[i]
+        if not c.demo then
+            real = real + 1
+            if real > keep and not c.pinned then
+                ns.Forget(c, true)
+            end
         end
     end
 end
@@ -424,24 +563,54 @@ function ns.Add(c, text, me)
     ns.Fire(c.key, me and "sent" or "heard")
 end
 
-function ns.Load()
-    local bucket = ns.Bucket()
-    if not bucket then return end
-    local list = {}
+local loadedId
+
+local function adoptBucket(bucket, list)
     for key, c in pairs(bucket.convos) do
-        if type(c) == "table" and type(c.msgs) == "table" and #c.msgs > 0 and type(c.name) == "string" then
-            if string.find(c.name, " ", 1, true) and not string.find(c.name, "-", 1, true) then
-                bucket.convos[key] = nil
+        local bnId = string.match(key, "^bn:(%d+)$")
+        local forever = type(c) == "table" and type(c.name) == "string"
+            and not bnId
+            and string.find(c.name, " ", 1, true)
+            and not string.find(c.name, "-", 1, true)
+        if type(c) == "table" and type(c.msgs) == "table" and #c.msgs > 0 and type(c.name) == "string" and not forever and not ns.convos[key] then
+            c.key = key
+            c.demo = nil
+            if bnId then
+                c.bn = tonumber(bnId)
             else
-                c.key = key
                 c.bn = nil
-                ns.convos[key] = c
-                list[#list + 1] = c
             end
-        else
+            ns.convos[key] = c
+            list[#list + 1] = c
+        elseif not ns.convos[key] then
             bucket.convos[key] = nil
         end
     end
+end
+
+function ns.Load()
+    local bucket, id = ns.Bucket()
+    if not bucket or not id or loadedId == id then return end
+    local chars = WhisperwellDB.chars
+    if loadedId and loadedId ~= id and type(chars[loadedId]) == "table" and type(chars[loadedId].convos) == "table" then
+        for key, c in pairs(chars[loadedId].convos) do
+            if bucket.convos[key] == nil then
+                bucket.convos[key] = c
+            end
+        end
+        chars[loadedId] = nil
+    end
+    local guid = ns.PlayerGUID()
+    if guid and guid ~= id and type(chars[guid]) == "table" and type(chars[guid].convos) == "table" then
+        for key, c in pairs(chars[guid].convos) do
+            if bucket.convos[key] == nil then
+                bucket.convos[key] = c
+            end
+        end
+        chars[guid] = nil
+    end
+    local list = {}
+    adoptBucket(bucket, list)
     table.sort(list, function(a, b)
         return (a.at or 0) < (b.at or 0)
     end)
@@ -449,6 +618,8 @@ function ns.Load()
         ns.seq = ns.seq + 1
         list[i].at = ns.seq
     end
+    loadedId = id
+    ns.SaveAll()
 end
 
 local function battleTag(id)
@@ -479,6 +650,10 @@ function ns.Send(c, text)
     end
     text = string.match(text, "^%s*(.-)%s*$")
     if not text or text == "" then
+        return false
+    end
+    if c.demo then
+        print("|cff0cd29fWhisperwell:|r That conversation is a demo. Nothing was sent.")
         return false
     end
     if ns.Locked() then
@@ -575,7 +750,7 @@ function ns.Listen()
 end
 
 function ns.Invite(c)
-    if not c or c.bn or type(c.name) ~= "string" then
+    if not c or c.bn or c.demo or type(c.name) ~= "string" then
         return
     end
     if C_PartyInfo and C_PartyInfo.InviteUnit then
@@ -584,7 +759,7 @@ function ns.Invite(c)
 end
 
 function ns.Ignore(c)
-    if not c or c.bn or type(c.name) ~= "string" then
+    if not c or c.bn or c.demo or type(c.name) ~= "string" then
         return
     end
     if C_FriendList and C_FriendList.AddOrDelIgnore then
@@ -622,10 +797,12 @@ local function noteDialog()
     frame:SetFrameStrata("DIALOG")
     frame:EnableMouse(true)
     frame:Hide()
-    local title = frame:CreateFontString(nil, "OVERLAY")
+    local title = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     title:SetPoint("TOPLEFT", 12, -10)
+    ns.TrackFont(title, "name")
     title:SetText("Note")
     local edit = CreateFrame("EditBox", nil, frame)
+    edit:SetFontObject("GameFontHighlight")
     edit:SetAutoFocus(false)
     edit:SetSize(256, 22)
     edit:SetPoint("TOPLEFT", 12, -32)
@@ -641,15 +818,13 @@ local function noteDialog()
     end)
     frame.edit = edit
     frame.title = title
+    ns.TrackEdit(edit)
     frame:SetScript("OnShow", function(self)
-    if ns.PaintPlate then
-        ns.PaintPlate(self)
-    end
+        if ns.PaintPlate then
+            ns.PaintPlate(self)
+        end
         if ns.ApplyEditFont then
             ns.ApplyEditFont(self.edit)
-        end
-        if ns.TrackFont then
-            ns.TrackFont(self.title, "name")
         end
         if ns.SkinEdit then
             ns.SkinEdit(self.edit)
@@ -661,7 +836,7 @@ local function noteDialog()
 end
 
 function ns.PromptNote(c)
-    if not c or c.bn then return end
+    if not c or c.bn or c.demo then return end
     local frame = noteDialog()
     frame.convo = c
     frame.edit:SetText(ns.Note(c) or "")
@@ -679,7 +854,7 @@ function ns.OpenMenu(owner, c)
         root:CreateButton(c.pinned and "Unpin" or "Pin", function()
             ns.Pin(c, not c.pinned)
         end)
-        if not c.bn then
+        if not c.bn and not c.demo then
             root:CreateButton("Note", function()
                 ns.PromptNote(c)
             end)
@@ -734,6 +909,11 @@ ns.eventFrame:SetScript("OnEvent", function(_, event, ...)
         end
         if ns.Side and ns.Side.Place then
             ns.Side.Place()
+        end
+        ns.Load()
+        ns.SaveAll()
+        if ns.Side and ns.Side.Refresh then
+            ns.Side.Refresh()
         end
         return
     end

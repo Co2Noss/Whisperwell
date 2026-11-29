@@ -8,11 +8,10 @@
 
 <p align="center">
   A side strip and a whisper window for EllesmereUI on retail World of Warcraft.<br>
-  Names are Name-Realm. The window follows the theme you already use.
+  A name on your server stays short. Anyone else is Character-Server.
 </p>
 
 <p align="center">
-  <a href="https://discord.gg/a7hrHavcwq"><img src="https://img.shields.io/discord/1541817004531646555?color=7289DA&label=DISCORD&logo=discord&style=for-the-badge" alt="Discord"></a>
   <a href="https://github.com/Co2Noss/Whisperwell"><img src="https://img.shields.io/github/stars/Co2Noss/Whisperwell?style=for-the-badge&label=GitHub%20Stars%20%E2%AD%90&logo=github&color=yellow" alt="GitHub Stars"></a>
   <a href="https://www.curseforge.com/wow/addons/whisperwell"><img src="https://cf.way2muchnoise.eu/full_1840958_Downloads.svg?badge_style=for_the_badge" alt="CurseForge Downloads"></a>
   <a href="https://github.com/Co2Noss/Whisperwell/releases"><img src="https://img.shields.io/github/v/release/Co2Noss/Whisperwell?style=for-the-badge&logo=github" alt="GitHub Release"></a>
@@ -30,7 +29,7 @@ Install from CurseForge, from the GitHub release, or copy the `Whisperwell` fold
 
 [![Issues](https://img.shields.io/badge/GitHub%20Issues-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Co2Noss/Whisperwell/issues)
 
-Questions and install help belong on [Discord](https://discord.gg/a7hrHavcwq). Reproducible bugs go to [GitHub issues](https://github.com/Co2Noss/Whisperwell/issues).
+Reproducible bugs go to [GitHub issues](https://github.com/Co2Noss/Whisperwell/issues). You can also message Co2Noss on Discord.
 
 ## Donate
 
@@ -48,11 +47,13 @@ EllesmereUI Chat has to be on. That is either the standalone Chat addon, or the 
 
 ## Side strip
 
-Up to six tiles sit on the corner of the chat frame. Each tile is a person's initials in their class color, plus an unread count. Hover the chat frame and the recent ones rise. They sink again after a short delay. Unread tiles stay up.
+Up to six tiles sit on the corner of the chat frame. Each tile is that person's class icon in their class color, plus an unread count. Initials stand in when the class is not known yet. Hover the chat frame and the recent ones rise. They sink again after a short delay. Unread tiles stay up.
 
 Click a tile and that conversation slides out beside the chat. Right-click to pin, note, invite, ignore, or forget. A new whisper can show a short preview above the tiles. The bubble on the strip opens the whisper window and shows the unread total.
 
-The strip can sit on the left or the right. Drag the outer edge of the card to change its width.
+The strip starts on a corner of chat. The Sunwell logo opens the window, and a count sits on it when something is unread. Tiles extend right, left, down, or up from that logo. The conversation card opens to the right, left, up, or down. Up to twelve tiles can sit on the strip.
+
+Drag the strip in EllesmereUI unlock mode. Reset position in the Whisperwell display settings puts it back on the chat frame. Drag the outer edge of the card to change its size.
 
 ## Whisper window
 
@@ -70,14 +71,18 @@ Settings are the Whisperwell section of the EllesmereUI options. `/ww options` o
 
 - `/ww` or `/whisperwell` — open or close the whisper window
 - `/ww options` — open the Whisperwell settings
+- `/ww demo` — play a few fake whispers so you can see the strip and the preview
+- `/ww demo clear` — remove those fake conversations
 - `/ww away your message` — set an away reply and turn it on
 - `/ww away` — turn that reply on or off
 
 The away reply sends only while you are flagged Away, and at most once every 15 minutes to the same person.
 
+`/ww demo` plays four fake conversations beside the chat, then a second line from the first person, so a tile can arrive, pick up an unread count, and show the preview. Those conversations are not saved, and a reply to one is not sent. The same buttons are on the Display page.
+
 ## Saved whispers
 
-Character whispers are stored per character as Name-Realm. Battle.net whispers last for the session only, because those names can be secret. Notes are kept by Name-Realm across your characters.
+Character whispers are stored for this character as Name-Realm, and they are there again after a reload. Battle.net whispers are stored the same way when the message text is readable, under that account id. A secret name is kept as Battle.net until the tag can be read. The demo is the exception: those lines are never written down. Notes are kept by Name-Realm across your characters.
 
 ## License
 

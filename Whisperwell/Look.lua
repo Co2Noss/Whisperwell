@@ -70,17 +70,17 @@ end
 local function setFont(fs, size, flag, path)
     local shadow = flag == ""
     local host = ns.Host()
+    local applied = false
     if host and host.SetFontFamily then
-        host.SetFontFamily(fs, path, size, flag, shadow)
-        if fs.GetFont and fs:GetFont() then
-            return
-        end
+        applied = pcall(host.SetFontFamily, fs, path, size, flag, shadow)
+    end
+    if applied and fs.GetFont and fs:GetFont() then
+        return
     end
     if host and host.PrimeFontShadow then
-        host.PrimeFontShadow(fs, shadow)
+        pcall(host.PrimeFontShadow, fs, shadow)
     end
-    local ok = pcall(fs.SetFont, fs, path, size, flag)
-    if not ok then
+    if not pcall(fs.SetFont, fs, path, size, flag) then
         pcall(fs.SetFont, fs, STANDARD_TEXT_FONT, size, flag)
     end
 end
@@ -103,10 +103,16 @@ end
 
 function ns.TrackFont(fs, kind)
     ns.fontEntries[#ns.fontEntries + 1] = { fs = fs, kind = kind }
+    local size = ns.Setting("messageSize") or 12
+    if kind == "name" or kind == "tile" then
+        size = ns.Setting("nameSize") or 14
+    end
+    ns.ApplyFont(fs, size)
 end
 
 function ns.TrackEdit(edit)
     ns.editBoxes[#ns.editBoxes + 1] = edit
+    ns.ApplyEditFont(edit)
 end
 
 function ns.TrackButton(button)
@@ -314,8 +320,8 @@ function ns.NameColor(c, mine)
     if mine then
         return ns.Accent()
     end
-    if ns.Setting("look") == "class" then
-        return ns.ClassColor(c and c.class)
+    if c and c.class then
+        return ns.ClassColor(c.class)
     end
     return 1, 1, 1
 end

@@ -5,12 +5,62 @@ ns.Side = {}
 local GAP = 4
 local AWAKE = 1.5
 
+local ready
 local anchor, row, bubble, card, preview, grip, thread
 local tiles = {}
 local awakeUntil = 0
 local cardOpen = false
 local cardKey
 local sizing = false
+
+local function growDir()
+    local grow = ns.Setting("grow")
+    if grow == "left" or grow == "up" or grow == "down" then
+        return grow
+    end
+    return "right"
+end
+
+local function flyDir()
+    local fly = ns.Setting("flyout")
+    if fly == "left" or fly == "up" or fly == "down" then
+        return fly
+    end
+    return "right"
+end
+
+local function unlockActive()
+    local host = ns.Host()
+    if not (host and host.IsUnlockModeActive) then
+        return false
+    end
+    local ok, on = pcall(host.IsUnlockModeActive, host)
+    return ok and on == true
+end
+
+local function unlockAnchored()
+    local host = ns.Host()
+    if not (host and host.IsUnlockAnchored) then
+        return false
+    end
+    local ok, on = pcall(host.IsUnlockAnchored, "WhisperwellStrip")
+    return ok and on == true
+end
+
+local function savedPoint()
+    local pos = ns.Setting("stripPoint")
+    if type(pos) ~= "table" or type(pos.point) ~= "string" then
+        return nil
+    end
+    return pos
+end
+
+local function cardHeight()
+    local h = ns.Setting("cardHeight") or 220
+    if h < 180 then h = 180 end
+    if h > 700 then h = 700 end
+    return h
+end
 
 local function cardWidth()
     local w = ns.Setting("cardWidth") or 280
@@ -41,11 +91,15 @@ local function makeTile(parent)
     bg:SetAllPoints()
     bg:SetColorTexture(0.08, 0.08, 0.09, 0.95)
     button.bg = bg
-    local initials = button:CreateFontString(nil, "OVERLAY")
+    local icon = button:CreateTexture(nil, "ARTWORK")
+    icon:SetPoint("CENTER")
+    icon:Hide()
+    button.icon = icon
+    local initials = button:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     initials:SetPoint("CENTER", 0, 1)
     button.initials = initials
     ns.TrackFont(initials, "tile")
-    local badge = button:CreateFontString(nil, "OVERLAY")
+    local badge = button:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     badge:SetPoint("BOTTOMRIGHT", -1, 2)
     button.badge = badge
     ns.TrackFont(badge, "message")
@@ -97,70 +151,111 @@ function ns.Side.Showing(key)
 end
 
 function ns.Side.Place()
-    if not anchor or not ChatFrame1 then return end
+    if not ready or not anchor or not bubble or not row or not ChatFrame1 then return end
     if sizing then return end
-    local side = ns.Setting("side") == "left" and "left" or "right"
     local tile = ns.TileSize()
+    local grow = growDir()
+    local fly = flyDir()
+    local moved = savedPoint() or unlockAnchored()
     anchor:SetHeight(tile)
     bubble:SetSize(tile, tile)
     row:SetHeight(tile)
-    anchor:ClearAllPoints()
-    if side == "left" then
-        anchor:SetPoint("BOTTOMLEFT", ChatFrame1, "TOPLEFT", 0, -6)
-    else
-        anchor:SetPoint("BOTTOMRIGHT", ChatFrame1, "TOPRIGHT", 0, -6)
+    if not unlockActive() and not unlockAnchored() then
+        anchor:ClearAllPoints()
+        local pos = savedPoint()
+        if pos then
+            anchor:SetPoint(pos.point, UIParent, pos.relPoint or pos.point, pos.x or 0, pos.y or 0)
+        elseif grow == "down" and ns.Setting("side") == "left" then
+            anchor:SetPoint("TOPLEFT", ChatFrame1, "TOPLEFT", 0, -6)
+        elseif grow == "down" then
+            anchor:SetPoint("TOPRIGHT", ChatFrame1, "TOPRIGHT", 0, -6)
+        elseif ns.Setting("side") == "left" then
+            anchor:SetPoint("BOTTOMLEFT", ChatFrame1, "TOPLEFT", 0, -6)
+        else
+            anchor:SetPoint("BOTTOMRIGHT", ChatFrame1, "TOPRIGHT", 0, -6)
+        end
     end
     bubble:ClearAllPoints()
     row:ClearAllPoints()
-    if side == "left" then
-        bubble:SetPoint("BOTTOMLEFT", anchor, "BOTTOMLEFT", 0, 0)
-        row:SetPoint("BOTTOMLEFT", bubble, "BOTTOMRIGHT", GAP, 0)
-    else
+    if grow == "left" then
         bubble:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", 0, 0)
         row:SetPoint("BOTTOMRIGHT", bubble, "BOTTOMLEFT", -GAP, 0)
+    elseif grow == "up" then
+        bubble:SetPoint("BOTTOMLEFT", anchor, "BOTTOMLEFT", 0, 0)
+        row:SetPoint("BOTTOMLEFT", bubble, "TOPLEFT", 0, GAP)
+    elseif grow == "down" then
+        bubble:SetPoint("TOPLEFT", anchor, "TOPLEFT", 0, 0)
+        row:SetPoint("TOPLEFT", bubble, "BOTTOMLEFT", 0, -GAP)
+    else
+        bubble:SetPoint("BOTTOMLEFT", anchor, "BOTTOMLEFT", 0, 0)
+        row:SetPoint("BOTTOMLEFT", bubble, "BOTTOMRIGHT", GAP, 0)
     end
     if card then
         card:ClearAllPoints()
         local width = cardOpen and cardWidth() or 1
-        local sideLeft = side == "left"
-        local x = sideLeft and -2 or 2
-        if ns.Setting("look") == "compact" then
-            local h = ns.Setting("cardHeight") or 220
-            if h < 180 then h = 180 end
-            if h > 700 then h = 700 end
-            if sideLeft then
-                card:SetPoint("TOPRIGHT", ChatFrame1, "TOPLEFT", x, 0)
-            else
-                card:SetPoint("TOPLEFT", ChatFrame1, "TOPRIGHT", x, 0)
-            end
-            card:SetHeight(h)
-        elseif sideLeft then
-            card:SetPoint("TOPRIGHT", ChatFrame1, "TOPLEFT", x, 0)
-            card:SetPoint("BOTTOMRIGHT", ChatFrame1, "BOTTOMLEFT", x, 0)
+        local besideChat = not moved and (fly == "left" or fly == "right") and ns.Setting("look") ~= "compact"
+        if besideChat and fly == "left" then
+            card:SetPoint("TOPRIGHT", ChatFrame1, "TOPLEFT", -2, 0)
+            card:SetPoint("BOTTOMRIGHT", ChatFrame1, "BOTTOMLEFT", -2, 0)
+        elseif besideChat then
+            card:SetPoint("TOPLEFT", ChatFrame1, "TOPRIGHT", 2, 0)
+            card:SetPoint("BOTTOMLEFT", ChatFrame1, "BOTTOMRIGHT", 2, 0)
         else
-            card:SetPoint("TOPLEFT", ChatFrame1, "TOPRIGHT", x, 0)
-            card:SetPoint("BOTTOMLEFT", ChatFrame1, "BOTTOMRIGHT", x, 0)
+            card:SetHeight(cardHeight())
+            if fly == "left" then
+                card:SetPoint("TOPRIGHT", anchor, "TOPLEFT", -GAP, 0)
+            elseif fly == "up" then
+                card:SetPoint("BOTTOMLEFT", anchor, "TOPLEFT", 0, GAP)
+            elseif fly == "down" then
+                card:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -GAP)
+            else
+                card:SetPoint("TOPLEFT", anchor, "TOPRIGHT", GAP, 0)
+            end
         end
         if not card:GetScript("OnUpdate") then
             card:SetWidth(width)
         end
         grip:ClearAllPoints()
-        if side == "left" then
+        if fly == "up" then
+            grip:SetPoint("TOPLEFT", card, "TOPLEFT", 0, 0)
+            grip:SetPoint("TOPRIGHT", card, "TOPRIGHT", 0, 0)
+            grip:SetHeight(8)
+        elseif fly == "down" then
+            grip:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 0, 0)
+            grip:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", 0, 0)
+            grip:SetHeight(8)
+        elseif fly == "left" then
             grip:SetPoint("TOPLEFT", card, "TOPLEFT", 0, 0)
             grip:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 0, 0)
+            grip:SetWidth(8)
         else
             grip:SetPoint("TOPRIGHT", card, "TOPRIGHT", 0, 0)
             grip:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", 0, 0)
+            grip:SetWidth(8)
         end
     end
     if preview then
         preview:ClearAllPoints()
-        preview:SetPoint("BOTTOM", anchor, "TOP", 0, 4)
+        if fly == "up" or grow == "up" then
+            preview:SetPoint("TOP", anchor, "BOTTOM", 0, -4)
+        else
+            preview:SetPoint("BOTTOM", anchor, "TOP", 0, 4)
+        end
     end
     local count = row.count or 0
-    local rowWidth = count > 0 and (count * tile + (count - 1) * GAP) or 1
-    row:SetWidth(rowWidth)
-    anchor:SetWidth(tile + GAP + rowWidth)
+    local span = count > 0 and (count * tile + (count - 1) * GAP) or 1
+    local vertical = grow == "up" or grow == "down"
+    if vertical then
+        row:SetWidth(tile)
+        row:SetHeight(span)
+        anchor:SetWidth(tile)
+        anchor:SetHeight(tile + GAP + span)
+    else
+        row:SetHeight(tile)
+        row:SetWidth(span)
+        anchor:SetHeight(tile)
+        anchor:SetWidth(tile + GAP + span)
+    end
 end
 
 function ns.Side.Refresh()
@@ -168,8 +263,8 @@ function ns.Side.Refresh()
     local list = ns.List()
     local maxTiles = ns.Setting("maxTiles") or 6
     if maxTiles < 1 then maxTiles = 1 end
-    if maxTiles > 6 then maxTiles = 6 end
-    local awake = hovering() or GetTime() < awakeUntil or cardOpen
+    if maxTiles > 12 then maxTiles = 12 end
+    local awake = unlockActive() or hovering() or GetTime() < awakeUntil or cardOpen
     local shown = {}
     for i = 1, #list do
         local c = list[i]
@@ -178,7 +273,6 @@ function ns.Side.Refresh()
         end
     end
     local tile = ns.TileSize()
-    local side = ns.Setting("side") == "left" and "left" or "right"
     while #tiles < #shown do
         tiles[#tiles + 1] = makeTile(row)
     end
@@ -193,15 +287,26 @@ function ns.Side.Refresh()
             button.convo = c
             button:ClearAllPoints()
             local offset = (i - 1) * (tile + GAP)
-            if side == "left" then
-                button:SetPoint("LEFT", row, "LEFT", offset, 0)
-            else
+            local grow = growDir()
+            if grow == "left" then
                 button:SetPoint("RIGHT", row, "RIGHT", -offset, 0)
+            elseif grow == "up" then
+                button:SetPoint("BOTTOM", row, "BOTTOM", 0, offset)
+            elseif grow == "down" then
+                button:SetPoint("TOP", row, "TOP", 0, -offset)
+            else
+                button:SetPoint("LEFT", row, "LEFT", offset, 0)
             end
-            button.initials:SetText(ns.Initials(c))
             local r, g, b = ns.ClassColor(c.class)
-            button.initials:SetTextColor(r, g, b)
             button.bg:SetColorTexture(r * 0.22, g * 0.22, b * 0.22, 0.95)
+            if ns.ApplyClassIcon(button.icon, c.class) then
+                button.icon:SetSize(tile - 8, tile - 8)
+                button.initials:Hide()
+            else
+                button.initials:Show()
+                button.initials:SetText(ns.Initials(c))
+                button.initials:SetTextColor(r, g, b)
+            end
             if (c.unread or 0) > 0 then
                 button.badge:SetText(tostring(c.unread))
                 if ns.Setting("look") == "class" then
@@ -218,12 +323,12 @@ function ns.Side.Refresh()
     end
     row.count = #shown
     local unread = ns.Unread()
-    bubble.count:SetText(unread > 0 and tostring(unread) or "W")
-    bubble.count:SetTextColor(ns.Accent())
     if unread > 0 then
-        bubble.bg:SetColorTexture(0.12, 0.12, 0.13, 0.98)
+        bubble.count:SetText(tostring(unread))
+        bubble.count:SetTextColor(ns.Accent())
+        bubble.count:Show()
     else
-        bubble.bg:SetColorTexture(0.07, 0.07, 0.08, 0.9)
+        bubble.count:Hide()
     end
     row:SetShown(#shown > 0)
     ns.Side.Place()
@@ -285,8 +390,9 @@ local function showPreview(c, text)
 end
 
 function ns.Side.Init()
-    if anchor or not ChatFrame1 then return end
+    if ready or not ChatFrame1 then return end
 
+    if not anchor then
     anchor = CreateFrame("Frame", "WhisperwellAnchor", UIParent)
     anchor:SetFrameStrata("HIGH")
     anchor:SetSize(40, 34)
@@ -295,11 +401,16 @@ function ns.Side.Init()
     bubble:SetSize(34, 34)
     local bg = bubble:CreateTexture(nil, "BACKGROUND")
     bg:SetAllPoints()
-    bg:SetColorTexture(0.07, 0.07, 0.08, 0.95)
+    bg:SetColorTexture(0, 0, 0, 0)
     bubble.bg = bg
-    local count = bubble:CreateFontString(nil, "OVERLAY")
-    count:SetPoint("CENTER")
-    count:SetText("W")
+    local logo = bubble:CreateTexture(nil, "ARTWORK")
+    logo:SetPoint("TOPLEFT", bubble, "TOPLEFT", 0, 0)
+    logo:SetPoint("BOTTOMRIGHT", bubble, "BOTTOMRIGHT", 0, 0)
+    logo:SetTexture("Interface\\AddOns\\Whisperwell\\Media\\logo.png")
+    bubble.logo = logo
+    local count = bubble:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    count:SetPoint("BOTTOMRIGHT", -1, 2)
+    count:Hide()
     bubble.count = count
     ns.TrackFont(count, "name")
     bubble:SetScript("OnClick", function()
@@ -316,6 +427,9 @@ function ns.Side.Init()
     bubble:SetScript("OnLeave", function()
         GameTooltip:Hide()
     end)
+    end
+
+    if row then return end
 
     row = CreateFrame("Frame", nil, anchor)
     row:SetHeight(34)
@@ -338,22 +452,42 @@ function ns.Side.Init()
         self:SetScript("OnUpdate", function()
             local scale = UIParent:GetEffectiveScale()
             if not scale or scale <= 0 then return end
-            local x = GetCursorPosition() / scale
-            local w
-            if ns.Setting("side") == "left" then
-                w = (card:GetRight() or x) - x
+            local x, y = GetCursorPosition()
+            x = x / scale
+            y = y / scale
+            local fly = flyDir()
+            if fly == "up" or fly == "down" then
+                local h
+                if fly == "up" then
+                    h = y - (card:GetBottom() or y)
+                else
+                    h = (card:GetTop() or y) - y
+                end
+                if h < 180 then h = 180 end
+                if h > 700 then h = 700 end
+                card:SetHeight(h)
             else
-                w = x - (card:GetLeft() or x)
+                local w
+                if fly == "left" then
+                    w = (card:GetRight() or x) - x
+                else
+                    w = x - (card:GetLeft() or x)
+                end
+                if w < 160 then w = 160 end
+                if w > 600 then w = 600 end
+                card:SetWidth(w)
             end
-            if w < 160 then w = 160 end
-            if w > 600 then w = 600 end
-            card:SetWidth(w)
         end)
     end)
     grip:SetScript("OnMouseUp", function(self)
         self:SetScript("OnUpdate", nil)
         sizing = false
-        ns.SetSetting("cardWidth", math.floor((card:GetWidth() or cardWidth()) + 0.5))
+        local fly = flyDir()
+        if fly == "up" or fly == "down" then
+            ns.SetSetting("cardHeight", math.floor((card:GetHeight() or cardHeight()) + 0.5))
+        else
+            ns.SetSetting("cardWidth", math.floor((card:GetWidth() or cardWidth()) + 0.5))
+        end
     end)
 
     preview = CreateFrame("Frame", "WhisperwellPreview", UIParent)
@@ -361,7 +495,7 @@ function ns.Side.Init()
     preview:SetSize(240, 28)
     preview:Hide()
     ns.RegisterPlate(preview)
-    local text = preview:CreateFontString(nil, "OVERLAY")
+    local text = preview:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     text:SetPoint("LEFT", 8, 0)
     text:SetPoint("RIGHT", -8, 0)
     text:SetJustifyH("LEFT")
@@ -410,6 +544,58 @@ function ns.Side.Init()
 
     ns.PaintWindow(card)
     ns.PaintPlate(preview)
+    if not ns.stripUnlock then
+        local host = ns.Host()
+        if host and host.RegisterUnlockElements and host.MakeUnlockElement then
+            ns.stripUnlock = true
+            host:RegisterUnlockElements({
+                host.MakeUnlockElement({
+                    key = "WhisperwellStrip",
+                    label = "Whisperwell",
+                    group = "Whisperwell",
+                    order = 50,
+                    noResize = true,
+                    getFrame = function() return anchor end,
+                    getSize = function() return anchor:GetWidth(), anchor:GetHeight() end,
+                    isHidden = function() return false end,
+                    savePos = function(_, point, relPoint, x, y)
+                        ns.SetSetting("stripPoint", {
+                            point = point,
+                            relPoint = relPoint or point,
+                            x = x,
+                            y = y,
+                        }, true)
+                        if not unlockActive() then
+                            ns.Side.Place()
+                        end
+                    end,
+                    loadPos = function()
+                        return savedPoint()
+                    end,
+                    clearPos = function()
+                        ns.SetSetting("stripPoint", nil, true)
+                        ns.Side.Place()
+                    end,
+                    applyPos = function()
+                        if not unlockActive() then
+                            ns.Side.Place()
+                        end
+                    end,
+                }),
+            }, "Whisperwell")
+            if host.RegisterUnlockModeListener then
+                host:RegisterUnlockModeListener("Whisperwell", function(active)
+                    if active then
+                        awakeUntil = GetTime() + 3600
+                    else
+                        awakeUntil = GetTime() + AWAKE
+                    end
+                    ns.Side.Refresh()
+                end)
+            end
+        end
+    end
+    ready = true
     ns.Side.Place()
     ns.Side.Refresh()
     ns.Restyle()

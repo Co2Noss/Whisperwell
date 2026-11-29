@@ -21,7 +21,12 @@ function ns.Thread.New(parent, underBar)
     header:SetPoint("TOPRIGHT", host, "TOPRIGHT", 0, 0)
     header:SetHeight(28)
 
-    local name = header:CreateFontString(nil, "OVERLAY")
+    local icon = header:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(18, 18)
+    icon:SetPoint("LEFT", header, "LEFT", 8, -2)
+    icon:Hide()
+
+    local name = header:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     name:SetPoint("LEFT", header, "LEFT", 10, -2)
     name:SetJustifyH("LEFT")
     name:SetWordWrap(false)
@@ -30,12 +35,12 @@ function ns.Thread.New(parent, underBar)
     local function link(text, handler)
         local button = CreateFrame("Button", nil, header)
         button:SetSize(44, 18)
-        local label = button:CreateFontString(nil, "OVERLAY")
+        local label = button:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
         label:SetAllPoints()
         label:SetJustifyH("CENTER")
-        label:SetText(text)
         button.label = label
         ns.TrackFont(label, "message")
+        label:SetText(text)
         ns.TrackButton(button)
         button:SetScript("OnClick", function()
             if thread.key and handler then
@@ -60,6 +65,7 @@ function ns.Thread.New(parent, underBar)
     name:SetPoint("RIGHT", pinBtn, "LEFT", -8, 0)
 
     local input = CreateFrame("EditBox", nil, host)
+    input:SetFontObject("GameFontHighlight")
     input:SetAutoFocus(false)
     input:SetHeight(22)
     input:SetPoint("BOTTOMLEFT", host, "BOTTOMLEFT", 8, 8)
@@ -76,12 +82,13 @@ function ns.Thread.New(parent, underBar)
     end)
     ns.TrackEdit(input)
 
-    local empty = host:CreateFontString(nil, "OVERLAY")
+    local empty = host:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     empty:SetPoint("CENTER", host, "CENTER", 0, 8)
-    empty:SetText("No conversation yet.")
     ns.TrackFont(empty, "message")
+    empty:SetText("No conversation yet.")
 
     local log = CreateFrame("ScrollingMessageFrame", nil, host)
+    log:SetFontObject("GameFontHighlight")
     log:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 8, -4)
     log:SetPoint("BOTTOMRIGHT", input, "TOPRIGHT", 0, 6)
     log:SetJustifyH("LEFT")
@@ -104,6 +111,7 @@ function ns.Thread.New(parent, underBar)
 
     thread.host = host
     thread.header = header
+    thread.icon = icon
     thread.name = name
     thread.pinBtn = pinBtn
     thread.noteBtn = noteBtn
@@ -130,6 +138,10 @@ function ns.Thread.New(parent, underBar)
         self.input:SetPoint("BOTTOMRIGHT", self.host, "BOTTOMRIGHT", -pad, pad)
         self.log:SetPoint("TOPLEFT", self.header, "BOTTOMLEFT", pad, -4)
         if not c then
+            self.icon:Hide()
+            self.name:ClearAllPoints()
+            self.name:SetPoint("LEFT", self.header, "LEFT", 10, -2)
+            self.name:SetPoint("RIGHT", self.pinBtn, "LEFT", -8, 0)
             self.name:SetText("Whispers")
             self.name:SetTextColor(ns.NameColor(nil, false))
             self.pinBtn.label:SetText("Pin")
@@ -140,6 +152,14 @@ function ns.Thread.New(parent, underBar)
         end
         self.input:Show()
         self.empty:Hide()
+        self.name:ClearAllPoints()
+        self.name:SetPoint("RIGHT", self.pinBtn, "LEFT", -8, 0)
+        if ns.ApplyClassIcon(self.icon, c.class) then
+            self.icon:SetSize(18, 18)
+            self.name:SetPoint("LEFT", self.icon, "RIGHT", 6, 0)
+        else
+            self.name:SetPoint("LEFT", self.header, "LEFT", 10, -2)
+        end
         self.name:SetText(ns.DisplayName(c))
         self.name:SetTextColor(ns.NameColor(c, false))
         self.pinBtn.label:SetText(c.pinned and "Unpin" or "Pin")

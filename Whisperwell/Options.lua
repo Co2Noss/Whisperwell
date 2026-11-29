@@ -1,5 +1,15 @@
 local _, ns = ...
 
+local LOGO = "Interface\\AddOns\\Whisperwell\\Media\\logo.png"
+
+local function logoHeader(header)
+    local tex = header:CreateTexture(nil, "ARTWORK")
+    tex:SetSize(96, 96)
+    tex:SetPoint("TOP", header, "TOP", 0, -4)
+    tex:SetTexture(LOGO)
+    return 108
+end
+
 local function page(pageName, parent, y)
     local host = ns.Host()
     local W = host and host.Widgets
@@ -21,17 +31,38 @@ local function page(pageName, parent, y)
             function() return ns.Setting("side") end,
             function(v) set("side", v) end,
             { "right", "left" },
-            "Which corner of the main chat frame the tiles sit on.")
+            "Which corner of the main chat frame the strip starts on, until you drag it in EllesmereUI unlock mode.")
+        y = y - h
+        _, h = W:Dropdown(parent, "Grow", y,
+            { right = "Right", left = "Left", down = "Down", up = "Up" },
+            function() return ns.Setting("grow") end,
+            function(v) set("grow", v) end,
+            { "right", "left", "down", "up" },
+            "Which way the tiles extend from the logo. Right reads left to right. Down stacks them under it.")
+        y = y - h
+        _, h = W:Dropdown(parent, "Flyout", y,
+            { right = "Right", left = "Left", down = "Down", up = "Up" },
+            function() return ns.Setting("flyout") end,
+            function(v) set("flyout", v) end,
+            { "right", "left", "down", "up" },
+            "Where the conversation card opens from the strip.")
         y = y - h
         _, h = W:Toggle(parent, "Preview new whispers", y,
             function() return ns.Setting("preview") and true or false end,
             function(v) set("preview", v and true or false) end,
             "Show a short line above the tiles when a whisper arrives.")
         y = y - h
-        _, h = W:Slider(parent, "Tiles", y, 1, 6, 1,
+        _, h = W:Slider(parent, "Tiles shown", y, 1, 12, 1,
             function() return ns.Setting("maxTiles") end,
             function(v) set("maxTiles", v) end,
-            "How many recent conversations sit on the strip.")
+            "How many conversations can sit on the strip at once.")
+        y = y - h
+        _, h = W:Button(parent, "Reset position", y, function()
+            if host.IsSearchPrebuild and host.IsSearchPrebuild() then
+                return
+            end
+            ns.SetSetting("stripPoint", nil)
+        end)
         y = y - h
         _, h = W:SectionHeader(parent, "CARD", y)
         y = y - h
@@ -42,7 +73,25 @@ local function page(pageName, parent, y)
         _, h = W:Slider(parent, "Compact height", y, 180, 700, 1,
             function() return ns.Setting("cardHeight") end,
             function(v) set("cardHeight", v) end,
-            "Height of the side card while the Compact look is selected.")
+            "Height of the card when it opens up or down, when the strip has been moved, and while the Compact look is selected.")
+        y = y - h
+        _, h = W:SectionHeader(parent, "DEMO", y)
+        y = y - h
+        _, h = W:WideDualButton(parent, "Play demo", "Clear demo", y,
+            function()
+                if host.IsSearchPrebuild and host.IsSearchPrebuild() then
+                    return
+                end
+                ns.PlayDemo()
+            end,
+            function()
+                if host.IsSearchPrebuild and host.IsSearchPrebuild() then
+                    return
+                end
+                if ns.ClearDemo() then
+                    print("|cff0cd29fWhisperwell:|r Demo cleared.")
+                end
+            end)
         y = y - h
     elseif pageName == "Behavior" then
         _, h = W:SectionHeader(parent, "HISTORY", y)
@@ -137,6 +186,12 @@ function ns.InstallOptions()
                 pages = { "Display", "Behavior", "Look" },
                 buildPage = function(pageName, parent, yOffset)
                     return page(pageName, parent, yOffset)
+                end,
+                getHeaderBuilder = function()
+                    if host.IsSearchPrebuild and host.IsSearchPrebuild() then
+                        return nil
+                    end
+                    return logoHeader
                 end,
                 onReset = function()
                     local current = ns.Host()

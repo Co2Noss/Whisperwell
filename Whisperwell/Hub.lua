@@ -39,21 +39,26 @@ local function makeRow(parent)
     bg:SetAllPoints()
     bg:SetColorTexture(1, 1, 1, 0)
     button.bg = bg
-    local name = button:CreateFontString(nil, "OVERLAY")
+    local icon = button:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(18, 18)
+    icon:SetPoint("LEFT", button, "LEFT", 8, 0)
+    icon:Hide()
+    button.icon = icon
+    local name = button:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     name:SetPoint("TOPLEFT", 8, -4)
     name:SetPoint("RIGHT", button, "RIGHT", -36, 0)
     name:SetJustifyH("LEFT")
     name:SetWordWrap(false)
     button.name = name
     ns.TrackFont(name, "name")
-    local sub = button:CreateFontString(nil, "OVERLAY")
+    local sub = button:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     sub:SetPoint("BOTTOMLEFT", 8, 4)
     sub:SetPoint("RIGHT", button, "RIGHT", -8, 0)
     sub:SetJustifyH("LEFT")
     sub:SetWordWrap(false)
     button.sub = sub
     ns.TrackFont(sub, "message")
-    local badge = button:CreateFontString(nil, "OVERLAY")
+    local badge = button:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     badge:SetPoint("TOPRIGHT", -6, -4)
     button.badge = badge
     ns.TrackFont(badge, "message")
@@ -109,10 +114,10 @@ local function build()
     frame:Hide()
     ns.RegisterWindow(frame)
 
-    local title = frame:CreateFontString(nil, "OVERLAY")
+    local title = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     title:SetPoint("TOPLEFT", 12, -8)
-    title:SetText("Whisperwell")
     ns.TrackFont(title, "name")
+    title:SetText("Whisperwell")
 
     local close = CreateFrame("Button", nil, frame)
     close:SetSize(22, 22)
@@ -121,11 +126,11 @@ local function build()
         ns.Hub.Close()
     end)
     ns.TrackClose(close)
-    local closeLabel = close:CreateFontString(nil, "OVERLAY")
+    local closeLabel = close:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     closeLabel:SetPoint("CENTER")
-    closeLabel:SetText("x")
     close.label = closeLabel
     ns.TrackFont(closeLabel, "name")
+    closeLabel:SetText("x")
 
     local drag = CreateFrame("Button", nil, frame)
     drag:SetPoint("TOPLEFT", 0, 0)
@@ -157,6 +162,7 @@ local function build()
     left:SetWidth(220)
 
     search = CreateFrame("EditBox", nil, left)
+    search:SetFontObject("GameFontHighlight")
     search:SetAutoFocus(false)
     search:SetHeight(22)
     search:SetPoint("TOPLEFT", 10, -8)
@@ -174,11 +180,11 @@ local function build()
     clearBtn:SetHeight(22)
     clearBtn:SetPoint("BOTTOMLEFT", 10, 10)
     clearBtn:SetPoint("BOTTOMRIGHT", -10, 10)
-    local clearLabel = clearBtn:CreateFontString(nil, "OVERLAY")
+    local clearLabel = clearBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     clearLabel:SetPoint("CENTER")
-    clearLabel:SetText("Clear all")
     clearBtn.label = clearLabel
     ns.TrackFont(clearLabel, "message")
+    clearLabel:SetText("Clear all")
     ns.TrackButton(clearBtn)
     clearBtn:SetScript("OnClick", function()
         local now = GetTime()
@@ -214,11 +220,11 @@ local function build()
     list = child
     frame.scroll = scroll
 
-    empty = left:CreateFontString(nil, "OVERLAY")
+    empty = left:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     empty:SetPoint("CENTER", left, "CENTER", 0, 0)
     empty:SetWidth(180)
-    empty:SetText("No conversations yet.")
     ns.TrackFont(empty, "message")
+    empty:SetText("No conversations yet.")
 
     local right = CreateFrame("Frame", nil, frame)
     right:SetPoint("TOPLEFT", left, "TOPRIGHT", 1, 0)
@@ -262,6 +268,17 @@ function ns.Hub.Render()
             button:ClearAllPoints()
             button:SetPoint("TOPLEFT", list, "TOPLEFT", 0, -((i - 1) * 40))
             button:SetPoint("TOPRIGHT", list, "TOPRIGHT", 0, -((i - 1) * 40))
+            local indent = 8
+            if ns.ApplyClassIcon(button.icon, c.class) then
+                button.icon:SetSize(18, 18)
+                indent = 32
+            end
+            button.name:ClearAllPoints()
+            button.name:SetPoint("TOPLEFT", indent, -4)
+            button.name:SetPoint("RIGHT", button, "RIGHT", -36, 0)
+            button.sub:ClearAllPoints()
+            button.sub:SetPoint("BOTTOMLEFT", indent, 4)
+            button.sub:SetPoint("RIGHT", button, "RIGHT", -8, 0)
             button.name:SetText(ns.DisplayName(c))
             button.name:SetTextColor(ns.NameColor(c, false))
             local last = c.msgs[#c.msgs]
@@ -274,7 +291,13 @@ function ns.Hub.Render()
             button.sub:SetTextColor(br, bg, bb)
             if (c.unread or 0) > 0 then
                 button.badge:SetText(tostring(c.unread))
-                button.badge:SetTextColor(ns.Setting("look") == "class" and ns.ClassColor(c.class) or ns.Accent())
+                local ur, ug, ub
+                if ns.Setting("look") == "class" then
+                    ur, ug, ub = ns.ClassColor(c.class)
+                else
+                    ur, ug, ub = ns.Accent()
+                end
+                button.badge:SetTextColor(ur, ug, ub)
                 button.badge:Show()
             else
                 button.badge:Hide()
@@ -362,6 +385,17 @@ SlashCmdList.WHISPERWELL = function(msg)
             local on = not ns.Setting("awayOn")
             ns.SetSetting("awayOn", on)
             print("|cff0cd29fWhisperwell:|r Away reply " .. (on and "on." or "off."))
+        end
+        return
+    end
+    if cmd == "demo" then
+        local which = rest and string.lower(rest) or ""
+        if which == "off" or which == "clear" or which == "stop" then
+            if ns.ClearDemo() then
+                print("|cff0cd29fWhisperwell:|r Demo cleared.")
+            end
+        else
+            ns.PlayDemo()
         end
         return
     end
