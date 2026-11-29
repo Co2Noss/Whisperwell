@@ -14,15 +14,17 @@
 <p align="center">
   <a href="https://discord.gg/a7hrHavcwq"><img src="https://img.shields.io/discord/1541817004531646555?color=7289DA&label=DISCORD&logo=discord&style=for-the-badge" alt="Discord"></a>
   <a href="https://github.com/Co2Noss/Whisperwell"><img src="https://img.shields.io/github/stars/Co2Noss/Whisperwell?style=for-the-badge&label=GitHub%20Stars%20%E2%AD%90&logo=github&color=yellow" alt="GitHub Stars"></a>
+  <a href="https://www.curseforge.com/wow/addons/whisperwell"><img src="https://cf.way2muchnoise.eu/full_1840958_Downloads.svg?badge_style=for_the_badge" alt="CurseForge Downloads"></a>
   <a href="https://github.com/Co2Noss/Whisperwell/releases"><img src="https://img.shields.io/github/v/release/Co2Noss/Whisperwell?style=for-the-badge&logo=github" alt="GitHub Release"></a>
 </p>
 
 ## Download
 
+[![CurseForge](https://img.shields.io/badge/CurseForge-FF784D?style=for-the-badge&logo=curseforge&logoColor=white)](https://www.curseforge.com/wow/addons/whisperwell)
 [![GitHub](https://img.shields.io/badge/GitHub-121013?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Co2Noss/Whisperwell)
 [![GitHub Release](https://img.shields.io/badge/GitHub%20Release-121013?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Co2Noss/Whisperwell/releases)
 
-Install the release zip, or copy the `Whisperwell` folder into `World of Warcraft/_retail_/Interface/AddOns`.
+Install from CurseForge, from the GitHub release, or copy the `Whisperwell` folder into `World of Warcraft/_retail_/Interface/AddOns`.
 
 ## Community
 
