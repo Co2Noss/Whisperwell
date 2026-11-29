@@ -1,30 +1,81 @@
-# Whisperwell
+<p align="center">
+  <img src="Whisperwell/Media/logo.png" alt="Whisperwell" width="220">
+</p>
 
-Whisper conversations for [EllesmereUI](https://www.curseforge.com/wow/addons/ellesmereui) on retail World of Warcraft.
+<h1 align="center">Whisperwell</h1>
 
-Tiles sit on the corner of the chat frame. Click one and that conversation slides out beside chat. `/ww` opens a window with every conversation, search, and a reply box.
+<p align="center"><strong>Whispers, next to the chat.</strong></p>
+
+<p align="center">
+  A side strip and a whisper window for EllesmereUI on retail World of Warcraft.<br>
+  Names are Name-Realm. The window follows the theme you already use.
+</p>
+
+<p align="center">
+  <a href="https://discord.gg/a7hrHavcwq"><img src="https://img.shields.io/discord/1541817004531646555?color=7289DA&label=DISCORD&logo=discord&style=for-the-badge" alt="Discord"></a>
+  <a href="https://github.com/Co2Noss/Whisperwell"><img src="https://img.shields.io/github/stars/Co2Noss/Whisperwell?style=for-the-badge&label=GitHub%20Stars%20%E2%AD%90&logo=github&color=yellow" alt="GitHub Stars"></a>
+  <a href="https://github.com/Co2Noss/Whisperwell/releases"><img src="https://img.shields.io/github/v/release/Co2Noss/Whisperwell?style=for-the-badge&logo=github" alt="GitHub Release"></a>
+</p>
+
+## Download
+
+[![GitHub](https://img.shields.io/badge/GitHub-121013?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Co2Noss/Whisperwell)
+[![GitHub Release](https://img.shields.io/badge/GitHub%20Release-121013?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Co2Noss/Whisperwell/releases)
+
+Install the release zip, or copy the `Whisperwell` folder into `World of Warcraft/_retail_/Interface/AddOns`.
+
+## Community
+
+[![Issues](https://img.shields.io/badge/GitHub%20Issues-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Co2Noss/Whisperwell/issues)
+
+Questions and install help belong on [Discord](https://discord.gg/a7hrHavcwq). Reproducible bugs go to [GitHub issues](https://github.com/Co2Noss/Whisperwell/issues).
+
+## Donate
+
+[![PayPal](https://img.shields.io/badge/PayPal-00457C?style=for-the-badge&logo=paypal&logoColor=white)](http://paypal.me/Co2Noss)
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-F16061?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/co2noss)
+[![GitHub Sponsors](https://img.shields.io/badge/GitHub%20Sponsors-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/Co2Noss)
+
+Whisperwell keeps a conversation beside EllesmereUI chat, instead of leaving it in the default whisper popups.
 
 ## Requirements
 
-- Retail (Midnight). Interface 12.1.5 and 12.1.7.
-- EllesmereUI Chat. Either the standalone Chat addon, or the full [EllesmereUI](https://github.com/EllesmereGaming/EllesmereUI) suite with Chat enabled.
-- The strip anchors to the main chat frame.
+Retail Midnight, interface 12.1.5 and 12.1.7.
 
-## Install
+EllesmereUI Chat has to be on. That is either the standalone Chat addon, or the full [EllesmereUI](https://github.com/EllesmereGaming/EllesmereUI) suite with the Chat module enabled. The strip anchors to the main chat frame either way.
 
-Install from CurseForge, or copy the `Whisperwell` folder into `World of Warcraft/_retail_/Interface/AddOns`.
+## Side strip
 
-## Use
+Up to six tiles sit on the corner of the chat frame. Each tile is a person's initials in their class color, plus an unread count. Hover the chat frame and the recent ones rise. They sink again after a short delay. Unread tiles stay up.
 
-- Hover the chat frame to raise recent whisper tiles. Click a tile to open that person. Right-click to pin, note, invite, ignore, or forget.
-- `/ww` or `/whisperwell` toggles the whisper window.
-- `/ww options` opens the Whisperwell section of the EllesmereUI options.
-- `/ww away your message` sets an away reply and turns it on. `/ww away` toggles that reply.
-- Open EllesmereUI options and choose the Whisperwell section to set the side, the look, the font, the sizes, and the outline.
+Click a tile and that conversation slides out beside the chat. Right-click to pin, note, invite, ignore, or forget. A new whisper can show a short preview above the tiles. The bubble on the strip opens the whisper window and shows the unread total.
 
-Character whispers are stored per character as Name-Realm. Battle.net whispers last for the session only.
+The strip can sit on the left or the right. Drag the outer edge of the card to change its width.
 
-The window follows your EllesmereUI theme and accent. Looks are Match EllesmereUI, Soft, Compact, Class, and Inset.
+## Whisper window
+
+`/ww` or `/whisperwell` opens a window with every conversation. Pinned ones are first. Search sits over the list. The selected thread and the reply box are on the right. Clear all drops the unpinned conversations. Escape closes the window. Drag the title to move it.
+
+## Looks and type
+
+The window and the side card use your EllesmereUI theme and accent, and they update when you change them. Whisperwell then has its own looks on top of that chrome: Match EllesmereUI, Soft, Compact, Class, and Inset.
+
+Type is separate. The font list is the EllesmereUI font, Blizzard, Blizzard Chat, EllesmereUI's bundled fonts, and SharedMedia. Message size, name size, and outline can each be set. Match EllesmereUI outline follows the font setting you already chose.
+
+Settings are the Whisperwell section of the EllesmereUI options. `/ww options` opens that section.
+
+## Commands
+
+- `/ww` or `/whisperwell` — open or close the whisper window
+- `/ww options` — open the Whisperwell settings
+- `/ww away your message` — set an away reply and turn it on
+- `/ww away` — turn that reply on or off
+
+The away reply sends only while you are flagged Away, and at most once every 15 minutes to the same person.
+
+## Saved whispers
+
+Character whispers are stored per character as Name-Realm. Battle.net whispers last for the session only, because those names can be secret. Notes are kept by Name-Realm across your characters.
 
 ## License
 
