@@ -1,2 +1,6 @@
 package-as: Whisperwell
 enable-nolib-creation: no
+move-folders:
+  Whisperwell/Whisperwell: Whisperwell
+ignore:
+  - README.md
