@@ -7,8 +7,8 @@ Tiles sit on the corner of the chat frame. Click one and that conversation slide
 ## Requirements
 
 - Retail (Midnight). Interface 12.1.5 and 12.1.7.
-- [EllesmereUI](https://github.com/EllesmereGaming/EllesmereUI)
-- EllesmereUI Chat is optional. The strip anchors to the main chat frame either way.
+- EllesmereUI Chat. Either the standalone Chat addon, or the full [EllesmereUI](https://github.com/EllesmereGaming/EllesmereUI) suite with Chat enabled.
+- The strip anchors to the main chat frame.
 
 ## Install
 

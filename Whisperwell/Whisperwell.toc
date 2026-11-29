@@ -1,11 +1,10 @@
 ## Interface: 120105, 120107
 ## Title: Whisperwell
-## Notes: Whisper conversations for EllesmereUI. A side strip and a whisper window on retail, Name-Realm, themed to your EllesmereUI look, with font and size controls.
+## Notes: Whisper conversations for EllesmereUI. Requires EllesmereUI Chat, standalone or enabled in the suite.
 ## Author: Co2Noss
 ## Version: @project-version@
 ## AllowLoadGameType: standard
-## Dependencies: EllesmereUI
-## OptionalDeps: EllesmereUIChat
+## OptionalDeps: EllesmereUI, EllesmereUIChat, EUIStandaloneChat
 ## SavedVariables: WhisperwellDB
 ## IconTexture: Interface\AddOns\Whisperwell\Media\logo.png
 ## X-Website: https://github.com/Co2Noss/Whisperwell

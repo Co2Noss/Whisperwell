@@ -1,4 +1,2 @@
 package-as: Whisperwell
 enable-nolib-creation: no
-required-dependencies:
-  - ellesmereui

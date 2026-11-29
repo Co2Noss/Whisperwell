@@ -345,6 +345,9 @@ end)
 SLASH_WHISPERWELL1 = "/ww"
 SLASH_WHISPERWELL2 = "/whisperwell"
 SlashCmdList.WHISPERWELL = function(msg)
+    if not ns.RequireChat() then
+        return
+    end
     msg = msg or ""
     local cmd, rest = string.match(msg, "^%s*(%S+)%s*(.-)%s*$")
     if cmd then
@@ -363,8 +366,9 @@ SlashCmdList.WHISPERWELL = function(msg)
         return
     end
     if cmd == "options" or cmd == "config" then
-        if EllesmereUI and EllesmereUI.OpenPlugin then
-            EllesmereUI.OpenPlugin("Whisperwell")
+        local host = ns.Host()
+        if host and host.OpenPlugin then
+            host.OpenPlugin("Whisperwell")
         end
         return
     end

@@ -30,6 +30,78 @@ function ns.Plain(v)
     return true
 end
 
+local HOST_NAMES = { "EllesmereUI", "EUICoreStandaloneChat", "EUIStandaloneChat" }
+
+function ns.Host()
+    if type(ns.host) == "table" then
+        return ns.host
+    end
+    for i = 1, #HOST_NAMES do
+        local host = _G[HOST_NAMES[i]]
+        if type(host) == "table" and type(host.RegisterPlugin) == "function" then
+            ns.host = host
+            return host
+        end
+    end
+    return nil
+end
+
+local function addonOn(name)
+    if C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded(name) then
+        return true
+    end
+    if not (C_AddOns and C_AddOns.GetAddOnEnableState) then
+        return false
+    end
+    local state = C_AddOns.GetAddOnEnableState(name)
+    return type(state) == "number" and state > 0
+end
+
+local function standaloneChat()
+    if addonOn("EUIStandaloneChat") then
+        return true
+    end
+    if not (C_AddOns and C_AddOns.GetNumAddOns and C_AddOns.GetAddOnInfo) then
+        return false
+    end
+    for i = 1, C_AddOns.GetNumAddOns() do
+        local name = C_AddOns.GetAddOnInfo(i)
+        if type(name) == "string"
+            and string.find(name, "Standalone", 1, true)
+            and string.find(name, "Chat", 1, true)
+            and addonOn(name) then
+            return true
+        end
+    end
+    return false
+end
+
+function ns.ChatReady()
+    if ns.chatReady then
+        return true
+    end
+    local chatAddon = addonOn("EllesmereUIChat")
+    local suite = addonOn("EllesmereUI") and chatAddon
+    -- A standalone Chat package keeps its own core, sometimes under the
+    -- EllesmereUIChat folder and sometimes as EUIStandaloneChat.
+    if suite or standaloneChat() or (chatAddon and ns.Host()) then
+        ns.chatReady = true
+        return true
+    end
+    return false
+end
+
+function ns.RequireChat()
+    if ns.ChatReady() then
+        return true
+    end
+    if not ns.toldChat then
+        ns.toldChat = true
+        print("|cff0cd29fWhisperwell:|r Enable EllesmereUI Chat in the suite, or install the standalone EllesmereUI Chat addon.")
+    end
+    return false
+end
+
 function ns.OnChange(fn)
     ns.listeners[#ns.listeners + 1] = fn
 end
@@ -637,6 +709,15 @@ ns.eventFrame:SetScript("OnEvent", function(_, event, ...)
     end
     if event == "PLAYER_LOGIN" then
         ns.InitDB()
+        if not ns.RequireChat() then
+            return
+        end
+        if ns.InstallSkin then
+            ns.InstallSkin()
+        end
+        if ns.InstallOptions then
+            ns.InstallOptions()
+        end
         ns.Load()
         ns.Listen()
         if ns.Side and ns.Side.Init then
@@ -645,6 +726,9 @@ ns.eventFrame:SetScript("OnEvent", function(_, event, ...)
         return
     end
     if event == "PLAYER_ENTERING_WORLD" then
+        if not ns.ChatReady() then
+            return
+        end
         if ns.Side and ns.Side.Init then
             ns.Side.Init()
         end

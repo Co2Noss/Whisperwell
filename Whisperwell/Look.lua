@@ -23,38 +23,40 @@ end
 
 function ns.FontPath()
     local key = ns.Setting("font") or "__global"
+    local host = ns.Host()
     if key == "__global" or key == "" then
-        if EllesmereUI and EllesmereUI.GetFontPath then
-            return EllesmereUI.GetFontPath()
+        if host and host.GetFontPath then
+            return host.GetFontPath()
         end
         return STANDARD_TEXT_FONT
     end
-    if EllesmereUI and EllesmereUI.BuildFontDropdownData then
-        local values = EllesmereUI.BuildFontDropdownData()
+    if host and host.BuildFontDropdownData then
+        local values = host.BuildFontDropdownData()
         local entry = values and values[key]
         if type(entry) == "table" and type(entry.font) == "string" then
             return entry.font
         end
     end
-    if EllesmereUI and EllesmereUI.ResolveFontName then
-        return EllesmereUI.ResolveFontName(key)
+    if host and host.ResolveFontName then
+        return host.ResolveFontName(key)
     end
     return STANDARD_TEXT_FONT
 end
 
 function ns.OutlineFlag()
     local mode = ns.Setting("outline") or "__global"
+    local host = ns.Host()
     if mode == "__global" then
-        if EllesmereUI and EllesmereUI.GetFontOutlineFlag then
-            return EllesmereUI.GetFontOutlineFlag()
+        if host and host.GetFontOutlineFlag then
+            return host.GetFontOutlineFlag()
         end
         return ""
     end
     if mode == "none" then
         return ""
     end
-    if EllesmereUI and EllesmereUI.OutlineFlagForMode then
-        return EllesmereUI.OutlineFlagForMode(mode)
+    if host and host.OutlineFlagForMode then
+        return host.OutlineFlagForMode(mode)
     end
     if mode == "outline" then
         return "OUTLINE"
@@ -67,14 +69,15 @@ end
 
 local function setFont(fs, size, flag, path)
     local shadow = flag == ""
-    if EllesmereUI and EllesmereUI.SetFontFamily then
-        EllesmereUI.SetFontFamily(fs, path, size, flag, shadow)
+    local host = ns.Host()
+    if host and host.SetFontFamily then
+        host.SetFontFamily(fs, path, size, flag, shadow)
         if fs.GetFont and fs:GetFont() then
             return
         end
     end
-    if EllesmereUI and EllesmereUI.PrimeFontShadow then
-        EllesmereUI.PrimeFontShadow(fs, shadow)
+    if host and host.PrimeFontShadow then
+        host.PrimeFontShadow(fs, shadow)
     end
     local ok = pcall(fs.SetFont, fs, path, size, flag)
     if not ok then
@@ -327,8 +330,16 @@ function ns.Hex(r, g, b)
     return string.format("%02x%02x%02x", r, g, b)
 end
 
-if EllesmereUI and EllesmereUI.RegisterSkin then
-    EllesmereUI.RegisterSkin("Whisperwell", function(S)
+function ns.InstallSkin()
+    if ns.skinInstalled or not ns.ChatReady() then
+        return
+    end
+    local host = ns.Host()
+    if not (host and host.RegisterSkin) then
+        return
+    end
+    ns.skinInstalled = true
+    host.RegisterSkin("Whisperwell", function(S)
         ns.skin = S
         if S.OnLooksChanged then
             S.OnLooksChanged(function()
@@ -338,3 +349,5 @@ if EllesmereUI and EllesmereUI.RegisterSkin then
         ns.Restyle()
     end)
 end
+
+ns.InstallSkin()

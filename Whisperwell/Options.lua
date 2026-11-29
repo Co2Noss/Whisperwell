@@ -1,12 +1,13 @@
 local _, ns = ...
 
 local function page(pageName, parent, y)
-    local W = EllesmereUI and EllesmereUI.Widgets
+    local host = ns.Host()
+    local W = host and host.Widgets
     if not W then
         return 0
     end
     local function set(key, value)
-        if EllesmereUI.IsSearchPrebuild and EllesmereUI.IsSearchPrebuild() then
+        if host.IsSearchPrebuild and host.IsSearchPrebuild() then
             return
         end
         ns.SetSetting(key, value)
@@ -82,8 +83,8 @@ local function page(pageName, parent, y)
         _, h = W:SectionHeader(parent, "TYPE", y)
         y = y - h
         local values, order
-        if EllesmereUI.BuildFontDropdownData then
-            values, order = EllesmereUI.BuildFontDropdownData()
+        if host.BuildFontDropdownData then
+            values, order = host.BuildFontDropdownData()
         else
             values = { __global = "EUI Global Font" }
             order = { "__global" }
@@ -117,8 +118,16 @@ local function page(pageName, parent, y)
     return math.abs(y)
 end
 
-if EllesmereUI and EllesmereUI.RegisterPlugin then
-    EllesmereUI.RegisterPlugin("Whisperwell", {
+function ns.InstallOptions()
+    if ns.optionsInstalled or not ns.ChatReady() then
+        return
+    end
+    local host = ns.Host()
+    if not (host and host.RegisterPlugin) then
+        return
+    end
+    ns.optionsInstalled = true
+    host.RegisterPlugin("Whisperwell", {
         label = "Whisperwell",
         modules = {
             {
@@ -130,7 +139,8 @@ if EllesmereUI and EllesmereUI.RegisterPlugin then
                     return page(pageName, parent, yOffset)
                 end,
                 onReset = function()
-                    if EllesmereUI.IsSearchPrebuild and EllesmereUI.IsSearchPrebuild() then
+                    local current = ns.Host()
+                    if current and current.IsSearchPrebuild and current.IsSearchPrebuild() then
                         return
                     end
                     if WhisperwellDB then
@@ -142,3 +152,5 @@ if EllesmereUI and EllesmereUI.RegisterPlugin then
         },
     })
 end
+
+ns.InstallOptions()
