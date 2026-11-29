@@ -1,0 +1,6 @@
+.env
+.env.*
+*.token
+.release/
+.DS_Store
+Thumbs.db
