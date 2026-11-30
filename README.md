@@ -41,6 +41,10 @@ Reproducible bugs go to [GitHub issues](https://github.com/Co2Noss/Whisperwell/i
 
 Whisperwell keeps a conversation beside EllesmereUI chat, instead of leaving it in the default whisper popups.
 
+## AI
+
+Whisperwell was made with AI. Pull requests on GitHub can use AI too. You own what you send. It still has to be your work, or work you have the right to send, and the [license](LICENSE) still applies. Every pull request is checked strictly before it is merged.
+
 ## Requirements
 
 Retail Midnight, interface 12.1.5 and 12.1.7.
