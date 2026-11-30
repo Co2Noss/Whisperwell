@@ -11,6 +11,10 @@ ns.insets = {}
 ns.plates = {}
 
 function ns.Accent()
+    if ns.UsePalette and ns.UsePalette() and ns.colors and ns.colors.accent then
+        local color = ns.colors.accent
+        return color[1], color[2], color[3]
+    end
     local skin = ns.skin
     if skin and skin.GetAccentColor and skin.IsEnabled and skin.IsEnabled() then
         local r, g, b = skin.GetAccentColor()
@@ -25,6 +29,9 @@ function ns.FontPath()
     local key = ns.Setting("font") or "__global"
     local host = ns.Host()
     if key == "__global" or key == "" then
+        if ns.UsePalette and ns.UsePalette() and type(ns.themeFont) == "string" and ns.themeFont ~= "" then
+            return ns.themeFont
+        end
         if host and host.GetFontPath then
             return host.GetFontPath()
         end
@@ -167,8 +174,153 @@ function ns.SkinEnabled()
     return skin and skin.IsEnabled and skin.IsEnabled() and true or false
 end
 
+local function ensureEdges(frame)
+    if frame.wwEdge then
+        return
+    end
+    local function bar()
+        local line = frame:CreateTexture(nil, "BORDER")
+        line.wwOwn = true
+        return line
+    end
+    local left, right, top, bottom = bar(), bar(), bar(), bar()
+    left:SetPoint("TOPLEFT")
+    left:SetPoint("BOTTOMLEFT")
+    left:SetWidth(1)
+    right:SetPoint("TOPRIGHT")
+    right:SetPoint("BOTTOMRIGHT")
+    right:SetWidth(1)
+    top:SetPoint("TOPLEFT")
+    top:SetPoint("TOPRIGHT")
+    top:SetHeight(1)
+    bottom:SetPoint("BOTTOMLEFT")
+    bottom:SetPoint("BOTTOMRIGHT")
+    bottom:SetHeight(1)
+    frame.wwEdge = { left, right, top, bottom }
+end
+
+local function paintEdges(frame, color)
+    ensureEdges(frame)
+    for i = 1, 4 do
+        local line = frame.wwEdge[i]
+        line:SetColorTexture(color[1], color[2], color[3], color[4] or 1)
+        line:Show()
+    end
+end
+
+local function hideEdges(frame)
+    if not frame.wwEdge then
+        return
+    end
+    for i = 1, 4 do
+        frame.wwEdge[i]:Hide()
+    end
+end
+
+local function paintFill(frame, color)
+    local fill = ns.EnsureFill(frame)
+    fill:SetColorTexture(color[1], color[2], color[3], color[4] or 1)
+    fill:Show()
+    return fill
+end
+
+local function liftTitle(frame, up)
+    if not frame.title then
+        return
+    end
+    if up and not frame.wwTitleHold then
+        local hold = CreateFrame("Frame", nil, frame)
+        hold:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+        hold:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
+        hold:SetHeight(32)
+        hold:EnableMouse(false)
+        if hold.SetMouseClickEnabled then
+            hold:SetMouseClickEnabled(false)
+        end
+        hold.wwKeep = true
+        frame.wwTitleHold = hold
+    end
+    if not frame.wwTitleHold then
+        return
+    end
+    if up then
+        frame.title:SetParent(frame.wwTitleHold)
+        frame.wwTitleHold:Show()
+        frame.wwTitleHold:SetFrameLevel(frame:GetFrameLevel() + 8)
+    else
+        frame.title:SetParent(frame)
+        frame.wwTitleHold:Hide()
+    end
+end
+
+local function paintPaletteWindow(frame, colors, name)
+    paintFill(frame, colors.bg)
+    paintEdges(frame, colors.border)
+    if name == "BLIZZARD" then
+        local chrome = ns.EnsureChrome(frame)
+        if chrome then
+            chrome:Show()
+        end
+        liftTitle(frame, chrome ~= nil)
+    else
+        if frame.wwChrome then
+            frame.wwChrome:Hide()
+        end
+        liftTitle(frame, false)
+    end
+    ns.StackChrome(frame)
+    if frame.title and frame.title.SetTextColor then
+        frame.title:SetTextColor(colors.accent[1], colors.accent[2], colors.accent[3])
+    end
+    if name ~= "BLIZZARD" and not frame.wwAccent then
+        local holder = CreateFrame("Frame", nil, frame)
+        holder:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -2)
+        holder:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -8, -2)
+        holder:SetHeight(2)
+        holder:SetFrameLevel(frame:GetFrameLevel() + 8)
+        holder.wwKeep = true
+        local line = holder:CreateTexture(nil, "OVERLAY")
+        line:SetAllPoints()
+        line:SetColorTexture(1, 1, 1, 0.95)
+        frame.wwAccent = line
+    end
+    if frame.wwAccent then
+        frame.wwAccent:SetVertexColor(colors.accent[1], colors.accent[2], colors.accent[3])
+        frame.wwAccent:SetShown(name ~= "BLIZZARD")
+    end
+end
+
+local function paintPaletteButton(button, colors)
+    paintFill(button, colors.card)
+    paintEdges(button, colors.border)
+    if button.label then
+        button.label:SetAlpha(1)
+        button.label:SetTextColor(colors.text[1], colors.text[2], colors.text[3])
+    end
+    if button.icon then
+        button.icon:SetAlpha(1)
+        button.icon:Show()
+    end
+end
+
 function ns.PaintWindow(frame)
     if not frame then return end
+    local colors, name = ns.ResolvePalette()
+    if name ~= "ELLESMERE" then
+        paintPaletteWindow(frame, colors, name)
+        return
+    end
+    hideEdges(frame)
+    if frame.wwChrome then
+        frame.wwChrome:Hide()
+    end
+    if frame.wwTitleHold and frame.title then
+        frame.title:SetParent(frame)
+        frame.wwTitleHold:Hide()
+    end
+    if frame.title and frame.title.SetTextColor then
+        frame.title:SetTextColor(1, 1, 1)
+    end
     local skin = ns.skin
     if ns.SkinEnabled() and skin.Shell then
         skin.Shell(frame)
@@ -195,6 +347,13 @@ end
 
 function ns.PaintPlate(frame)
     if not frame then return end
+    local colors, name = ns.ResolvePalette()
+    if name ~= "ELLESMERE" then
+        paintFill(frame, colors.card)
+        paintEdges(frame, colors.border)
+        return
+    end
+    hideEdges(frame)
     if ns.SkinEnabled() and ns.skin.Panel then
         ns.skin.Panel(frame)
         if frame.wwFill then
@@ -207,6 +366,16 @@ end
 
 function ns.SkinEdit(edit)
     if not edit then return end
+    local colors, name = ns.ResolvePalette()
+    if name ~= "ELLESMERE" then
+        paintFill(edit, colors.panel)
+        paintEdges(edit, colors.border)
+        return
+    end
+    hideEdges(edit)
+    if edit.wwFill then
+        edit.wwFill:Hide()
+    end
     if ns.SkinEnabled() and ns.skin.EditBox then
         ns.skin.EditBox(edit, { padInput = true })
         if edit.wwFill then
@@ -224,22 +393,51 @@ function ns.SkinEdit(edit)
 end
 
 function ns.SkinButton(button)
+    if not button then return end
+    local colors, name = ns.ResolvePalette()
+    if name ~= "ELLESMERE" then
+        paintPaletteButton(button, colors)
+        return
+    end
+    hideEdges(button)
+    if button.wwFill then
+        button.wwFill:Hide()
+    end
     if ns.SkinEnabled() and ns.skin.Button then
         ns.skin.Button(button)
+    end
+    if button.label then
+        button.label:SetAlpha(1)
+        button.label:SetTextColor(1, 1, 1)
     end
 end
 
 function ns.SkinClose(button)
+    if not button then return end
+    local colors, name = ns.ResolvePalette()
+    if name ~= "ELLESMERE" then
+        paintPaletteButton(button, colors)
+        return
+    end
+    hideEdges(button)
+    if button.wwFill then
+        button.wwFill:Hide()
+    end
     if ns.SkinEnabled() and ns.skin.CloseButton then
         ns.skin.CloseButton(button)
     end
 end
 
 function ns.PaintInsets()
+    local colors, name = ns.ResolvePalette()
     local inset = ns.Setting("look") == "inset"
     for i = 1, #ns.insets do
         local frame = ns.insets[i]
-        if ns.SkinEnabled() and ns.skin.Panel then
+        if name ~= "ELLESMERE" then
+            paintFill(frame, colors.panel)
+            paintEdges(frame, colors.border)
+        elseif ns.SkinEnabled() and ns.skin.Panel then
+            hideEdges(frame)
             if not frame.wwPanelDone then
                 ns.skin.Panel(frame, inset and { inset = true } or nil)
                 frame.wwPanelDone = true
@@ -249,6 +447,7 @@ function ns.PaintInsets()
                 frame.wwFill:Hide()
             end
         else
+            hideEdges(frame)
             local fill = ns.EnsureFill(frame)
             if inset then
                 fill:SetColorTexture(0.02, 0.02, 0.025, 0.9)
@@ -290,7 +489,14 @@ function ns.Restyle()
         local button = ns.closes[i]
         ns.SkinClose(button)
         if button.label then
-            button.label:SetAlpha(ns.SkinEnabled() and 0 or 1)
+            if ns.UsePalette and ns.UsePalette() and ns.colors and ns.colors.text then
+                local text = ns.colors.text
+                button.label:SetAlpha(1)
+                button.label:SetTextColor(text[1], text[2], text[3])
+            else
+                button.label:SetTextColor(1, 1, 1)
+                button.label:SetAlpha(ns.SkinEnabled() and 0 or 1)
+            end
         end
     end
 end

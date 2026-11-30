@@ -61,6 +61,9 @@ local function raiseWindow(win)
         nextBand = 40
     end
     setTreeLevel(win, nextBand)
+    if ns.StackChrome then
+        ns.StackChrome(win)
+    end
     if win.wwReflow then
         win.wwReflow()
     end
@@ -84,6 +87,98 @@ local function clamp(n, lo, hi, fallback)
     if n < lo then n = lo end
     if n > hi then n = hi end
     return n
+end
+
+local function listLimit(windowW)
+    local maxList = (windowW or 640) - 180
+    if maxList > 420 then maxList = 420 end
+    if maxList < 56 then maxList = 56 end
+    return maxList
+end
+
+local function listWidth(windowW)
+    local lw = clamp(ns.Setting("listW"), 56, 420, 220)
+    local maxList = listLimit(windowW)
+    if lw > maxList then lw = maxList end
+    return lw
+end
+
+local function pinTopLeft(frame)
+    local u = UIParent:GetEffectiveScale()
+    local s = frame:GetEffectiveScale()
+    local left, top = frame:GetLeft(), frame:GetTop()
+    if not u or u <= 0 or not s or not left or not top then
+        return nil
+    end
+    left = left * s / u
+    top = top * s / u
+    frame:ClearAllPoints()
+    frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+    return left, top
+end
+
+local function frameCenter(frame)
+    local cx, cy = frame:GetCenter()
+    local ux, uy = UIParent:GetCenter()
+    local s, u = frame:GetEffectiveScale(), UIParent:GetEffectiveScale()
+    if not cx or not ux or not s or not u or u <= 0 then
+        return nil
+    end
+    return cx * s / u - ux, cy * s / u - uy
+end
+
+local function restoreCenter(frame, x, y)
+    if not x or not y then
+        return
+    end
+    frame:ClearAllPoints()
+    frame:SetPoint("CENTER", UIParent, "CENTER", x, y)
+end
+
+local function dressGrip(parent, minW, minH, maxW, maxH, onSize, onDone)
+    local grip = CreateFrame("Button", nil, parent)
+    grip:SetSize(18, 18)
+    grip:SetPoint("BOTTOMRIGHT", -3, 3)
+    grip:SetFrameLevel(parent:GetFrameLevel() + 20)
+    grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+    grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+    grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+    grip:RegisterForDrag("LeftButton")
+    grip:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText("Drag to resize.", 1, 1, 1, 1, true)
+        GameTooltip:SetFrameStrata("TOOLTIP")
+        GameTooltip:Show()
+    end)
+    grip:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
+    grip:SetScript("OnDragStart", function(self)
+        if InCombatLockdown() then return end
+        GameTooltip:Hide()
+        local left, top = pinTopLeft(parent)
+        if not left then return end
+        self:SetScript("OnUpdate", function()
+            local u = UIParent:GetEffectiveScale()
+            if not u or u <= 0 then return end
+            local x, y = GetCursorPosition()
+            x, y = x / u, y / u
+            local w = x - left
+            local h = top - y
+            if w < minW then w = minW end
+            if w > maxW then w = maxW end
+            if h < minH then h = minH end
+            if h > maxH then h = maxH end
+            parent:SetSize(w, h)
+            if onSize then onSize(w, h) end
+        end)
+    end)
+    grip:SetScript("OnDragStop", function(self)
+        self:SetScript("OnUpdate", nil)
+        if onDone then onDone() end
+    end)
+    parent.wwGrip = grip
+    return grip
 end
 
 local function separate()
@@ -410,36 +505,75 @@ local function build()
     empty:SetText("No conversations yet.")
 
     local right = CreateFrame("Frame", nil, frame)
-    right:SetPoint("TOPLEFT", left, "TOPRIGHT", 1, 0)
+    right:SetPoint("TOPLEFT", left, "TOPRIGHT", 0, 0)
     right:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
     thread = ns.Thread.New(right)
 
-    local grip = CreateFrame("Button", nil, frame)
-    grip:SetSize(16, 16)
-    grip:SetPoint("BOTTOMRIGHT", -2, 2)
-    grip:SetFrameLevel(frame:GetFrameLevel() + 20)
-    grip:SetScript("OnMouseDown", function(self)
+    local split = CreateFrame("Button", nil, frame)
+    split:SetWidth(6)
+    split:SetPoint("TOP", left, "TOPRIGHT", 0, 0)
+    split:SetPoint("BOTTOM", left, "BOTTOMRIGHT", 0, 0)
+    split:SetFrameLevel(frame:GetFrameLevel() + 15)
+    split:EnableMouse(true)
+    local splitLine = split:CreateTexture(nil, "ARTWORK")
+    splitLine:SetWidth(2)
+    splitLine:SetPoint("TOP", split, "TOP", 0, -8)
+    splitLine:SetPoint("BOTTOM", split, "BOTTOM", 0, 8)
+    splitLine:SetColorTexture(1, 0.82, 0, 0.45)
+    split:SetScript("OnEnter", function(self)
+        splitLine:SetColorTexture(1, 0.82, 0, 0.9)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText("Drag to resize the conversation list.", 1, 1, 1, 1, true)
+        GameTooltip:SetFrameStrata("TOOLTIP")
+        GameTooltip:Show()
+    end)
+    split:SetScript("OnLeave", function()
+        splitLine:SetColorTexture(1, 0.82, 0, 0.45)
+        GameTooltip:Hide()
+    end)
+    split:SetScript("OnMouseDown", function(self)
         if InCombatLockdown() then return end
+        GameTooltip:Hide()
         self:SetScript("OnUpdate", function()
             local scale = UIParent:GetEffectiveScale()
             if not scale or scale <= 0 then return end
-            local x, y = GetCursorPosition()
-            x, y = x / scale, y / scale
+            local x = GetCursorPosition()
+            x = x / scale
             local leftEdge = frame:GetLeft() or x
-            local topEdge = frame:GetTop() or y
-            local w = x - leftEdge
-            local h = topEdge - y
-            if w < 480 then w = 480 end
-            if w > 1200 then w = 1200 end
-            if h < 320 then h = 320 end
-            if h > 900 then h = 900 end
-            frame:SetSize(w, h)
+            local w = listWidth(frame:GetWidth() or 640)
+            local nextW = x - leftEdge
+            local maxList = listLimit(frame:GetWidth() or 640)
+            if nextW < 56 then nextW = 56 end
+            if nextW > maxList then nextW = maxList end
+            if math.abs(nextW - w) < 1 then return end
+            ns.SetSetting("listW", math.floor(nextW + 0.5), true)
+            left:SetWidth(nextW)
+            ns.Hub.Render()
         end)
     end)
-    grip:SetScript("OnMouseUp", function(self)
+    split:SetScript("OnMouseUp", function(self)
         self:SetScript("OnUpdate", nil)
+        ns.SetSetting("listW", math.floor(left:GetWidth() + 0.5), true)
+        ns.Hub.Render()
+    end)
+    frame.wwSplit = split
+
+    dressGrip(frame, 480, 320, 1200, 900, function(w)
+        left:SetWidth(listWidth(w))
+    end, function()
+        local x, y = frameCenter(frame)
+        if x then
+            ns.SetSetting("hubX", x, true)
+            ns.SetSetting("hubY", y, true)
+        end
         ns.SetSetting("hubW", math.floor(frame:GetWidth() + 0.5), true)
-        ns.SetSetting("hubH", math.floor(frame:GetHeight() + 0.5))
+        ns.SetSetting("hubH", math.floor(frame:GetHeight() + 0.5), true)
+        restoreCenter(frame, x, y)
+        left:SetWidth(listWidth(frame:GetWidth()))
+        if thread and thread.key then
+            thread:Refresh(true)
+        end
+        ns.Hub.Render()
     end)
 
     place()
@@ -458,14 +592,74 @@ local function build()
     ns.Hub.Apply()
 end
 
+local function fitList()
+    if not frame or not frame.left then
+        return
+    end
+    local left = frame.left
+    local w = left:GetWidth() or 220
+    local compact = w < 118
+    local searchOn = (not compact) and ns.Setting("showSearch") ~= false
+    local clearOn = (not compact) and ns.Setting("showClear") ~= false
+    local gearOn = ns.Setting("showGear") ~= false
+    search:SetShown(searchOn)
+    clearBtn:SetShown(clearOn)
+    frame.gear:SetShown(gearOn)
+    frame.gear:ClearAllPoints()
+    clearBtn:ClearAllPoints()
+    local gearH = 22
+    if compact then
+        if w < 40 then
+            gearH = math.max(16, w - 6)
+        end
+        frame.gear:SetSize(gearH, gearH)
+        frame.gear.icon:SetSize(gearH - 6, gearH - 6)
+        if gearOn then
+            frame.gear:SetPoint("BOTTOM", left, "BOTTOM", 0, 4)
+        end
+    else
+        frame.gear:SetSize(22, 22)
+        frame.gear.icon:SetSize(16, 16)
+        if gearOn then
+            frame.gear:SetPoint("BOTTOMRIGHT", left, "BOTTOMRIGHT", -8, 8)
+        end
+        clearBtn:SetPoint("BOTTOMLEFT", left, "BOTTOMLEFT", 8, 8)
+        if gearOn then
+            clearBtn:SetPoint("BOTTOMRIGHT", frame.gear, "BOTTOMLEFT", -6, 0)
+        else
+            clearBtn:SetPoint("BOTTOMRIGHT", left, "BOTTOMRIGHT", -8, 8)
+        end
+    end
+    frame.scroll:ClearAllPoints()
+    if compact then
+        frame.scroll:SetPoint("TOPLEFT", left, "TOPLEFT", 2, -2)
+        if gearOn then
+            frame.scroll:SetPoint("BOTTOMRIGHT", left, "BOTTOMRIGHT", -2, 8 + gearH)
+        else
+            frame.scroll:SetPoint("BOTTOMRIGHT", left, "BOTTOMRIGHT", -2, 2)
+        end
+    else
+        if searchOn then
+            frame.scroll:SetPoint("TOPLEFT", search, "BOTTOMLEFT", 0, -6)
+            frame.scroll:SetPoint("TOPRIGHT", search, "BOTTOMRIGHT", 0, -6)
+        else
+            frame.scroll:SetPoint("TOPLEFT", left, "TOPLEFT", 8, -8)
+            frame.scroll:SetPoint("TOPRIGHT", left, "TOPRIGHT", -8, -8)
+        end
+        local bottom = 8
+        if clearOn or gearOn then
+            bottom = 36
+        end
+        frame.scroll:SetPoint("BOTTOMRIGHT", left, "BOTTOMRIGHT", -8, bottom)
+    end
+end
+
 function ns.Hub.Apply()
     if frame then
         local w = clamp(ns.Setting("hubW"), 480, 1200, 640)
         local h = clamp(ns.Setting("hubH"), 320, 900, 440)
         frame:SetSize(w, h)
-        local lw = clamp(ns.Setting("listW"), 140, 420, 220)
-        if lw > w - 200 then lw = w - 200 end
-        frame.left:SetWidth(lw)
+        frame.left:SetWidth(listWidth(w))
         local logoOn = ns.Setting("showLogo") ~= false
         frame.logoPlate:SetShown(logoOn)
         frame.title:ClearAllPoints()
@@ -474,32 +668,7 @@ function ns.Hub.Apply()
         else
             frame.title:SetPoint("TOPLEFT", 12, -8)
         end
-        local searchOn = ns.Setting("showSearch") ~= false
-        local clearOn = ns.Setting("showClear") ~= false
-        local gearOn = ns.Setting("showGear") ~= false
-        search:SetShown(searchOn)
-        clearBtn:SetShown(clearOn)
-        frame.gear:SetShown(gearOn)
-        clearBtn:ClearAllPoints()
-        clearBtn:SetPoint("BOTTOMLEFT", 10, 10)
-        if gearOn then
-            clearBtn:SetPoint("BOTTOMRIGHT", frame.gear, "BOTTOMLEFT", -6, 0)
-        else
-            clearBtn:SetPoint("BOTTOMRIGHT", -10, 10)
-        end
-        frame.scroll:ClearAllPoints()
-        if searchOn then
-            frame.scroll:SetPoint("TOPLEFT", search, "BOTTOMLEFT", 0, -6)
-        else
-            frame.scroll:SetPoint("TOPLEFT", frame.left, "TOPLEFT", 10, -8)
-        end
-        if clearOn then
-            frame.scroll:SetPoint("BOTTOMRIGHT", clearBtn, "TOPRIGHT", 0, 6)
-        elseif gearOn then
-            frame.scroll:SetPoint("BOTTOMRIGHT", frame.gear, "TOPRIGHT", 0, 6)
-        else
-            frame.scroll:SetPoint("BOTTOMRIGHT", frame.left, "BOTTOMRIGHT", -10, 10)
-        end
+        fitList()
         place()
     end
     local sw = clamp(ns.Setting("soloW"), 240, 700, 340)
@@ -558,27 +727,30 @@ titleSolo = function(solo)
     else
         solo.pinBtn:SetPoint("RIGHT", solo.clearBtn, "LEFT", -2, 0)
     end
+    solo.head:ClearAllPoints()
+    solo.head:SetHeight(20)
+    if logoOn then
+        solo.head:SetPoint("LEFT", solo.plate, "RIGHT", 6, 0)
+    else
+        solo.head:SetPoint("LEFT", solo.frame, "TOPLEFT", 12, -15)
+    end
+    solo.head:SetPoint("RIGHT", solo.pinBtn, "LEFT", -6, 0)
     solo.name:ClearAllPoints()
-    solo.name:SetPoint("RIGHT", solo.pinBtn, "LEFT", -6, 0)
+    solo.name:SetPoint("RIGHT", solo.head, "RIGHT", 0, 0)
     solo.classIcon:ClearAllPoints()
     if c and ns.ApplyClassIcon(solo.classIcon, c.class) then
-        if logoOn then
-            solo.classIcon:SetPoint("LEFT", solo.plate, "RIGHT", 6, 0)
-        else
-            solo.classIcon:SetPoint("TOPLEFT", solo.frame, "TOPLEFT", 10, -6)
-        end
+        solo.classIcon:SetPoint("LEFT", solo.head, "LEFT", 0, 0)
         solo.name:SetPoint("LEFT", solo.classIcon, "RIGHT", 6, 0)
     else
         solo.classIcon:Hide()
-        if logoOn then
-            solo.name:SetPoint("LEFT", solo.plate, "RIGHT", 6, 0)
-        else
-            solo.name:SetPoint("LEFT", solo.frame, "TOPLEFT", 12, -15)
-        end
+        solo.name:SetPoint("LEFT", solo.head, "LEFT", 0, 0)
     end
     solo.name:SetText(c and ns.DisplayName(c) or "Whisperwell")
     local r, g, b = ns.NameColor(c, false)
     solo.name:SetTextColor(r, g, b)
+    if ns.StackChrome then
+        ns.StackChrome(solo.frame)
+    end
 end
 
 local function ensureSolo(key)
@@ -594,13 +766,6 @@ local function ensureSolo(key)
     ns.RegisterWindow(win)
     local plate = makeLogo(win)
     plate:SetPoint("TOPLEFT", 8, -4)
-    local classIcon = win:CreateTexture(nil, "ARTWORK")
-    classIcon:SetSize(18, 18)
-    classIcon:Hide()
-    local name = win:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    name:SetJustifyH("LEFT")
-    name:SetWordWrap(false)
-    ns.TrackFont(name, "name")
     local close = CreateFrame("Button", nil, win)
     close:SetSize(22, 22)
     close:SetPoint("TOPRIGHT", -6, -4)
@@ -635,6 +800,20 @@ local function ensureSolo(key)
         local c = ns.Get(key)
         if c then ns.Pin(c, not c.pinned) end
     end)
+    local head = CreateFrame("Frame", nil, win)
+    head:SetHeight(20)
+    head:EnableMouse(false)
+    if head.SetMouseClickEnabled then
+        head:SetMouseClickEnabled(false)
+    end
+    win.wwHead = head
+    local classIcon = head:CreateTexture(nil, "ARTWORK")
+    classIcon:SetSize(18, 18)
+    classIcon:Hide()
+    local name = head:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    name:SetJustifyH("LEFT")
+    name:SetWordWrap(false)
+    ns.TrackFont(name, "name")
     local drag = CreateFrame("Button", nil, win)
     drag:SetPoint("TOPLEFT", 0, 0)
     drag:SetPoint("TOPRIGHT", pinB, "TOPLEFT", 0, 0)
@@ -666,36 +845,24 @@ local function ensureSolo(key)
     local body = CreateFrame("Frame", nil, win)
     body:SetPoint("TOPLEFT", win, "TOPLEFT", 0, -28)
     body:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", 0, 0)
-    local grip = CreateFrame("Button", nil, win)
-    grip:SetSize(16, 16)
-    grip:SetPoint("BOTTOMRIGHT", -2, 2)
-    grip:SetFrameLevel(win:GetFrameLevel() + 20)
-    grip:SetScript("OnMouseDown", function(self)
-        if InCombatLockdown() then return end
-        self:SetScript("OnUpdate", function()
-            local scale = UIParent:GetEffectiveScale()
-            if not scale or scale <= 0 then return end
-            local x, y = GetCursorPosition()
-            x, y = x / scale, y / scale
-            local leftEdge = win:GetLeft() or x
-            local topEdge = win:GetTop() or y
-            local w = x - leftEdge
-            local h = topEdge - y
-            if w < 240 then w = 240 end
-            if w > 700 then w = 700 end
-            if h < 220 then h = 220 end
-            if h > 800 then h = 800 end
-            win:SetSize(w, h)
-        end)
-    end)
-    grip:SetScript("OnMouseUp", function(self)
-        self:SetScript("OnUpdate", nil)
+    dressGrip(win, 240, 220, 700, 800, nil, function()
+        local x, y = frameCenter(win)
+        if x then
+            local spots = soloPosTable()
+            spots[key] = { x = x, y = y }
+        end
         ns.SetSetting("soloW", math.floor(win:GetWidth() + 0.5), true)
-        ns.SetSetting("soloH", math.floor(win:GetHeight() + 0.5))
+        ns.SetSetting("soloH", math.floor(win:GetHeight() + 0.5), true)
+        restoreCenter(win, x, y)
+        local item = solos[key]
+        if item and item.thread and item.thread.key then
+            item.thread:Refresh(true)
+        end
     end)
     solo = {
         frame = win,
         plate = plate,
+        head = head,
         classIcon = classIcon,
         name = name,
         close = close,
@@ -806,6 +973,7 @@ end
 
 function ns.Hub.Render()
     if not frame or not frame:IsShown() then return end
+    fitList()
     local q = query()
     local source = ns.List()
     local visible = {}
@@ -829,17 +997,28 @@ function ns.Hub.Render()
             button.convo = nil
         else
             button.convo = c
+            local listW = frame.left:GetWidth() or 220
+            local compact = listW < 118
+            local rowH = compact and (listW - 4) or 40
+            button:SetHeight(rowH)
             button:ClearAllPoints()
-            button:SetPoint("TOPLEFT", list, "TOPLEFT", 0, -((i - 1) * 40))
-            button:SetPoint("TOPRIGHT", list, "TOPRIGHT", 0, -((i - 1) * 40))
+            button:SetPoint("TOPLEFT", list, "TOPLEFT", 0, -((i - 1) * rowH))
+            button:SetPoint("TOPRIGHT", list, "TOPRIGHT", 0, -((i - 1) * rowH))
             local indent = 8
-            if ns.ApplyClassIcon(button.icon, c.class) then
+            local hasIcon = ns.ApplyClassIcon(button.icon, c.class)
+            button.icon:ClearAllPoints()
+            if hasIcon and compact then
+                local size = rowH - 4
+                if size < 16 then size = 16 end
+                button.icon:SetSize(size, size)
+                button.icon:SetPoint("CENTER", button, "CENTER", 0, 0)
+            elseif hasIcon then
                 button.icon:SetSize(18, 18)
+                button.icon:SetPoint("LEFT", button, "LEFT", 8, 0)
                 indent = 32
             end
             button.name:ClearAllPoints()
-            button.name:SetPoint("TOPLEFT", indent, -4)
-            local pinned = c.pinned and C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("Waypoint-MapPin-Untracked")
+            local pinned = (not compact) and c.pinned and C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("Waypoint-MapPin-Untracked")
             if pinned then
                 button.pin:SetAtlas("Waypoint-MapPin-Untracked", false)
                 button.pin:SetSize(14, 14)
@@ -849,18 +1028,29 @@ function ns.Hub.Render()
                 button.pin:Hide()
             end
             local edge = pinned and 28 or 8
-            button.name:SetPoint("RIGHT", button, "RIGHT", -36, 0)
-            button.sub:ClearAllPoints()
-            button.sub:SetPoint("BOTTOMLEFT", indent, 4)
-            button.sub:SetPoint("RIGHT", button, "RIGHT", -edge, 0)
-            button.name:SetText(ns.DisplayName(c))
+            button.badge:ClearAllPoints()
+            if compact then
+                button.name:Hide()
+                button.sub:Hide()
+                button.badge:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -2, 3)
+            else
+                button.name:Show()
+                button.name:SetPoint("TOPLEFT", indent, -4)
+                button.name:SetPoint("RIGHT", button, "RIGHT", -36, 0)
+                button.name:SetText(ns.DisplayName(c))
+                button.sub:ClearAllPoints()
+                button.sub:SetPoint("BOTTOMLEFT", indent, 4)
+                button.sub:SetPoint("RIGHT", button, "RIGHT", -edge, 0)
+                button.sub:Show()
+                button.badge:SetPoint("TOPRIGHT", -6, -4)
+            end
             button.name:SetTextColor(ns.NameColor(c, false))
             local last = lineHit(c, q) or c.msgs[#c.msgs]
             local sub = last and last.text or ""
             if last and last.me then
                 sub = "You: " .. sub
             end
-            button.sub:SetText(sub)
+            button.sub:SetText(ns.Emote(sub))
             local br, bg, bb = ns.BodyColor()
             button.sub:SetTextColor(br, bg, bb)
             if (c.unread or 0) > 0 then
@@ -890,9 +1080,17 @@ function ns.Hub.Render()
     if type(scrollWidth) == "number" and scrollWidth > 1 then
         list:SetWidth(scrollWidth)
     end
-    list:SetHeight(math.max(1, #visible * 40))
+    local listW = frame.left:GetWidth() or 220
+    local rowH = 40
+    if listW < 118 then
+        rowH = listW - 4
+        empty:SetText(q ~= "" and "No match" or "None")
+    else
+        empty:SetText(q ~= "" and "No conversations match." or "No conversations yet.")
+    end
+    empty:SetWidth(math.max(20, listW - 12))
+    list:SetHeight(math.max(1, #visible * rowH))
     empty:SetShown(#visible == 0)
-    empty:SetText(q ~= "" and "No conversations match." or "No conversations yet.")
 end
 
 function ns.Hub.Focus(key)

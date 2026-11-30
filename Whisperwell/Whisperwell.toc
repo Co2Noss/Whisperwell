@@ -12,8 +12,10 @@
 ## Category: Chat
 
 Core.lua
+Themes.lua
 Look.lua
 Thread.lua
 Side.lua
 Hub.lua
+Preview.lua
 Options.lua

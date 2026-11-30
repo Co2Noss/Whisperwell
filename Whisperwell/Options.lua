@@ -1,13 +1,24 @@
 local _, ns = ...
 
-local LOGO = "Interface\\AddOns\\Whisperwell\\Media\\logo.png"
-
-local function logoHeader(header)
-    local tex = header:CreateTexture(nil, "ARTWORK")
-    tex:SetSize(96, 96)
-    tex:SetPoint("TOP", header, "TOP", 0, -4)
-    tex:SetTexture(LOGO)
-    return 108
+local function blurb(parent, y, text)
+    local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    local width = parent:GetWidth()
+    if type(width) ~= "number" or width < 200 then
+        width = 520
+    end
+    fs:SetWidth(width - 36)
+    fs:SetPoint("TOPLEFT", parent, "TOPLEFT", 18, y)
+    fs:SetJustifyH("LEFT")
+    fs:SetJustifyV("TOP")
+    fs:SetWordWrap(true)
+    fs:SetSpacing(3)
+    ns.TrackFont(fs, "message")
+    fs:SetText(text)
+    local height = fs:GetStringHeight() or 16
+    if height < 16 then
+        height = 16
+    end
+    return height + 10
 end
 
 local function soundChoices(which)
@@ -190,10 +201,10 @@ local function page(pageName, parent, y)
             function() return ns.Setting("hubH") end,
             function(v) set("hubH", v) end)
         y = y - h
-        _, h = W:Slider(parent, "List width", y, 140, 420, 1,
+        _, h = W:Slider(parent, "List width", y, 56, 420, 1,
             function() return ns.Setting("listW") end,
             function(v) set("listW", v) end,
-            "How wide the conversation list is inside the one window.")
+            "Drag the divider in the one window. A narrow list drops the name and fills the column with the class icon.")
         y = y - h
         _, h = W:SectionHeader(parent, "SEPARATE WINDOWS", y)
         y = y - h
@@ -279,6 +290,11 @@ local function page(pageName, parent, y)
                 ns.PlayWhisperSound("out")
             end)
         y = y - h
+        _, h = W:Toggle(parent, "Flash the taskbar", y,
+            function() return ns.Setting("flashTaskbar") ~= false end,
+            function(v) set("flashTaskbar", v and true or false) end,
+            "When a whisper arrives and WoW is in the background, the game icon flashes on the taskbar. It stays still while the game window is in front.")
+        y = y - h
         _, h = W:SectionHeader(parent, "SENDING", y)
         y = y - h
         _, h = W:Toggle(parent, "Open when you send", y,
@@ -293,8 +309,24 @@ local function page(pageName, parent, y)
             function(v) set("awayOn", v and true or false) end,
             "While you are flagged Away, reply once every 15 minutes. Set the text with /ww away your message.")
         y = y - h
-    else
+    elseif pageName == "Look" then
         _, h = W:SectionHeader(parent, "LOOK", y)
+        y = y - h
+        _, h = W:Dropdown(parent, "Window theme", y,
+            {
+                AUTO = "Auto",
+                BLIZZARD = "Blizzard",
+                ELVUI = "ElvUI",
+                ELLESMERE = "EllesmereUI",
+                GW2 = "GW2 UI",
+                W2UI = "W2UI",
+                REALUI = "RealUI",
+                MINIMAL = "Minimal",
+            },
+            function() return ns.Setting("theme") or "AUTO" end,
+            function(v) set("theme", v) end,
+            { "AUTO", "BLIZZARD", "ELVUI", "ELLESMERE", "GW2", "W2UI", "REALUI", "MINIMAL" },
+            "Auto keeps the EllesmereUI skin. Blizzard Style and Classic WoW UI use Blizzard's panel instead. ElvUI, GW2 UI, and W2UI use that addon's own colors when it is installed. The preview above follows this.")
         y = y - h
         _, h = W:Dropdown(parent, "Look", y,
             {
@@ -343,6 +375,15 @@ local function page(pageName, parent, y)
             function(v) set("outline", v) end,
             { "__global", "none", "outline", "thick" })
         y = y - h
+    elseif pageName == "Changes" then
+        _, h = W:SectionHeader(parent, "CURRENT", y)
+        y = y - h
+        h = blurb(parent, y, "The corner of a window resizes it. The divider in the one window can shrink the list until each person is only their class icon, and that icon fills the column. Window themes cover Blizzard, ElvUI, GW2 UI, W2UI, RealUI, and Minimal, or stay on EllesmereUI. The preview above this page follows those settings as you change them. A few emoticons, such as :), show as emoji in the conversation. A whisper can flash the game icon on the taskbar while WoW is in the background.")
+        y = y - h
+        _, h = W:SectionHeader(parent, "0.1", y)
+        y = y - h
+        h = blurb(parent, y, "Whispers Whisperwell can read stay here instead of in the default chat window. One shared window, or a window per person. The strip can be placed in unlock mode, and a tile can open the card, the one window, or that person's window. Sounds come from LibSharedMedia. Search, pin, notes, history, and a minimap button.")
+        y = y - h
     end
     return math.abs(y)
 end
@@ -363,7 +404,7 @@ function ns.InstallOptions()
                 key = "General",
                 title = "Whisperwell",
                 description = "Whisper conversations beside your chat.",
-                pages = { "Display", "Window", "Behavior", "Look" },
+                pages = { "Display", "Window", "Behavior", "Look", "Changes" },
                 buildPage = function(pageName, parent, yOffset)
                     return page(pageName, parent, yOffset)
                 end,
@@ -371,7 +412,7 @@ function ns.InstallOptions()
                     if host.IsSearchPrebuild and host.IsSearchPrebuild() then
                         return nil
                     end
-                    return logoHeader
+                    return ns.SettingsPreviewHeader
                 end,
                 onReset = function()
                     local current = ns.Host()

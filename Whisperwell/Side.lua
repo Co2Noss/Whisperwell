@@ -402,8 +402,8 @@ end
 
 local function showPreview(c, text)
     if not ns.Setting("preview") or not preview then return end
-    local body = text or ""
-    if #body > 80 then
+    local body = ns.Emote(text or "")
+    if string.len(body) > 80 then
         body = string.sub(body, 1, 77) .. "..."
     end
     preview.text:SetText(ns.DisplayName(c) .. ": " .. body)

@@ -15,6 +15,7 @@ ns.DEFAULTS = {
     awayOn = false,
     awayText = "I'm away right now. I'll get back to you soon.",
     look = "match",
+    theme = "AUTO",
     font = "__global",
     messageSize = 12,
     nameSize = 14,
@@ -34,6 +35,7 @@ ns.DEFAULTS = {
     soundInFile = "",
     soundOutFile = "",
     popOnSend = true,
+    flashTaskbar = true,
     showMinimap = true,
     showStrip = true,
     showGear = true,
@@ -307,6 +309,84 @@ function ns.SetNote(c, text)
     ns.Fire(c.key, "note")
 end
 
+function ns.ShortName(c, limit)
+    local full = ns.DisplayName(c)
+    local base = string.match(full, "^([^%-]+)") or full
+    limit = limit or 8
+    if limit < 1 then
+        limit = 1
+    end
+    if string.len(base) <= limit then
+        return base
+    end
+    if limit == 1 then
+        return string.sub(base, 1, 1)
+    end
+    return string.sub(base, 1, limit - 1) .. "."
+end
+
+local EMOTES = {
+    { ":'(", "\240\159\152\162" },
+    { ":-)", "\240\159\152\138" },
+    { ":-(", "\240\159\153\129" },
+    { ";-)", "\240\159\152\137" },
+    { ":-D", "\240\159\152\131" },
+    { ":-P", "\240\159\152\155" },
+    { ":-p", "\240\159\152\155" },
+    { "</3", "\240\159\146\148" },
+    { ":)", "\240\159\152\138" },
+    { ":(", "\240\159\153\129" },
+    { ";)", "\240\159\152\137" },
+    { ":D", "\240\159\152\131" },
+    { ":P", "\240\159\152\155" },
+    { ":p", "\240\159\152\155" },
+    { ":O", "\240\159\152\174" },
+    { ":o", "\240\159\152\174" },
+    { "xD", "\240\159\152\134" },
+    { "XD", "\240\159\152\134" },
+    { "<3", "\226\157\164" },
+    { ":|", "\240\159\152\144" },
+}
+
+local function emoticonEdge(text, index, length)
+    local before = index > 1 and string.sub(text, index - 1, index - 1) or ""
+    local after = string.sub(text, index + length, index + length)
+    if string.match(before, "%w") then
+        return false
+    end
+    if string.match(after, "%w") then
+        return false
+    end
+    return true
+end
+
+function ns.Emote(text)
+    if type(text) ~= "string" or text == "" then
+        return text or ""
+    end
+    local out = text
+    for i = 1, #EMOTES do
+        local token = EMOTES[i][1]
+        local glyph = EMOTES[i][2]
+        local startAt = 1
+        local tokenLen = string.len(token)
+        local glyphLen = string.len(glyph)
+        while true do
+            local found = string.find(out, token, startAt, true)
+            if not found then
+                break
+            end
+            if emoticonEdge(out, found, tokenLen) then
+                out = string.sub(out, 1, found - 1) .. glyph .. string.sub(out, found + tokenLen)
+                startAt = found + glyphLen
+            else
+                startAt = found + 1
+            end
+        end
+    end
+    return out
+end
+
 function ns.DisplayName(c)
     if not c then return "" end
     if c.bn then
@@ -348,9 +428,35 @@ function ns.ClassColor(class)
     return 12 / 255, 210 / 255, 157 / 255
 end
 
+local CLASS_ICON = {
+    DEATHKNIGHT = "Interface\\AddOns\\Whisperwell\\Media\\Classes\\deathknight.tga",
+    DEMONHUNTER = "Interface\\AddOns\\Whisperwell\\Media\\Classes\\demonhunter.tga",
+    DRUID = "Interface\\AddOns\\Whisperwell\\Media\\Classes\\druid.tga",
+    EVOKER = "Interface\\AddOns\\Whisperwell\\Media\\Classes\\evoker.tga",
+    HUNTER = "Interface\\AddOns\\Whisperwell\\Media\\Classes\\hunter.tga",
+    MAGE = "Interface\\AddOns\\Whisperwell\\Media\\Classes\\mage.tga",
+    MONK = "Interface\\AddOns\\Whisperwell\\Media\\Classes\\monk.tga",
+    PALADIN = "Interface\\AddOns\\Whisperwell\\Media\\Classes\\paladin.tga",
+    PRIEST = "Interface\\AddOns\\Whisperwell\\Media\\Classes\\priest.tga",
+    ROGUE = "Interface\\AddOns\\Whisperwell\\Media\\Classes\\rogue.tga",
+    SHAMAN = "Interface\\AddOns\\Whisperwell\\Media\\Classes\\shaman.tga",
+    WARLOCK = "Interface\\AddOns\\Whisperwell\\Media\\Classes\\warlock.tga",
+    WARRIOR = "Interface\\AddOns\\Whisperwell\\Media\\Classes\\warrior.tga",
+}
+
 function ns.ApplyClassIcon(tex, class)
     if not tex then
         return false
+    end
+    local path = type(class) == "string" and CLASS_ICON[class]
+    if path and tex.SetTexture then
+        tex:SetTexCoord(0, 1, 0, 1)
+        if tex.SetVertexColor then
+            tex:SetVertexColor(1, 1, 1)
+        end
+        tex:SetTexture(path)
+        tex:Show()
+        return true
     end
     local atlas
     if type(class) == "string" and class ~= "" and type(GetClassAtlas) == "function" then
@@ -581,6 +687,9 @@ function ns.Add(c, text, me)
     trim()
     if not c.demo then
         ns.PlayWhisperSound(me and "out" or "in")
+        if not me then
+            ns.FlashTaskbar()
+        end
     end
     ns.Fire(c.key, me and "sent" or "heard")
     if me and not c.demo and ns.Setting("popOnSend") ~= false and not InCombatLockdown() then
@@ -829,7 +938,7 @@ function ns.ShowTip(owner, c)
     local last = c.msgs[#c.msgs]
     if last and type(last.text) == "string" then
         local prefix = last.me and "You: " or ""
-        GameTooltip:AddLine(prefix .. last.text, 1, 1, 1, true)
+        GameTooltip:AddLine(prefix .. ns.Emote(last.text), 1, 1, 1, true)
     end
     GameTooltip:AddLine("Click to open. Right-click for more.", 0.6, 0.6, 0.6, true)
     GameTooltip:SetFrameStrata("TOOLTIP")
@@ -895,6 +1004,16 @@ function ns.AdoptLibrarySounds()
     end
     adopt("soundIn", "soundInFile")
     adopt("soundOut", "soundOutFile")
+end
+
+function ns.FlashTaskbar()
+    if ns.Setting("flashTaskbar") == false then
+        return
+    end
+    if type(FlashClientIcon) ~= "function" then
+        return
+    end
+    pcall(FlashClientIcon)
 end
 
 function ns.PlayWhisperSound(which)

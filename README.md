@@ -6,7 +6,7 @@
 
 <p align="center"><strong>Whispers, next to the chat.</strong></p>
 
-<p align="center">Version 0.1</p>
+<p align="center">Version 0.2</p>
 
 <p align="center">
   A side strip and a whisper window for EllesmereUI on retail World of Warcraft.<br>
@@ -16,7 +16,7 @@
 <p align="center">
   <a href="https://github.com/Co2Noss/Whisperwell"><img src="https://img.shields.io/github/stars/Co2Noss/Whisperwell?style=for-the-badge&label=GitHub%20Stars%20%E2%AD%90&logo=github&color=yellow" alt="GitHub Stars"></a>
   <a href="https://www.curseforge.com/wow/addons/whisperwell"><img src="https://cf.way2muchnoise.eu/full_1840958_Downloads.svg?badge_style=for_the_badge" alt="CurseForge Downloads"></a>
-  <a href="https://github.com/Co2Noss/Whisperwell/releases"><img src="https://img.shields.io/badge/version-0.1-0cd29f?style=for-the-badge" alt="Version 0.1"></a>
+  <a href="https://github.com/Co2Noss/Whisperwell/releases"><img src="https://img.shields.io/badge/version-0.2-0cd29f?style=for-the-badge" alt="Version 0.2"></a>
 </p>
 
 ## Download
@@ -53,7 +53,7 @@ EllesmereUI Chat has to be on. That is either the standalone Chat addon, or the 
 
 ## Side strip
 
-Up to six tiles sit on the corner of the chat frame. Each tile is that person's class icon in their class color, plus an unread count. Initials stand in when the class is not known yet. Hover the chat frame and the recent ones rise. They sink again after a short delay. Unread tiles stay up.
+Up to six tiles sit on the corner of the chat frame. Each tile is that person's class icon, plus an unread count. Initials stand in when the class is not known yet. Hover the chat frame and the recent ones rise. They sink again after a short delay. Unread tiles stay up.
 
 Left-click a tile to open that conversation. Behavior settings choose what opens: the mini card beside the chat, the one window on that person, or only their window. Click the same tile again to close it. Right-click to pin, note, invite, ignore, or forget. A new whisper can show a short preview above the tiles. The Sunwell on the strip opens the whisper window and shows the unread total.
 
@@ -65,7 +65,7 @@ A Sunwell button can sit on the minimap. Left-click opens the whisper windows, r
 
 ## Whisper window
 
-`/ww` or `/whisperwell` opens the whisper window. The Sunwell sits in the title bar. Pinned conversations are first, with a small pin on the row. Search sits over the list. A name finds that person and any conversation that mentions them. A word finds every conversation whose messages contain it. The selected thread and the reply box are on the right. Clear all drops the unpinned conversations. A gear beside it opens Whisperwell settings. Escape closes the window. Drag the title to move it, and drag the bottom-right corner to resize it.
+`/ww` or `/whisperwell` opens the whisper window. The Sunwell sits in the title bar. Pinned conversations are first, with a small pin on the row. Search sits over the list. A name finds that person and any conversation that mentions them. A word finds every conversation whose messages contain it. The selected thread and the reply box are on the right. Clear all drops the unpinned conversations. A gear beside it opens Whisperwell settings. Escape closes the window. Drag the title to move it, and drag the bottom-right corner to resize it. Drag the gold divider to give the chat more room. A narrow list drops the name and fills that column with the class icon. A few emoticons, such as :), show as emoji. A new whisper can flash the game icon on the taskbar while WoW is in the background.
 
 Window settings can switch that to a separate window per person. Each one has the logo, that person's class icon and name, and its own reply box. Clicking a window brings that whole window forward.
 
@@ -89,7 +89,7 @@ The strip beside chat. Tiles use the class icon, and the count is unread whisper
 
 ## Looks and type
 
-The window and the side card use your EllesmereUI theme and accent, and they update when you change them. Whisperwell then has its own looks on top of that chrome: Match EllesmereUI, Soft, Compact, Class, and Inset.
+The window theme can stay on EllesmereUI, or follow Blizzard, ElvUI, GW2 UI, W2UI, RealUI, or a minimal look. Auto uses Blizzard's panel when chat is set to Blizzard Style or Classic WoW UI. Whisperwell then has its own looks on top of that chrome: Match EllesmereUI, Soft, Compact, Class, and Inset. A preview of the window sits at the top of the settings and follows those choices. The Changes tab is the changelog.
 
 Type is separate. The font list is the EllesmereUI font, Blizzard, Blizzard Chat, EllesmereUI's bundled fonts, and SharedMedia. Message size, name size, and outline can each be set. Match EllesmereUI outline follows the font setting you already chose.
 

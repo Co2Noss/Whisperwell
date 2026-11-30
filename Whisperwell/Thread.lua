@@ -227,7 +227,7 @@ function ns.Thread.New(parent, underBar, bare)
             local when = stamp ~= "" and ("|cff8a8a8a" .. stamp .. "|r ") or ""
             self.log:AddMessage(when .. string.format(
                 "|cff%s%s|r |cff%s%s|r",
-                ns.Hex(nr, ng, nb), who, ns.Hex(lr, lg, lb), line.text or ""
+                ns.Hex(nr, ng, nb), who, ns.Hex(lr, lg, lb), ns.Emote(line.text or "")
             ))
         end
         if scroll then
