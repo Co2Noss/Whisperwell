@@ -3,14 +3,25 @@ local _, ns = ...
 ns.Thread = {}
 
 local function clock(stamp)
-    if type(stamp) ~= "number" then
+    local mode = ns.Setting("clock") or "24"
+    if mode == "off" or type(stamp) ~= "number" then
         return ""
+    end
+    if mode == "12" then
+        local hour = tonumber(date("%I", stamp))
+        local minute = date("%M", stamp)
+        local ampm = date("%p", stamp)
+        if hour and type(minute) == "string" then
+            return hour .. ":" .. minute .. " " .. (ampm or "")
+        end
+        return date("%I:%M %p", stamp)
     end
     return date("%H:%M", stamp)
 end
 
-function ns.Thread.New(parent, underBar)
+function ns.Thread.New(parent, underBar, bare)
     local thread = {}
+    thread.bare = bare and true or false
     local host = CreateFrame("Frame", nil, parent)
     host:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
     host:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", 0, 0)
@@ -32,7 +43,7 @@ function ns.Thread.New(parent, underBar)
     name:SetWordWrap(false)
     ns.TrackFont(name, "name")
 
-    local function link(text, handler)
+    local function link(text, handler, tip)
         local button = CreateFrame("Button", nil, header)
         button:SetSize(44, 18)
         local label = button:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
@@ -47,20 +58,29 @@ function ns.Thread.New(parent, underBar)
                 handler(ns.Get(thread.key))
             end
         end)
+        button:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(tip, 1, 1, 1, 1, true)
+            GameTooltip:SetFrameStrata("TOOLTIP")
+            GameTooltip:Show()
+        end)
+        button:SetScript("OnLeave", function()
+            GameTooltip:Hide()
+        end)
         return button
     end
 
     local clearBtn = link("Clear", function(c)
         if c then ns.Forget(c) end
-    end)
+    end, "Deletes this conversation.")
     clearBtn:SetPoint("RIGHT", header, "RIGHT", -8, -2)
     local noteBtn = link("Note", function(c)
         if c then ns.PromptNote(c) end
-    end)
+    end, "A private reminder. Only you see it.")
     noteBtn:SetPoint("RIGHT", clearBtn, "LEFT", -4, 0)
     local pinBtn = link("Pin", function(c)
         if c then ns.Pin(c, not c.pinned) end
-    end)
+    end, "Keeps this conversation when older ones are removed.")
     pinBtn:SetPoint("RIGHT", noteBtn, "LEFT", -4, 0)
     name:SetPoint("RIGHT", pinBtn, "LEFT", -8, 0)
 
@@ -89,7 +109,12 @@ function ns.Thread.New(parent, underBar)
 
     local log = CreateFrame("ScrollingMessageFrame", nil, host)
     log:SetFontObject("GameFontHighlight")
-    log:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 8, -4)
+    if bare then
+        header:Hide()
+        log:SetPoint("TOPLEFT", host, "TOPLEFT", 8, -4)
+    else
+        log:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 8, -4)
+    end
     log:SetPoint("BOTTOMRIGHT", input, "TOPRIGHT", 0, 6)
     log:SetJustifyH("LEFT")
     log:SetFading(false)
@@ -126,6 +151,13 @@ function ns.Thread.New(parent, underBar)
             ns.Read(c)
         end
         self:Refresh(true)
+        if C_Timer and C_Timer.After then
+            C_Timer.After(0, function()
+                if self.key == key and self.host:IsShown() then
+                    self:Refresh(true)
+                end
+            end)
+        end
     end
 
     function thread:Refresh(scroll)
@@ -133,10 +165,16 @@ function ns.Thread.New(parent, underBar)
         local pad = ns.Pad()
         local top = (underBar and ns.SkinEnabled()) and 25 or 0
         self.host:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -top)
-        self.header:SetHeight(ns.Setting("look") == "compact" and 22 or 28)
+        self.header:SetShown(not self.bare)
+        self.header:SetHeight(self.bare and 1 or (ns.Setting("look") == "compact" and 22 or 28))
         self.input:SetPoint("BOTTOMLEFT", self.host, "BOTTOMLEFT", pad, pad)
         self.input:SetPoint("BOTTOMRIGHT", self.host, "BOTTOMRIGHT", -pad, pad)
-        self.log:SetPoint("TOPLEFT", self.header, "BOTTOMLEFT", pad, -4)
+        if self.bare then
+            self.log:SetPoint("TOPLEFT", self.host, "TOPLEFT", pad, -4)
+        else
+            self.log:SetPoint("TOPLEFT", self.header, "BOTTOMLEFT", pad, -4)
+        end
+        self.log:SetFrameLevel(self.host:GetFrameLevel() + 4)
         if not c then
             self.icon:Hide()
             self.name:ClearAllPoints()
@@ -165,7 +203,6 @@ function ns.Thread.New(parent, underBar)
         self.pinBtn.label:SetText(c.pinned and "Unpin" or "Pin")
         self.noteBtn:SetShown(not c.bn)
         local br, bg, bb = ns.BodyColor()
-        local body = ns.Hex(br, bg, bb)
         self.log:Clear()
         local cap = ns.Setting("maxLines") or 80
         self.log:SetMaxLines(cap)
@@ -176,12 +213,21 @@ function ns.Thread.New(parent, underBar)
         end
         for i = startAt, #c.msgs do
             local line = c.msgs[i]
-            local nr, ng, nb = ns.NameColor(c, line.me)
+            local nr, ng, nb
+            local lr, lg, lb
+            if line.hist then
+                nr, ng, nb = 0.54, 0.54, 0.54
+                lr, lg, lb = 0.42, 0.42, 0.42
+            else
+                nr, ng, nb = ns.NameColor(c, line.me)
+                lr, lg, lb = br, bg, bb
+            end
             local who = line.me and "You" or ns.DisplayName(c)
             local stamp = clock(line.t)
-            self.log:AddMessage(string.format(
-                "|cff8a8a8a%s|r |cff%s%s|r |cff%s%s|r",
-                stamp, ns.Hex(nr, ng, nb), who, body, line.text or ""
+            local when = stamp ~= "" and ("|cff8a8a8a" .. stamp .. "|r ") or ""
+            self.log:AddMessage(when .. string.format(
+                "|cff%s%s|r |cff%s%s|r",
+                ns.Hex(nr, ng, nb), who, ns.Hex(lr, lg, lb), line.text or ""
             ))
         end
         if scroll then

@@ -77,6 +77,9 @@ local function hovering()
     if anchor and anchor:IsMouseOver() then
         return true
     end
+    if row and row:IsShown() and row:IsMouseOver() then
+        return true
+    end
     if card and card:IsShown() and card:IsMouseOver() then
         return true
     end
@@ -115,9 +118,26 @@ local function makeTile(parent)
     end)
     button:SetScript("OnClick", function(self, mouseButton)
         local convo = self.convo
-        if not convo then return end
+        if not convo or not ns.Hub then return end
         if mouseButton == "RightButton" then
             ns.OpenMenu(self, convo)
+            return
+        end
+        local mode = ns.StripClick()
+        if mode == "one" then
+            ns.Side.Close()
+            if ns.Hub.OneShowing(convo.key) then
+                ns.Hub.Close()
+            else
+                ns.Hub.OpenOne(convo.key)
+            end
+        elseif mode == "solo" then
+            ns.Side.Close()
+            if ns.Hub.SoloShowing(convo.key) then
+                ns.Hub.CloseOne(convo.key)
+            else
+                ns.Hub.OpenSolo(convo.key)
+            end
         else
             ns.Side.Toggle(convo.key)
         end
@@ -146,6 +166,17 @@ local function animateWidth(target, done)
     end)
 end
 
+function ns.StripClick()
+    local mode = ns.Setting("stripClick")
+    if mode == "card" or mode == "one" or mode == "solo" then
+        return mode
+    end
+    if ns.Setting("windows") == "separate" then
+        return "solo"
+    end
+    return "card"
+end
+
 function ns.Side.Showing(key)
     return cardOpen and cardKey == key
 end
@@ -157,9 +188,9 @@ function ns.Side.Place()
     local grow = growDir()
     local fly = flyDir()
     local moved = savedPoint() or unlockAnchored()
-    anchor:SetHeight(tile)
+    -- The anchor is only the logo. Tiles hang off it, so a new one cannot shove the logo.
+    anchor:SetSize(tile, tile)
     bubble:SetSize(tile, tile)
-    row:SetHeight(tile)
     if not unlockActive() and not unlockAnchored() then
         anchor:ClearAllPoints()
         local pos = savedPoint()
@@ -176,19 +207,20 @@ function ns.Side.Place()
         end
     end
     bubble:ClearAllPoints()
+    bubble:SetAllPoints(anchor)
+    bubble:SetShown(ns.Setting("showStrip") ~= false or unlockActive())
+    if ns.Side.SyncMinimap then
+        ns.Side.SyncMinimap()
+    end
     row:ClearAllPoints()
     if grow == "left" then
-        bubble:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", 0, 0)
-        row:SetPoint("BOTTOMRIGHT", bubble, "BOTTOMLEFT", -GAP, 0)
+        row:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMLEFT", -GAP, 0)
     elseif grow == "up" then
-        bubble:SetPoint("BOTTOMLEFT", anchor, "BOTTOMLEFT", 0, 0)
-        row:SetPoint("BOTTOMLEFT", bubble, "TOPLEFT", 0, GAP)
+        row:SetPoint("BOTTOMLEFT", anchor, "TOPLEFT", 0, GAP)
     elseif grow == "down" then
-        bubble:SetPoint("TOPLEFT", anchor, "TOPLEFT", 0, 0)
-        row:SetPoint("TOPLEFT", bubble, "BOTTOMLEFT", 0, -GAP)
+        row:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -GAP)
     else
-        bubble:SetPoint("BOTTOMLEFT", anchor, "BOTTOMLEFT", 0, 0)
-        row:SetPoint("BOTTOMLEFT", bubble, "BOTTOMRIGHT", GAP, 0)
+        row:SetPoint("BOTTOMLEFT", anchor, "BOTTOMRIGHT", GAP, 0)
     end
     if card then
         card:ClearAllPoints()
@@ -244,17 +276,12 @@ function ns.Side.Place()
     end
     local count = row.count or 0
     local span = count > 0 and (count * tile + (count - 1) * GAP) or 1
-    local vertical = grow == "up" or grow == "down"
-    if vertical then
+    if grow == "up" or grow == "down" then
         row:SetWidth(tile)
         row:SetHeight(span)
-        anchor:SetWidth(tile)
-        anchor:SetHeight(tile + GAP + span)
     else
         row:SetHeight(tile)
         row:SetWidth(span)
-        anchor:SetHeight(tile)
-        anchor:SetWidth(tile + GAP + span)
     end
 end
 
@@ -389,6 +416,122 @@ local function showPreview(c, text)
     end)
 end
 
+local mini
+local miniAngle
+local miniDragging
+
+local function miniRadians()
+    local angle = miniAngle
+    if type(angle) ~= "number" then
+        angle = ns.Setting("minimapAngle")
+    end
+    if type(angle) ~= "number" then
+        angle = 45
+    end
+    miniAngle = angle
+    return math.rad(angle)
+end
+
+local function placeMinimap()
+    if not mini or not Minimap then return end
+    local angle = miniRadians()
+    local mw, mh = Minimap:GetWidth(), Minimap:GetHeight()
+    if type(mw) ~= "number" or type(mh) ~= "number" then return end
+    local radius = (math.max(mw, mh) / 2) + 5
+    mini:ClearAllPoints()
+    mini:SetPoint("CENTER", Minimap, "CENTER", math.cos(angle) * radius, math.sin(angle) * radius)
+end
+
+local function ensureMinimap()
+    if mini or not Minimap then return end
+    mini = CreateFrame("Button", "WhisperwellMinimapButton", Minimap)
+    mini:SetSize(32, 32)
+    mini:SetFrameStrata("MEDIUM")
+    mini:SetFrameLevel(8)
+    mini:SetClampedToScreen(true)
+    mini:SetMovable(true)
+    mini:RegisterForClicks("anyUp")
+    mini:RegisterForDrag("LeftButton")
+    local bg = mini:CreateTexture(nil, "BACKGROUND")
+    bg:SetSize(25, 25)
+    bg:SetPoint("CENTER")
+    bg:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
+    bg:SetVertexColor(0, 0, 0, 1)
+    local icon = mini:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(18, 18)
+    icon:SetPoint("CENTER")
+    icon:SetTexture("Interface\\AddOns\\Whisperwell\\Media\\logo.tga")
+    local overlay = mini:CreateTexture(nil, "OVERLAY")
+    overlay:SetSize(53, 53)
+    overlay:SetPoint("TOPLEFT")
+    overlay:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+    mini:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+    mini:SetScript("OnClick", function(_, button)
+        if miniDragging or InCombatLockdown() then return end
+        if button == "RightButton" then
+            ns.OpenSettings()
+        elseif button == "MiddleButton" then
+            ns.SetSetting("showMinimap", false)
+            mini:Hide()
+        elseif ns.Hub and ns.Hub.Toggle then
+            ns.Hub.Toggle()
+        end
+    end)
+    mini:SetScript("OnDragStart", function(self)
+        if InCombatLockdown() then return end
+        miniDragging = true
+        self:LockHighlight()
+        self:SetScript("OnUpdate", function()
+            local mx, my = Minimap:GetCenter()
+            local cx, cy = GetCursorPosition()
+            local scale = Minimap:GetEffectiveScale()
+            if not mx or not cx or not scale or scale <= 0 then return end
+            cx, cy = cx / scale, cy / scale
+            miniAngle = math.deg(math.atan2(cy - my, cx - mx))
+            placeMinimap()
+        end)
+        GameTooltip:Hide()
+    end)
+    mini:SetScript("OnDragStop", function(self)
+        self:SetScript("OnUpdate", nil)
+        self:UnlockHighlight()
+        miniDragging = false
+        if type(miniAngle) == "number" then
+            ns.SetSetting("minimapAngle", miniAngle, true)
+        end
+    end)
+    mini:SetScript("OnEnter", function(self)
+        if miniDragging then return end
+        GameTooltip:SetOwner(self, "ANCHOR_NONE")
+        GameTooltip:SetPoint("TOPRIGHT", self, "TOPLEFT", -2, 0)
+        GameTooltip:SetText("Whisperwell")
+        GameTooltip:AddLine("Left-click: open or close whispers.", 1, 1, 1, true)
+        GameTooltip:AddLine("Right-click: settings.", 1, 1, 1, true)
+        GameTooltip:AddLine("Drag: move around the minimap.", 0.7, 0.7, 0.7, true)
+        local unread = ns.Unread and ns.Unread() or 0
+        if unread > 0 then
+            GameTooltip:AddLine(unread .. " unread.", 0.95, 0.8, 0.28, true)
+        end
+        GameTooltip:SetFrameStrata("TOOLTIP")
+        GameTooltip:Show()
+    end)
+    mini:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
+end
+
+function ns.Side.SyncMinimap()
+    if not Minimap then return end
+    if ns.Setting("showMinimap") == false then
+        if mini then mini:Hide() end
+        return
+    end
+    ensureMinimap()
+    if not mini then return end
+    placeMinimap()
+    mini:Show()
+end
+
 function ns.Side.Init()
     if ready or not ChatFrame1 then return end
 
@@ -401,11 +544,11 @@ function ns.Side.Init()
     bubble:SetSize(34, 34)
     local bg = bubble:CreateTexture(nil, "BACKGROUND")
     bg:SetAllPoints()
-    bg:SetColorTexture(0, 0, 0, 0)
+    bg:SetColorTexture(0.08, 0.08, 0.09, 0.95)
     bubble.bg = bg
     local logo = bubble:CreateTexture(nil, "ARTWORK")
-    logo:SetPoint("TOPLEFT", bubble, "TOPLEFT", 0, 0)
-    logo:SetPoint("BOTTOMRIGHT", bubble, "BOTTOMRIGHT", 0, 0)
+    logo:SetPoint("TOPLEFT", bubble, "TOPLEFT", 4, -4)
+    logo:SetPoint("BOTTOMRIGHT", bubble, "BOTTOMRIGHT", -4, 4)
     logo:SetTexture("Interface\\AddOns\\Whisperwell\\Media\\logo.png")
     bubble.logo = logo
     local count = bubble:CreateFontString(nil, "OVERLAY", "GameFontHighlight")

@@ -6,6 +6,8 @@
 
 <p align="center"><strong>Whispers, next to the chat.</strong></p>
 
+<p align="center">Version 0.1</p>
+
 <p align="center">
   A side strip and a whisper window for EllesmereUI on retail World of Warcraft.<br>
   A name on your server stays short. Anyone else is Character-Server.
@@ -14,7 +16,7 @@
 <p align="center">
   <a href="https://github.com/Co2Noss/Whisperwell"><img src="https://img.shields.io/github/stars/Co2Noss/Whisperwell?style=for-the-badge&label=GitHub%20Stars%20%E2%AD%90&logo=github&color=yellow" alt="GitHub Stars"></a>
   <a href="https://www.curseforge.com/wow/addons/whisperwell"><img src="https://cf.way2muchnoise.eu/full_1840958_Downloads.svg?badge_style=for_the_badge" alt="CurseForge Downloads"></a>
-  <a href="https://github.com/Co2Noss/Whisperwell/releases"><img src="https://img.shields.io/github/v/release/Co2Noss/Whisperwell?style=for-the-badge&logo=github" alt="GitHub Release"></a>
+  <a href="https://github.com/Co2Noss/Whisperwell/releases"><img src="https://img.shields.io/badge/version-0.1-0cd29f?style=for-the-badge" alt="Version 0.1"></a>
 </p>
 
 ## Download
@@ -49,15 +51,37 @@ EllesmereUI Chat has to be on. That is either the standalone Chat addon, or the 
 
 Up to six tiles sit on the corner of the chat frame. Each tile is that person's class icon in their class color, plus an unread count. Initials stand in when the class is not known yet. Hover the chat frame and the recent ones rise. They sink again after a short delay. Unread tiles stay up.
 
-Click a tile and that conversation slides out beside the chat. Right-click to pin, note, invite, ignore, or forget. A new whisper can show a short preview above the tiles. The bubble on the strip opens the whisper window and shows the unread total.
+Left-click a tile to open that conversation. Behavior settings choose what opens: the mini card beside the chat, the one window on that person, or only their window. Click the same tile again to close it. Right-click to pin, note, invite, ignore, or forget. A new whisper can show a short preview above the tiles. The Sunwell on the strip opens the whisper window and shows the unread total.
 
 The strip starts on a corner of chat. The Sunwell logo opens the window, and a count sits on it when something is unread. Tiles extend right, left, down, or up from that logo. The conversation card opens to the right, left, up, or down. Up to twelve tiles can sit on the strip.
 
 Drag the strip in EllesmereUI unlock mode. Reset position in the Whisperwell display settings puts it back on the chat frame. Drag the outer edge of the card to change its size.
 
+A Sunwell button can sit on the minimap. Left-click opens the whisper windows, right-click opens settings, and dragging it around the minimap saves the spot. Display settings can hide that button, the chat icon, or the settings gear.
+
 ## Whisper window
 
-`/ww` or `/whisperwell` opens a window with every conversation. Pinned ones are first. Search sits over the list. The selected thread and the reply box are on the right. Clear all drops the unpinned conversations. Escape closes the window. Drag the title to move it.
+`/ww` or `/whisperwell` opens the whisper window. The Sunwell sits in the title bar. Pinned conversations are first, with a small pin on the row. Search sits over the list. A name finds that person and any conversation that mentions them. A word finds every conversation whose messages contain it. The selected thread and the reply box are on the right. Clear all drops the unpinned conversations. A gear beside it opens Whisperwell settings. Escape closes the window. Drag the title to move it, and drag the bottom-right corner to resize it.
+
+Window settings can switch that to a separate window per person. Each one has the logo, that person's class icon and name, and its own reply box. Clicking a window brings that whole window forward.
+
+Saved lines come back in grey, so you can tell them from what was said this session. Timestamps can be off, 12-hour, or 24-hour. Readable whispers are kept out of the default chat. A whisper you send can bring that conversation forward when you are out of combat.
+
+Incoming and outgoing sounds are chosen in Behavior. Whisper is the game tell. Any other name in the list is a sound registered with LibSharedMedia, including ones you added with SharedMedia.
+
+## In game
+
+One window. Search is over the list, and the open conversation is on the right.
+
+![One whisper window](screenshots/one-window.png)
+
+Separate windows. Each person has their own.
+
+![Separate whisper windows](screenshots/separate-windows.png)
+
+The strip beside chat. Tiles use the class icon, and the count is unread whispers.
+
+![Whisper strip](screenshots/strip.png)
 
 ## Looks and type
 

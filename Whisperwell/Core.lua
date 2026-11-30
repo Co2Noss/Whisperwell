@@ -19,6 +19,25 @@ ns.DEFAULTS = {
     messageSize = 12,
     nameSize = 14,
     outline = "__global",
+    windows = "one",
+    showLogo = true,
+    showSearch = true,
+    showClear = true,
+    hubW = 640,
+    hubH = 440,
+    listW = 220,
+    soloW = 340,
+    soloH = 380,
+    clock = "24",
+    soundIn = "whisper",
+    soundOut = "off",
+    soundInFile = "",
+    soundOutFile = "",
+    popOnSend = true,
+    showMinimap = true,
+    showStrip = true,
+    showGear = true,
+    minimapAngle = 45,
 }
 
 ns.convos = {}
@@ -560,7 +579,15 @@ function ns.Add(c, text, me)
     end
     ns.Save(c)
     trim()
+    if not c.demo then
+        ns.PlayWhisperSound(me and "out" or "in")
+    end
     ns.Fire(c.key, me and "sent" or "heard")
+    if me and not c.demo and ns.Setting("popOnSend") ~= false and not InCombatLockdown() then
+        if ns.Hub and ns.Hub.Focus then
+            ns.Hub.Focus(c.key)
+        end
+    end
 end
 
 local loadedId
@@ -579,6 +606,12 @@ local function adoptBucket(bucket, list)
                 c.bn = tonumber(bnId)
             else
                 c.bn = nil
+            end
+            for i = 1, #c.msgs do
+                local line = c.msgs[i]
+                if type(line) == "table" then
+                    line.hist = true
+                end
             end
             ns.convos[key] = c
             list[#list + 1] = c
@@ -734,6 +767,22 @@ local function heard(event, ...)
     end
 end
 
+local function hideFromChat(_, _, text)
+    if not ns.Plain(text) or type(text) ~= "string" or text == "" then
+        return false
+    end
+    return true
+end
+
+local function addChatFilter(event, fn)
+    if ChatFrameUtil and ChatFrameUtil.AddMessageEventFilter then
+        ChatFrameUtil.AddMessageEventFilter(event, fn)
+    end
+    if ChatFrame_AddMessageEventFilter and ChatFrame_AddMessageEventFilter ~= (ChatFrameUtil and ChatFrameUtil.AddMessageEventFilter) then
+        ChatFrame_AddMessageEventFilter(event, fn)
+    end
+end
+
 function ns.Listen()
     if ns.listening then return end
     ns.listening = true
@@ -745,6 +794,7 @@ function ns.Listen()
         "CHAT_MSG_BN_WHISPER_INFORM",
     }) do
         frame:RegisterEvent(event)
+        addChatFilter(event, hideFromChat)
     end
     ns.OnChatEvent = heard
 end
@@ -782,7 +832,101 @@ function ns.ShowTip(owner, c)
         GameTooltip:AddLine(prefix .. last.text, 1, 1, 1, true)
     end
     GameTooltip:AddLine("Click to open. Right-click for more.", 0.6, 0.6, 0.6, true)
+    GameTooltip:SetFrameStrata("TOOLTIP")
     GameTooltip:Show()
+end
+
+local function soundPath(path, fallback)
+    if type(path) ~= "string" or path == "" then
+        path = fallback or ""
+    end
+    path = string.gsub(path, "/", "\\")
+    path = string.match(path, "^%s*(.-)%s*$") or ""
+    if path == "" then
+        return nil
+    end
+    if not string.find(path, "\\", 1, true) then
+        path = "Interface\\AddOns\\Whisperwell\\Sounds\\" .. path
+    end
+    return path
+end
+
+function ns.PlayFile(path, fallback)
+    path = soundPath(path, fallback)
+    if not path or type(PlaySoundFile) ~= "function" then
+        return
+    end
+    pcall(PlaySoundFile, path, "Master")
+end
+
+function ns.OpenSettings()
+    local host = ns.Host()
+    if host and host.OpenPlugin then
+        host.OpenPlugin("Whisperwell")
+    end
+end
+
+function ns.AdoptLibrarySounds()
+    if not LibStub then return end
+    local lsm = LibStub("LibSharedMedia-3.0", true)
+    if not (lsm and lsm.List and lsm.Fetch) then return end
+    local list = lsm:List("sound")
+    if type(list) ~= "table" then return end
+    local function adopt(settingKey, fileKey)
+        if ns.Setting(settingKey) ~= "custom" then return end
+        local file = ns.Setting(fileKey)
+        if type(file) ~= "string" or file == "" then return end
+        local want = string.lower(string.gsub(file, "/", "\\"))
+        local base = string.match(want, "([^\\]+)$") or want
+        for i = 1, #list do
+            local name = list[i]
+            if type(name) == "string" then
+                local fetched = lsm:Fetch("sound", name)
+                if type(fetched) == "string" then
+                    local got = string.lower(string.gsub(fetched, "/", "\\"))
+                    local gotBase = string.match(got, "([^\\]+)$") or got
+                    if got == want or gotBase == base then
+                        ns.SetSetting(settingKey, "lsm:" .. name, true)
+                        return
+                    end
+                end
+            end
+        end
+    end
+    adopt("soundIn", "soundInFile")
+    adopt("soundOut", "soundOutFile")
+end
+
+function ns.PlayWhisperSound(which)
+    local outgoing = which == "out"
+    local choice = ns.Setting(outgoing and "soundOut" or "soundIn")
+    if type(choice) ~= "string" or choice == "" or choice == "off" then
+        return
+    end
+    if choice == "whisper" then
+        local id = SOUNDKIT and SOUNDKIT.TELL_MESSAGE or 3081
+        pcall(PlaySound, id, "Master")
+        return
+    end
+    if choice == "click" then
+        local id = SOUNDKIT and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or 856
+        pcall(PlaySound, id, "Master")
+        return
+    end
+    if choice == "custom" then
+        local file = ns.Setting(outgoing and "soundOutFile" or "soundInFile")
+        if type(file) == "string" and file ~= "" then
+            ns.PlayFile(file)
+        end
+        return
+    end
+    if string.sub(choice, 1, 4) == "lsm:" and LibStub then
+        local lsm = LibStub("LibSharedMedia-3.0", true)
+        local fetched = lsm and lsm.Fetch and lsm:Fetch("sound", string.sub(choice, 5))
+        if type(fetched) == "string" and fetched ~= "" then
+            ns.PlayFile(fetched)
+        end
+    end
 end
 
 local noteFrame
@@ -894,6 +1038,7 @@ ns.eventFrame:SetScript("OnEvent", function(_, event, ...)
             ns.InstallOptions()
         end
         ns.Load()
+        ns.AdoptLibrarySounds()
         ns.Listen()
         if ns.Side and ns.Side.Init then
             ns.Side.Init()

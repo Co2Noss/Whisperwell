@@ -10,6 +10,50 @@ local function logoHeader(header)
     return 108
 end
 
+local function soundChoices(which)
+    local host = ns.Host()
+    if not (host and host.IsSearchPrebuild and host.IsSearchPrebuild()) and ns.AdoptLibrarySounds then
+        ns.AdoptLibrarySounds()
+    end
+    local values = {
+        off = "Off",
+        whisper = "Whisper",
+        click = "Click",
+    }
+    local order = { "off", "whisper", "click" }
+    local names = {}
+    if LibStub then
+        local lsm = LibStub("LibSharedMedia-3.0", true)
+        local list = lsm and lsm.List and lsm:List("sound")
+        if type(list) == "table" then
+            for i = 1, #list do
+                local name = list[i]
+                if type(name) == "string" and name ~= "" then
+                    names[#names + 1] = name
+                end
+            end
+        end
+    end
+    table.sort(names)
+    for i = 1, #names do
+        local key = "lsm:" .. names[i]
+        values[key] = names[i]
+        order[#order + 1] = key
+    end
+    local settingKey = which == "out" and "soundOut" or "soundIn"
+    if ns.Setting(settingKey) == "custom" then
+        local fileKey = which == "out" and "soundOutFile" or "soundInFile"
+        local file = ns.Setting(fileKey)
+        local label = "Saved file"
+        if type(file) == "string" and file ~= "" then
+            label = string.match(file, "([^\\/]+)$") or file
+        end
+        values.custom = label
+        order[#order + 1] = "custom"
+    end
+    return values, order
+end
+
 local function page(pageName, parent, y)
     local host = ns.Host()
     local W = host and host.Widgets
@@ -57,6 +101,23 @@ local function page(pageName, parent, y)
             function(v) set("maxTiles", v) end,
             "How many conversations can sit on the strip at once.")
         y = y - h
+        _, h = W:SectionHeader(parent, "BUTTONS", y)
+        y = y - h
+        _, h = W:Toggle(parent, "Minimap button", y,
+            function() return ns.Setting("showMinimap") ~= false end,
+            function(v) set("showMinimap", v and true or false) end,
+            "Sunwell on the minimap. Left-click opens your whisper windows. Right-click opens these settings. Drag it around the minimap.")
+        y = y - h
+        _, h = W:Toggle(parent, "Chat icon", y,
+            function() return ns.Setting("showStrip") ~= false end,
+            function(v) set("showStrip", v and true or false) end,
+            "The Sunwell tile beside the chat. Tiles still grow from that spot. It stays visible in unlock mode so you can drag it.")
+        y = y - h
+        _, h = W:Toggle(parent, "Settings gear", y,
+            function() return ns.Setting("showGear") ~= false end,
+            function(v) set("showGear", v and true or false) end,
+            "A gear beside Clear all that opens these settings.")
+        y = y - h
         _, h = W:Button(parent, "Reset position", y, function()
             if host.IsSearchPrebuild and host.IsSearchPrebuild() then
                 return
@@ -93,7 +154,82 @@ local function page(pageName, parent, y)
                 end
             end)
         y = y - h
+    elseif pageName == "Window" then
+        _, h = W:SectionHeader(parent, "LAYOUT", y)
+        y = y - h
+        _, h = W:Dropdown(parent, "Windows", y,
+            { one = "One window", separate = "Separate windows" },
+            function() return ns.Setting("windows") end,
+            function(v) set("windows", v) end,
+            { "one", "separate" },
+            "One window keeps every conversation in a list. Separate windows gives each person their own window.")
+        y = y - h
+        _, h = W:Toggle(parent, "Show logo", y,
+            function() return ns.Setting("showLogo") ~= false end,
+            function(v) set("showLogo", v and true or false) end,
+            "Sunwell in the title bar of the whisper window.")
+        y = y - h
+        _, h = W:Toggle(parent, "Show search", y,
+            function() return ns.Setting("showSearch") ~= false end,
+            function(v) set("showSearch", v and true or false) end,
+            "Search box in the one window. A name finds that person. A word finds every conversation that mentions it.")
+        y = y - h
+        _, h = W:Toggle(parent, "Show clear all", y,
+            function() return ns.Setting("showClear") ~= false end,
+            function(v) set("showClear", v and true or false) end,
+            "Clear all button in the one window. Pinned conversations stay.")
+        y = y - h
+        _, h = W:SectionHeader(parent, "ONE WINDOW", y)
+        y = y - h
+        _, h = W:Slider(parent, "Width", y, 480, 1200, 1,
+            function() return ns.Setting("hubW") end,
+            function(v) set("hubW", v) end,
+            "Drag the bottom-right corner of the window to set this too.")
+        y = y - h
+        _, h = W:Slider(parent, "Height", y, 320, 900, 1,
+            function() return ns.Setting("hubH") end,
+            function(v) set("hubH", v) end)
+        y = y - h
+        _, h = W:Slider(parent, "List width", y, 140, 420, 1,
+            function() return ns.Setting("listW") end,
+            function(v) set("listW", v) end,
+            "How wide the conversation list is inside the one window.")
+        y = y - h
+        _, h = W:SectionHeader(parent, "SEPARATE WINDOWS", y)
+        y = y - h
+        _, h = W:Slider(parent, "Width", y, 240, 700, 1,
+            function() return ns.Setting("soloW") end,
+            function(v) set("soloW", v) end,
+            "Each person's window. Drag a corner to set this for all of them.")
+        y = y - h
+        _, h = W:Slider(parent, "Height", y, 220, 800, 1,
+            function() return ns.Setting("soloH") end,
+            function(v) set("soloH", v) end)
+        y = y - h
+        _, h = W:Button(parent, "Reset window", y, function()
+            if host.IsSearchPrebuild and host.IsSearchPrebuild() then
+                return
+            end
+            ns.SetSetting("hubX", nil, true)
+            ns.SetSetting("hubY", nil, true)
+            ns.SetSetting("hubW", nil, true)
+            ns.SetSetting("hubH", nil, true)
+            ns.SetSetting("listW", nil, true)
+            ns.SetSetting("soloW", nil, true)
+            ns.SetSetting("soloH", nil, true)
+            ns.SetSetting("soloPos", nil)
+        end)
+        y = y - h
     elseif pageName == "Behavior" then
+        _, h = W:SectionHeader(parent, "STRIP", y)
+        y = y - h
+        _, h = W:Dropdown(parent, "Tile click", y,
+            { card = "Mini window", one = "One window", solo = "Their window" },
+            function() return ns.StripClick() end,
+            function(v) set("stripClick", v) end,
+            { "card", "one", "solo" },
+            "Left-click on a chat tile. Mini window is the card beside the chat. One window opens the shared window on that person. Their window opens only that conversation. Click the same tile again to close it.")
+        y = y - h
         _, h = W:SectionHeader(parent, "HISTORY", y)
         y = y - h
         _, h = W:Slider(parent, "Conversations kept", y, 10, 30, 1,
@@ -105,6 +241,50 @@ local function page(pageName, parent, y)
             function() return ns.Setting("maxLines") end,
             function(v) set("maxLines", v) end,
             "Lines kept in each conversation.")
+        y = y - h
+        _, h = W:Dropdown(parent, "Timestamps", y,
+            { off = "Off", ["24"] = "24-hour", ["12"] = "12-hour" },
+            function() return ns.Setting("clock") or "24" end,
+            function(v) set("clock", v) end,
+            { "24", "12", "off" },
+            "Time in front of each line. Saved history stays grey. New lines use the name color.")
+        y = y - h
+        _, h = W:SectionHeader(parent, "SOUNDS", y)
+        y = y - h
+        local inValues, inOrder = soundChoices("in")
+        _, h = W:Dropdown(parent, "Incoming", y, inValues,
+            function() return ns.Setting("soundIn") or "whisper" end,
+            function(v) set("soundIn", v) end,
+            inOrder,
+            "Played when a whisper arrives. Whisper is the game tell. Every other name is a sound registered with LibSharedMedia.")
+        y = y - h
+        local outValues, outOrder = soundChoices("out")
+        _, h = W:Dropdown(parent, "Outgoing", y, outValues,
+            function() return ns.Setting("soundOut") or "off" end,
+            function(v) set("soundOut", v) end,
+            outOrder,
+            "Played when you send a whisper, including whispers sent by another addon. Extra names come from LibSharedMedia.")
+        y = y - h
+        _, h = W:WideDualButton(parent, "Test incoming", "Test outgoing", y,
+            function()
+                if host.IsSearchPrebuild and host.IsSearchPrebuild() then
+                    return
+                end
+                ns.PlayWhisperSound("in")
+            end,
+            function()
+                if host.IsSearchPrebuild and host.IsSearchPrebuild() then
+                    return
+                end
+                ns.PlayWhisperSound("out")
+            end)
+        y = y - h
+        _, h = W:SectionHeader(parent, "SENDING", y)
+        y = y - h
+        _, h = W:Toggle(parent, "Open when you send", y,
+            function() return ns.Setting("popOnSend") ~= false end,
+            function(v) set("popOnSend", v and true or false) end,
+            "Out of combat, a whisper you send brings that conversation forward. Separate windows opens theirs. Stays closed during combat.")
         y = y - h
         _, h = W:SectionHeader(parent, "AWAY", y)
         y = y - h
@@ -183,7 +363,7 @@ function ns.InstallOptions()
                 key = "General",
                 title = "Whisperwell",
                 description = "Whisper conversations beside your chat.",
-                pages = { "Display", "Behavior", "Look" },
+                pages = { "Display", "Window", "Behavior", "Look" },
                 buildPage = function(pageName, parent, yOffset)
                     return page(pageName, parent, yOffset)
                 end,

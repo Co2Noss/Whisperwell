@@ -4,7 +4,7 @@
 ## Author: Co2Noss
 ## Version: @project-version@
 ## AllowLoadGameType: standard
-## OptionalDeps: EllesmereUI, EllesmereUIChat, EUIStandaloneChat
+## OptionalDeps: EllesmereUI, EllesmereUIChat, EUIStandaloneChat, SharedMedia
 ## SavedVariables: WhisperwellDB
 ## IconTexture: Interface\AddOns\Whisperwell\Media\logo.png
 ## X-Curse-Project-ID: 1840958

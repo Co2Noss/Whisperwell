@@ -4,3 +4,4 @@ move-folders:
   Whisperwell/Whisperwell: Whisperwell
 ignore:
   - README.md
+  - screenshots
