@@ -67,9 +67,9 @@ local function buildPreview(header)
     local search = list:CreateTexture(nil, "ARTWORK")
     search:SetHeight(10)
     local searchText = addText(list)
-    searchText:SetText("Search")
+    searchText:SetText(ns.L("Search"))
     local clearText = addText(list)
-    clearText:SetText("Clear all")
+    clearText:SetText(ns.L("Clear all"))
     local rows = {}
     for i = 1, 2 do
         local rowBg = list:CreateTexture(nil, "ARTWORK")
@@ -240,7 +240,7 @@ function ns.RefreshSettingsPreview(box, width)
         box.clearText:SetPoint("BOTTOMLEFT", list, "BOTTOMLEFT", 4, 3)
     end
     local classes = { other, mine }
-    local names = { "Friend", "You" }
+    local names = { "Friend", ns.L("You") }
     local subs = { "On my way", "Hey :)" }
     local bodyH = mockH - 22
     local iconSize = listPx - 6
@@ -302,7 +302,7 @@ function ns.RefreshSettingsPreview(box, width)
     box.line2:ClearAllPoints()
     box.line2:SetPoint("TOPLEFT", box.line1, "BOTTOMLEFT", 0, -2)
     box.line2:SetPoint("TOPRIGHT", box.line1, "BOTTOMRIGHT", 0, -2)
-    box.line2:SetText("You: " .. (ns.Emote("Hey :)") or "Hey :)"))
+    box.line2:SetText(ns.Lf("You: %1$s", ns.Emote("Hey :)") or "Hey :)"))
     box.line2:SetTextColor(youR, youG, youB)
     paint(box.reply, colors.card or colors.panel or colors.bg)
     box.reply:ClearAllPoints()

@@ -402,10 +402,11 @@ end
 
 local function showPreview(c, text)
     if not ns.Setting("preview") or not preview then return end
-    local body = ns.Emote(text or "")
+    local body = text or ""
     if string.len(body) > 80 then
         body = string.sub(body, 1, 77) .. "..."
     end
+    body = ns.Emote(body)
     preview.text:SetText(ns.DisplayName(c) .. ": " .. body)
     preview:Show()
     if preview.timer then
@@ -505,12 +506,12 @@ local function ensureMinimap()
         GameTooltip:SetOwner(self, "ANCHOR_NONE")
         GameTooltip:SetPoint("TOPRIGHT", self, "TOPLEFT", -2, 0)
         GameTooltip:SetText("Whisperwell")
-        GameTooltip:AddLine("Left-click: open or close whispers.", 1, 1, 1, true)
-        GameTooltip:AddLine("Right-click: settings.", 1, 1, 1, true)
-        GameTooltip:AddLine("Drag: move around the minimap.", 0.7, 0.7, 0.7, true)
+        GameTooltip:AddLine(ns.L("Left-click: open or close whispers."), 1, 1, 1, true)
+        GameTooltip:AddLine(ns.L("Right-click: settings."), 1, 1, 1, true)
+        GameTooltip:AddLine(ns.L("Drag: move around the minimap."), 0.7, 0.7, 0.7, true)
         local unread = ns.Unread and ns.Unread() or 0
         if unread > 0 then
-            GameTooltip:AddLine(unread .. " unread.", 0.95, 0.8, 0.28, true)
+            GameTooltip:AddLine(ns.Lf("%1$d unread.", unread), 0.95, 0.8, 0.28, true)
         end
         GameTooltip:SetFrameStrata("TOOLTIP")
         GameTooltip:Show()
@@ -564,7 +565,7 @@ function ns.Side.Init()
     bubble:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText("Whisperwell")
-        GameTooltip:AddLine("Open the whisper window.", 1, 1, 1, true)
+        GameTooltip:AddLine(ns.L("Open the whisper window."), 1, 1, 1, true)
         GameTooltip:Show()
     end)
     bubble:SetScript("OnLeave", function()

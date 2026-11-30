@@ -51,7 +51,7 @@ function ns.Thread.New(parent, underBar, bare)
         label:SetJustifyH("CENTER")
         button.label = label
         ns.TrackFont(label, "message")
-        label:SetText(text)
+        label:SetText(ns.L(text))
         ns.TrackButton(button)
         button:SetScript("OnClick", function()
             if thread.key and handler then
@@ -60,7 +60,7 @@ function ns.Thread.New(parent, underBar, bare)
         end)
         button:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            GameTooltip:SetText(tip, 1, 1, 1, 1, true)
+            GameTooltip:SetText(ns.L(tip), 1, 1, 1, 1, true)
             GameTooltip:SetFrameStrata("TOOLTIP")
             GameTooltip:Show()
         end)
@@ -89,7 +89,7 @@ function ns.Thread.New(parent, underBar, bare)
     input:SetAutoFocus(false)
     input:SetHeight(22)
     input:SetPoint("BOTTOMLEFT", host, "BOTTOMLEFT", 8, 8)
-    input:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", -8, 8)
+    input:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", -34, 8)
     input:SetMaxLetters(255)
     input:SetScript("OnEnterPressed", function(self)
         local c = thread.key and ns.Get(thread.key)
@@ -98,14 +98,126 @@ function ns.Thread.New(parent, underBar, bare)
         end
     end)
     input:SetScript("OnEscapePressed", function(self)
+        if thread.emojiCatch then
+            thread.emojiCatch:Hide()
+        end
         self:ClearFocus()
     end)
     ns.TrackEdit(input)
 
+    local emojiBtn = CreateFrame("Button", nil, host)
+    emojiBtn:SetSize(22, 22)
+    emojiBtn:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", -8, 8)
+    emojiBtn:Hide()
+    local emojiIcon = emojiBtn:CreateTexture(nil, "ARTWORK")
+    emojiIcon:SetAllPoints()
+    emojiIcon:SetTexture("Interface\\AddOns\\Whisperwell\\Media\\Emoji\\smile.tga")
+    emojiBtn:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(ns.L("Emoji"), 1, 1, 1, 1, true)
+        GameTooltip:SetFrameStrata("TOOLTIP")
+        GameTooltip:Show()
+    end)
+    emojiBtn:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
+
+    local emojiCatch = CreateFrame("Button", nil, UIParent)
+    emojiCatch:SetAllPoints(UIParent)
+    emojiCatch:SetFrameStrata("FULLSCREEN_DIALOG")
+    emojiCatch:Hide()
+    local shade = emojiCatch:CreateTexture(nil, "BACKGROUND")
+    shade:SetAllPoints()
+    if shade.SetColorTexture then
+        shade:SetColorTexture(0, 0, 0, 0.2)
+    end
+    emojiCatch:SetScript("OnClick", function(self)
+        self:Hide()
+    end)
+    if emojiCatch.SetPropagateKeyboardInput then
+        emojiCatch:EnableKeyboard(true)
+        emojiCatch:SetScript("OnKeyDown", function(self, key)
+            if key == "ESCAPE" then
+                self:Hide()
+                self:SetPropagateKeyboardInput(false)
+            else
+                self:SetPropagateKeyboardInput(true)
+            end
+        end)
+    end
+    local emojiPop = CreateFrame("Frame", nil, emojiCatch)
+    emojiPop:SetFrameStrata("FULLSCREEN_DIALOG")
+    emojiPop:SetClampedToScreen(true)
+    local emojiBg = emojiPop:CreateTexture(nil, "BACKGROUND")
+    emojiBg:SetAllPoints()
+    if emojiBg.SetColorTexture then
+        emojiBg:SetColorTexture(0.09, 0.08, 0.07, 0.96)
+    end
+    local cols = 6
+    local cell = 26
+    local popPad = 6
+    local choices = ns.Emoji or {}
+    local rows = math.ceil(#choices / cols)
+    if rows < 1 then
+        rows = 1
+    end
+    emojiPop:SetSize(popPad * 2 + cols * cell, popPad * 2 + rows * cell)
+    emojiPop:SetScript("OnShow", function(self)
+        self:SetFrameLevel(emojiCatch:GetFrameLevel() + 10)
+    end)
+    for i = 1, #choices do
+        local file = choices[i][1]
+        local token = choices[i][2]
+        local pick = CreateFrame("Button", nil, emojiPop)
+        pick:SetSize(cell - 2, cell - 2)
+        local col = (i - 1) % cols
+        local row = math.floor((i - 1) / cols)
+        pick:SetPoint("TOPLEFT", emojiPop, "TOPLEFT", popPad + col * cell + 1, -(popPad + row * cell + 1))
+        local face = pick:CreateTexture(nil, "ARTWORK")
+        face:SetAllPoints()
+        face:SetTexture("Interface\\AddOns\\Whisperwell\\Media\\Emoji\\" .. file .. ".tga")
+        pick:SetScript("OnClick", function()
+            local edit = thread.input
+            edit:SetFocus()
+            local current = edit:GetText() or ""
+            local insert = token
+            if current ~= "" and not string.match(string.sub(current, -1), "%s") then
+                insert = " " .. insert
+            end
+            edit:Insert(insert .. " ")
+            emojiCatch:Hide()
+        end)
+        pick:SetScript("OnEnter", function(self)
+            face:SetVertexColor(1, 1, 1)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(token, 1, 1, 1, 1, true)
+            GameTooltip:SetFrameStrata("TOOLTIP")
+            GameTooltip:Show()
+        end)
+        pick:SetScript("OnLeave", function()
+            face:SetVertexColor(0.92, 0.92, 0.92)
+            GameTooltip:Hide()
+        end)
+    end
+    emojiBtn:SetScript("OnClick", function()
+        if emojiCatch:IsShown() then
+            emojiCatch:Hide()
+            return
+        end
+        emojiPop:ClearAllPoints()
+        emojiPop:SetPoint("BOTTOMRIGHT", emojiBtn, "TOPRIGHT", 0, 6)
+        emojiCatch:Show()
+    end)
+    host:SetScript("OnHide", function()
+        emojiCatch:Hide()
+    end)
+    thread.emojiBtn = emojiBtn
+    thread.emojiCatch = emojiCatch
+
     local empty = host:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     empty:SetPoint("CENTER", host, "CENTER", 0, 8)
     ns.TrackFont(empty, "message")
-    empty:SetText("No conversation yet.")
+    empty:SetText(ns.L("No conversation yet."))
 
     local log = CreateFrame("ScrollingMessageFrame", nil, host)
     log:SetFontObject("GameFontHighlight")
@@ -168,7 +280,8 @@ function ns.Thread.New(parent, underBar, bare)
         self.header:SetShown(not self.bare)
         self.header:SetHeight(self.bare and 1 or (ns.Setting("look") == "compact" and 22 or 28))
         self.input:SetPoint("BOTTOMLEFT", self.host, "BOTTOMLEFT", pad, pad)
-        self.input:SetPoint("BOTTOMRIGHT", self.host, "BOTTOMRIGHT", -pad, pad)
+        self.input:SetPoint("BOTTOMRIGHT", self.host, "BOTTOMRIGHT", -(pad + 26), pad)
+        self.emojiBtn:SetPoint("BOTTOMRIGHT", self.host, "BOTTOMRIGHT", -pad, pad)
         if self.bare then
             self.log:SetPoint("TOPLEFT", self.host, "TOPLEFT", pad, -4)
         else
@@ -180,15 +293,18 @@ function ns.Thread.New(parent, underBar, bare)
             self.name:ClearAllPoints()
             self.name:SetPoint("LEFT", self.header, "LEFT", 10, -2)
             self.name:SetPoint("RIGHT", self.pinBtn, "LEFT", -8, 0)
-            self.name:SetText("Whispers")
+            self.name:SetText(ns.L("Whispers"))
             self.name:SetTextColor(ns.NameColor(nil, false))
-            self.pinBtn.label:SetText("Pin")
+            self.pinBtn.label:SetText(ns.L("Pin"))
             self.log:Clear()
             self.empty:Show()
             self.input:Hide()
+            self.emojiBtn:Hide()
+            self.emojiCatch:Hide()
             return
         end
         self.input:Show()
+        self.emojiBtn:Show()
         self.empty:Hide()
         self.name:ClearAllPoints()
         self.name:SetPoint("RIGHT", self.pinBtn, "LEFT", -8, 0)
@@ -200,7 +316,7 @@ function ns.Thread.New(parent, underBar, bare)
         end
         self.name:SetText(ns.DisplayName(c))
         self.name:SetTextColor(ns.NameColor(c, false))
-        self.pinBtn.label:SetText(c.pinned and "Unpin" or "Pin")
+        self.pinBtn.label:SetText(c.pinned and ns.L("Unpin") or ns.L("Pin"))
         self.noteBtn:SetShown(not c.bn)
         local br, bg, bb = ns.BodyColor()
         self.log:Clear()
@@ -222,7 +338,7 @@ function ns.Thread.New(parent, underBar, bare)
                 nr, ng, nb = ns.NameColor(c, line.me)
                 lr, lg, lb = br, bg, bb
             end
-            local who = line.me and "You" or ns.DisplayName(c)
+            local who = line.me and ns.L("You") or ns.DisplayName(c)
             local stamp = clock(line.t)
             local when = stamp ~= "" and ("|cff8a8a8a" .. stamp .. "|r ") or ""
             self.log:AddMessage(when .. string.format(

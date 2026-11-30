@@ -1,9 +1,9 @@
-## Interface: 120105, 120107
+## Interface: 120105, 120107, 16001
 ## Title: Whisperwell
 ## Notes: Whisper conversations for EllesmereUI. Requires EllesmereUI Chat, standalone or enabled in the suite.
 ## Author: Co2Noss
 ## Version: @project-version@
-## AllowLoadGameType: standard
+## AllowLoadGameType: standard, camelot
 ## OptionalDeps: EllesmereUI, EllesmereUIChat, EUIStandaloneChat, SharedMedia
 ## SavedVariables: WhisperwellDB
 ## IconTexture: Interface\AddOns\Whisperwell\Media\logo.png
@@ -11,6 +11,17 @@
 ## X-Website: https://github.com/Co2Noss/Whisperwell
 ## Category: Chat
 
+Locale.lua
+Locales/deDE.lua
+Locales/esES.lua
+Locales/esMX.lua
+Locales/frFR.lua
+Locales/itIT.lua
+Locales/koKR.lua
+Locales/ptBR.lua
+Locales/ruRU.lua
+Locales/zhCN.lua
+Locales/zhTW.lua
 Core.lua
 Themes.lua
 Look.lua

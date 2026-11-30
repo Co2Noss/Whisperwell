@@ -58,6 +58,11 @@ local function chatStyle()
     if type(chat) ~= "table" then
         return "eui"
     end
+    -- WoW Forever sets useBlizzardStyle together with useForeverStyle.
+    -- That sibling keeps Auto on the Ellesmere skin.
+    if chat.useForeverStyle then
+        return "eui"
+    end
     if chat.useClassicStyle then
         return "classic"
     end

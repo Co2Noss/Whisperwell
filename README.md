@@ -6,17 +6,17 @@
 
 <p align="center"><strong>Whispers, next to the chat.</strong></p>
 
-<p align="center">Version 0.2</p>
+<p align="center">Version 0.3</p>
 
 <p align="center">
-  A side strip and a whisper window for EllesmereUI on retail World of Warcraft.<br>
+  A side strip and a whisper window for EllesmereUI on retail World of Warcraft and WoW Forever.<br>
   A name on your server stays short. Anyone else is Character-Server.
 </p>
 
 <p align="center">
   <a href="https://github.com/Co2Noss/Whisperwell"><img src="https://img.shields.io/github/stars/Co2Noss/Whisperwell?style=for-the-badge&label=GitHub%20Stars%20%E2%AD%90&logo=github&color=yellow" alt="GitHub Stars"></a>
   <a href="https://www.curseforge.com/wow/addons/whisperwell"><img src="https://cf.way2muchnoise.eu/full_1840958_Downloads.svg?badge_style=for_the_badge" alt="CurseForge Downloads"></a>
-  <a href="https://github.com/Co2Noss/Whisperwell/releases"><img src="https://img.shields.io/badge/version-0.2-0cd29f?style=for-the-badge" alt="Version 0.2"></a>
+  <a href="https://github.com/Co2Noss/Whisperwell/releases"><img src="https://img.shields.io/badge/version-0.3-0cd29f?style=for-the-badge" alt="Version 0.3"></a>
 </p>
 
 ## Download
@@ -47,7 +47,7 @@ Whisperwell was made with AI. Pull requests on GitHub can use AI too. You own wh
 
 ## Requirements
 
-Retail Midnight, interface 12.1.5 and 12.1.7.
+Retail Midnight (12.1.5 and 12.1.7) and WoW Forever (interface 16001), still needing EllesmereUI Chat.
 
 EllesmereUI Chat has to be on. That is either the standalone Chat addon, or the full [EllesmereUI](https://github.com/EllesmereGaming/EllesmereUI) suite with the Chat module enabled. The strip anchors to the main chat frame either way.
 

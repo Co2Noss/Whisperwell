@@ -146,7 +146,7 @@ local function dressGrip(parent, minW, minH, maxW, maxH, onSize, onDone)
     grip:RegisterForDrag("LeftButton")
     grip:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText("Drag to resize.", 1, 1, 1, 1, true)
+        GameTooltip:SetText(ns.L("Drag to resize."), 1, 1, 1, 1, true)
         GameTooltip:SetFrameStrata("TOOLTIP")
         GameTooltip:Show()
     end)
@@ -406,7 +406,7 @@ local function build()
     hint:SetJustifyH("LEFT")
     hint:SetJustifyV("MIDDLE")
     ns.TrackFont(hint, "message")
-    hint:SetText("Search")
+    hint:SetText(ns.L("Search"))
     hint:SetTextColor(0.75, 0.75, 0.75)
     search.hint = hint
     search.hintHold = hintHold
@@ -433,22 +433,22 @@ local function build()
     clearLabel:SetPoint("CENTER")
     clearBtn.label = clearLabel
     ns.TrackFont(clearLabel, "message")
-    clearLabel:SetText("Clear all")
+    clearLabel:SetText(ns.L("Clear all"))
     ns.TrackButton(clearBtn)
     clearBtn:SetScript("OnClick", function()
         local now = GetTime()
         if now - confirmClear > 3 then
             confirmClear = now
-            clearBtn.label:SetText("Click again")
+            clearBtn.label:SetText(ns.L("Click again"))
             C_Timer.After(3, function()
-                if clearBtn.label:GetText() == "Click again" then
-                    clearBtn.label:SetText("Clear all")
+                if clearBtn.label:GetText() == ns.L("Click again") then
+                    clearBtn.label:SetText(ns.L("Clear all"))
                 end
             end)
             return
         end
         confirmClear = 0
-        clearBtn.label:SetText("Clear all")
+        clearBtn.label:SetText(ns.L("Clear all"))
         ns.ForgetLoose()
     end)
 
@@ -468,7 +468,7 @@ local function build()
     end)
     gear:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText("Whisperwell settings", 1, 1, 1, 1, true)
+        GameTooltip:SetText(ns.L("Whisperwell settings"), 1, 1, 1, 1, true)
         GameTooltip:SetFrameStrata("TOOLTIP")
         GameTooltip:Show()
     end)
@@ -502,7 +502,7 @@ local function build()
     empty:SetPoint("CENTER", left, "CENTER", 0, 0)
     empty:SetWidth(180)
     ns.TrackFont(empty, "message")
-    empty:SetText("No conversations yet.")
+    empty:SetText(ns.L("No conversations yet."))
 
     local right = CreateFrame("Frame", nil, frame)
     right:SetPoint("TOPLEFT", left, "TOPRIGHT", 0, 0)
@@ -523,7 +523,7 @@ local function build()
     split:SetScript("OnEnter", function(self)
         splitLine:SetColorTexture(1, 0.82, 0, 0.9)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText("Drag to resize the conversation list.", 1, 1, 1, 1, true)
+        GameTooltip:SetText(ns.L("Drag to resize the conversation list."), 1, 1, 1, 1, true)
         GameTooltip:SetFrameStrata("TOOLTIP")
         GameTooltip:Show()
     end)
@@ -716,7 +716,7 @@ titleSolo = function(solo)
     local logoOn = ns.Setting("showLogo") ~= false
     solo.plate:SetShown(logoOn)
     solo.noteBtn:SetShown(c and not c.bn and not c.demo)
-    solo.pinBtn.label:SetText(c and c.pinned and "Unpin" or "Pin")
+    solo.pinBtn.label:SetText(c and c.pinned and ns.L("Unpin") or ns.L("Pin"))
     solo.clearBtn:ClearAllPoints()
     solo.noteBtn:ClearAllPoints()
     solo.pinBtn:ClearAllPoints()
@@ -775,7 +775,7 @@ local function ensureSolo(key)
     end)
     close:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText("Close this window. The conversation stays on the strip.", 1, 1, 1, 1, true)
+        GameTooltip:SetText(ns.L("Close this window. The conversation stays on the strip."), 1, 1, 1, 1, true)
         GameTooltip:SetFrameStrata("TOOLTIP")
         GameTooltip:Show()
     end)
@@ -788,15 +788,15 @@ local function ensureSolo(key)
     close.label = closeLabel
     ns.TrackFont(closeLabel, "name")
     closeLabel:SetText("x")
-    local clearB = tipButton(win, "Clear", 40, "Deletes this conversation.", function()
+    local clearB = tipButton(win, ns.L("Clear"), 40, ns.L("Deletes this conversation."), function()
         local c = ns.Get(key)
         if c then ns.Forget(c) end
     end)
-    local noteB = tipButton(win, "Note", 36, "A private reminder. Only you see it.", function()
+    local noteB = tipButton(win, ns.L("Note"), 36, ns.L("A private reminder. Only you see it."), function()
         local c = ns.Get(key)
         if c then ns.PromptNote(c) end
     end)
-    local pinB = tipButton(win, "Pin", 44, "Keeps this conversation when older ones are removed.", function()
+    local pinB = tipButton(win, ns.L("Pin"), 44, ns.L("Keeps this conversation when older ones are removed."), function()
         local c = ns.Get(key)
         if c then ns.Pin(c, not c.pinned) end
     end)
@@ -1048,7 +1048,7 @@ function ns.Hub.Render()
             local last = lineHit(c, q) or c.msgs[#c.msgs]
             local sub = last and last.text or ""
             if last and last.me then
-                sub = "You: " .. sub
+                sub = ns.Lf("You: %1$s", sub)
             end
             button.sub:SetText(ns.Emote(sub))
             local br, bg, bb = ns.BodyColor()
@@ -1084,9 +1084,9 @@ function ns.Hub.Render()
     local rowH = 40
     if listW < 118 then
         rowH = listW - 4
-        empty:SetText(q ~= "" and "No match" or "None")
+        empty:SetText(q ~= "" and ns.L("No match") or ns.L("None"))
     else
-        empty:SetText(q ~= "" and "No conversations match." or "No conversations yet.")
+        empty:SetText(q ~= "" and ns.L("No conversations match.") or ns.L("No conversations yet."))
     end
     empty:SetWidth(math.max(20, listW - 12))
     list:SetHeight(math.max(1, #visible * rowH))
@@ -1235,11 +1235,15 @@ SlashCmdList.WHISPERWELL = function(msg)
         if rest and rest ~= "" then
             ns.SetSetting("awayText", rest)
             ns.SetSetting("awayOn", true)
-            print("|cff0cd29fWhisperwell:|r Away reply on.")
+            ns.Print("Away reply on.")
         else
             local on = not ns.Setting("awayOn")
             ns.SetSetting("awayOn", on)
-            print("|cff0cd29fWhisperwell:|r Away reply " .. (on and "on." or "off."))
+            if on then
+                ns.Print("Away reply on.")
+            else
+                ns.Print("Away reply off.")
+            end
         end
         return
     end
@@ -1247,7 +1251,7 @@ SlashCmdList.WHISPERWELL = function(msg)
         local which = rest and string.lower(rest) or ""
         if which == "off" or which == "clear" or which == "stop" then
             if ns.ClearDemo() then
-                print("|cff0cd29fWhisperwell:|r Demo cleared.")
+                ns.Print("Demo cleared.")
             end
         else
             ns.PlayDemo()

@@ -53,6 +53,13 @@ function ns.Plain(v)
     return true
 end
 
+-- WoW Forever reports interface 16001 (range 16000-19999). Retail is 12xxxx.
+-- Same test Ellesmere uses. Not WOW_PROJECT_ID.
+function ns.IsForever()
+    local iface = select(4, GetBuildInfo())
+    return type(iface) == "number" and iface >= 16000 and iface < 20000
+end
+
 local HOST_NAMES = { "EllesmereUI", "EUICoreStandaloneChat", "EUIStandaloneChat" }
 
 function ns.Host()
@@ -120,7 +127,7 @@ function ns.RequireChat()
     end
     if not ns.toldChat then
         ns.toldChat = true
-        print("|cff0cd29fWhisperwell:|r Enable EllesmereUI Chat in the suite, or install the standalone EllesmereUI Chat addon.")
+        ns.Print("Enable EllesmereUI Chat in the suite, or install the standalone EllesmereUI Chat addon.")
     end
     return false
 end
@@ -190,9 +197,26 @@ function ns.RealmToken(realm)
     return (string.gsub(realm, "[%s%-]", ""))
 end
 
--- Retail character key. "First Last" is not a character name here.
+-- Retail: Name-Realm. A space in the base name is not a character.
+-- Forever: First-Last. The surname is not a realm, so it is not run through RealmToken.
+-- "First Last" is the same character as First-Last. A missing surname is nil.
 function ns.ToonKey(name)
     if not ns.Plain(name) or type(name) ~= "string" or name == "" then
+        return nil
+    end
+    if ns.IsForever() then
+        local trimmed = string.match(name, "^%s*(.-)%s*$")
+        if type(trimmed) ~= "string" or trimmed == "" then
+            return nil
+        end
+        local first, last = string.match(trimmed, "^([^%-]+)%-(.+)$")
+        if first and last and first ~= "" and last ~= "" then
+            return first .. "-" .. last
+        end
+        first, last = string.match(trimmed, "^(%S+)%s+(%S+)$")
+        if first and last and first ~= "" and last ~= "" then
+            return first .. "-" .. last
+        end
         return nil
     end
     local base, realm = string.match(name, "^([^%-]+)%-(.+)$")
@@ -212,21 +236,32 @@ function ns.ToonKey(name)
     return base .. "-" .. realm
 end
 
--- Name-Realm of this character, same shape WIM uses for a history slot.
+-- Name-Realm on retail, First-Last on Forever. Same shape WIM uses for a history slot.
 -- A secret unit id cannot be a saved key, so the name is preferred.
+-- Forever does not invent a surname from GetRealmName().
 function ns.PlayerKey()
     local name, realm
     if type(UnitFullName) == "function" then
         name, realm = UnitFullName("player")
     end
     if not ns.Plain(name) or type(name) ~= "string" or name == "" then
-        name = UnitName("player")
+        local unitName, unitRealm = UnitName("player")
+        name = unitName
+        if not ns.Plain(realm) or type(realm) ~= "string" or realm == "" then
+            realm = unitRealm
+        end
     end
     if not ns.Plain(name) or type(name) ~= "string" or name == "" then
         return ns.PlayerGUID()
     end
     if not ns.Plain(realm) or type(realm) ~= "string" or realm == "" then
         realm = nil
+    end
+    if ns.IsForever() then
+        if not realm then
+            return nil
+        end
+        return ns.ToonKey(name .. "-" .. realm)
     end
     if realm then
         return ns.ToonKey(name .. "-" .. realm)
@@ -310,7 +345,13 @@ function ns.SetNote(c, text)
 end
 
 function ns.ShortName(c, limit)
-    local full = ns.DisplayName(c)
+    -- Stored key is Name-Realm or First-Last, so the text before the hyphen is the first name.
+    local full
+    if c and not c.bn and type(c.name) == "string" and c.name ~= "" then
+        full = c.name
+    else
+        full = ns.DisplayName(c)
+    end
     local base = string.match(full, "^([^%-]+)") or full
     limit = limit or 8
     if limit < 1 then
@@ -325,27 +366,97 @@ function ns.ShortName(c, limit)
     return string.sub(base, 1, limit - 1) .. "."
 end
 
+-- WoW's fonts have no emoji plane, so a unicode glyph never draws.
+-- The images are Noto Emoji (Apache-2.0), png/128 from
+-- https://github.com/googlefonts/noto-emoji tag v2.038.
+-- See Media/Emoji/LICENSE. The whisper stores the token.
+-- Picker order. Each entry is file, token.
+ns.Emoji = {
+    { "smile", ":)" },
+    { "grin", ":D" },
+    { "laugh", "xD" },
+    { "joy", ":joy:" },
+    { "rofl", ":rofl:" },
+    { "wink", ";)" },
+    { "tongue", ":P" },
+    { "heart_eyes", ":heart_eyes:" },
+    { "sunglasses", ":sunglasses:" },
+    { "halo", ":halo:" },
+    { "pleading", ":pleading:" },
+    { "partying", ":partying:" },
+    { "neutral", ":|" },
+    { "sad", ":(" },
+    { "cry", ":'(" },
+    { "sob", ":sob:" },
+    { "surprise", ":O" },
+    { "grimace", ":grimace:" },
+    { "flushed", ":flushed:" },
+    { "thinking", ":thinking:" },
+    { "eyeroll", ":eyeroll:" },
+    { "angry", ":angry:" },
+    { "thumbsup", ":thumbsup:" },
+    { "thumbsdown", ":thumbsdown:" },
+    { "wave", ":wave:" },
+    { "pray", ":pray:" },
+    { "muscle", ":muscle:" },
+    { "eyes", ":eyes:" },
+    { "heart", "<3" },
+    { "broken", "</3" },
+    { "fire", ":fire:" },
+    { "tada", ":tada:" },
+    { "hundred", ":100:" },
+    { "sparkles", ":sparkles:" },
+    { "star", ":star:" },
+    { "check", ":check:" },
+}
+
+-- Longer tokens come first, so :heart_eyes: is not cut by :).
 local EMOTES = {
-    { ":'(", "\240\159\152\162" },
-    { ":-)", "\240\159\152\138" },
-    { ":-(", "\240\159\153\129" },
-    { ";-)", "\240\159\152\137" },
-    { ":-D", "\240\159\152\131" },
-    { ":-P", "\240\159\152\155" },
-    { ":-p", "\240\159\152\155" },
-    { "</3", "\240\159\146\148" },
-    { ":)", "\240\159\152\138" },
-    { ":(", "\240\159\153\129" },
-    { ";)", "\240\159\152\137" },
-    { ":D", "\240\159\152\131" },
-    { ":P", "\240\159\152\155" },
-    { ":p", "\240\159\152\155" },
-    { ":O", "\240\159\152\174" },
-    { ":o", "\240\159\152\174" },
-    { "xD", "\240\159\152\134" },
-    { "XD", "\240\159\152\134" },
-    { "<3", "\226\157\164" },
-    { ":|", "\240\159\152\144" },
+    { ":sunglasses:", "sunglasses" },
+    { ":thumbsdown:", "thumbsdown" },
+    { ":heart_eyes:", "heart_eyes" },
+    { ":thumbsup:", "thumbsup" },
+    { ":sparkles:", "sparkles" },
+    { ":partying:", "partying" },
+    { ":pleading:", "pleading" },
+    { ":thinking:", "thinking" },
+    { ":eyeroll:", "eyeroll" },
+    { ":grimace:", "grimace" },
+    { ":flushed:", "flushed" },
+    { ":muscle:", "muscle" },
+    { ":angry:", "angry" },
+    { ":check:", "check" },
+    { ":wave:", "wave" },
+    { ":pray:", "pray" },
+    { ":halo:", "halo" },
+    { ":fire:", "fire" },
+    { ":star:", "star" },
+    { ":eyes:", "eyes" },
+    { ":joy:", "joy" },
+    { ":rofl:", "rofl" },
+    { ":sob:", "sob" },
+    { ":tada:", "tada" },
+    { ":100:", "hundred" },
+    { ":'(", "cry" },
+    { ":-)", "smile" },
+    { ":-(", "sad" },
+    { ";-)", "wink" },
+    { ":-D", "grin" },
+    { ":-P", "tongue" },
+    { ":-p", "tongue" },
+    { "</3", "broken" },
+    { ":)", "smile" },
+    { ":(", "sad" },
+    { ";)", "wink" },
+    { ":D", "grin" },
+    { ":P", "tongue" },
+    { ":p", "tongue" },
+    { ":O", "surprise" },
+    { ":o", "surprise" },
+    { "xD", "laugh" },
+    { "XD", "laugh" },
+    { "<3", "heart" },
+    { ":|", "neutral" },
 }
 
 local function emoticonEdge(text, index, length)
@@ -360,6 +471,17 @@ local function emoticonEdge(text, index, length)
     return true
 end
 
+local function emojiTexture(name)
+    local size = 16
+    if ns.Setting then
+        local configured = ns.Setting("messageSize")
+        if type(configured) == "number" and configured >= 8 then
+            size = configured + 4
+        end
+    end
+    return "|TInterface\\AddOns\\Whisperwell\\Media\\Emoji\\" .. name .. ".tga:" .. size .. "|t"
+end
+
 function ns.Emote(text)
     if type(text) ~= "string" or text == "" then
         return text or ""
@@ -367,7 +489,7 @@ function ns.Emote(text)
     local out = text
     for i = 1, #EMOTES do
         local token = EMOTES[i][1]
-        local glyph = EMOTES[i][2]
+        local glyph = emojiTexture(EMOTES[i][2])
         local startAt = 1
         local tokenLen = string.len(token)
         local glyphLen = string.len(glyph)
@@ -395,6 +517,13 @@ function ns.DisplayName(c)
     local name = c.name
     if type(name) ~= "string" or name == "" then
         return ""
+    end
+    if ns.IsForever() then
+        local first, last = string.match(name, "^([^%-]+)%-(.+)$")
+        if first and last and last ~= "" then
+            return first .. " " .. last
+        end
+        return name
     end
     local base, realm = string.match(name, "^([^%-]+)%-(.+)$")
     if not base or not realm or realm == "" then
@@ -565,11 +694,12 @@ end
 local demoGen = 0
 
 local DEMO_LINES = {
-    { name = "Liriel-Area52", class = "MAGE", text = "The well is open if you want a look." },
-    { name = "Thorn-Stormrage", class = "DRUID", text = "On my way. Two minutes." },
-    { name = "Vesper-MoonGuard", class = "WARLOCK", text = "Did you see that beam?" },
-    { name = "Kael-Silvermoon", class = "PALADIN", text = "Pin this one. I will be right there." },
-    { name = "Liriel-Area52", class = "MAGE", text = "Bring the spare key." },
+    { name = "Liriel-Area52", class = "MAGE", text = "The well is open if you want a look :)" },
+    { name = "Thorn-Stormrage", class = "DRUID", text = "On my way. Two minutes :D" },
+    { name = "Vesper-MoonGuard", class = "WARLOCK", text = "Did you see that beam? :O" },
+    { name = "Kael-Silvermoon", class = "PALADIN", text = "Pin this one. I will be right there <3" },
+    { name = "Liriel-Area52", class = "MAGE", text = "Bring the spare key :(" },
+    { name = "Vesper-MoonGuard", class = "WARLOCK", text = ":'( ;) :P xD </3 :|" },
 }
 
 function ns.ClearDemo()
@@ -613,7 +743,7 @@ function ns.PlayDemo()
             end)
         end
     end
-    print("|cff0cd29fWhisperwell:|r Demo whispers are arriving beside the chat. Nothing is saved or sent.")
+    ns.Print("Demo whispers are arriving beside the chat. Nothing is saved or sent.")
     step(1)
 end
 
@@ -795,13 +925,13 @@ function ns.Send(c, text)
         return false
     end
     if c.demo then
-        print("|cff0cd29fWhisperwell:|r That conversation is a demo. Nothing was sent.")
+        ns.Print("That conversation is a demo. Nothing was sent.")
         return false
     end
     if ns.Locked() then
         if not toldLocked then
             toldLocked = true
-            print("|cff0cd29fWhisperwell:|r Chat is locked during this fight. Whispers can be sent again after it.")
+            ns.Print("Chat is locked during this fight. Whispers can be sent again after it.")
         end
         return false
     end
@@ -810,8 +940,12 @@ function ns.Send(c, text)
             return false
         end
         C_BattleNet.SendWhisper(c.bn, text)
-    else
+    elseif C_ChatInfo and type(C_ChatInfo.SendChatMessage) == "function" then
         C_ChatInfo.SendChatMessage(text, "WHISPER", nil, c.name)
+    elseif type(SendChatMessage) == "function" then
+        SendChatMessage(text, "WHISPER", nil, c.name)
+    else
+        return false
     end
     ns.awaySent[c.key] = GetTime()
     return true
@@ -908,12 +1042,48 @@ function ns.Listen()
     ns.OnChatEvent = heard
 end
 
+function ns.GameAccountId(bnId)
+    if not ns.Plain(bnId) then
+        return nil
+    end
+    if not (C_BattleNet and type(C_BattleNet.GetAccountInfoByID) == "function") then
+        return nil
+    end
+    local info = C_BattleNet.GetAccountInfoByID(bnId)
+    if type(info) ~= "table" then
+        return nil
+    end
+    local game = info.gameAccountInfo
+    if type(game) ~= "table" then
+        return nil
+    end
+    local id = game.gameAccountID
+    if not ns.Plain(id) or type(id) ~= "number" or id <= 0 then
+        return nil
+    end
+    return id
+end
+
 function ns.Invite(c)
-    if not c or c.bn or c.demo or type(c.name) ~= "string" then
+    if not c or c.demo then
         return
     end
-    if C_PartyInfo and C_PartyInfo.InviteUnit then
+    if c.bn then
+        local id = ns.GameAccountId(c.bn)
+        if id and type(BNInviteFriend) == "function" then
+            BNInviteFriend(id)
+        end
+        return
+    end
+    if type(c.name) ~= "string" then
+        return
+    end
+    if C_PartyInfo and type(C_PartyInfo.InviteUnit) == "function" then
         C_PartyInfo.InviteUnit(c.name)
+        return
+    end
+    if type(InviteUnit) == "function" then
+        InviteUnit(c.name)
     end
 end
 
@@ -921,8 +1091,41 @@ function ns.Ignore(c)
     if not c or c.bn or c.demo or type(c.name) ~= "string" then
         return
     end
-    if C_FriendList and C_FriendList.AddOrDelIgnore then
+    if C_FriendList and type(C_FriendList.AddOrDelIgnore) == "function" then
         C_FriendList.AddOrDelIgnore(c.name)
+        return
+    end
+    if type(AddOrDelIgnore) == "function" then
+        AddOrDelIgnore(c.name)
+    end
+end
+
+function ns.ShowGuildInvite(c)
+    if not c or c.bn or c.demo or ns.IsForever() then
+        return false
+    end
+    if InCombatLockdown() then
+        return false
+    end
+    if type(IsInGuild) ~= "function" or not IsInGuild() then
+        return false
+    end
+    if type(CanGuildInvite) ~= "function" or not CanGuildInvite() then
+        return false
+    end
+    return true
+end
+
+function ns.GuildInvite(c)
+    if not ns.ShowGuildInvite(c) or type(c.name) ~= "string" then
+        return
+    end
+    if C_GuildInfo and type(C_GuildInfo.Invite) == "function" then
+        C_GuildInfo.Invite(c.name)
+        return
+    end
+    if type(GuildInvite) == "function" then
+        GuildInvite(c.name)
     end
 end
 
@@ -937,10 +1140,13 @@ function ns.ShowTip(owner, c)
     end
     local last = c.msgs[#c.msgs]
     if last and type(last.text) == "string" then
-        local prefix = last.me and "You: " or ""
-        GameTooltip:AddLine(prefix .. ns.Emote(last.text), 1, 1, 1, true)
+        local line = ns.Emote(last.text)
+        if last.me then
+            line = ns.Lf("You: %1$s", line)
+        end
+        GameTooltip:AddLine(line, 1, 1, 1, true)
     end
-    GameTooltip:AddLine("Click to open. Right-click for more.", 0.6, 0.6, 0.6, true)
+    GameTooltip:AddLine(ns.L("Click to open. Right-click for more."), 0.6, 0.6, 0.6, true)
     GameTooltip:SetFrameStrata("TOOLTIP")
     GameTooltip:Show()
 end
@@ -1063,7 +1269,7 @@ local function noteDialog()
     local title = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     title:SetPoint("TOPLEFT", 12, -10)
     ns.TrackFont(title, "name")
-    title:SetText("Note")
+    title:SetText(ns.L("Note"))
     local edit = CreateFrame("EditBox", nil, frame)
     edit:SetFontObject("GameFontHighlight")
     edit:SetAutoFocus(false)
@@ -1106,6 +1312,235 @@ function ns.PromptNote(c)
     frame:Show()
 end
 
+local whoFrame
+local whoPending
+local whoToken = 0
+
+local function plainString(v)
+    if not ns.Plain(v) or type(v) ~= "string" or v == "" then
+        return nil
+    end
+    return v
+end
+
+local function plainNumber(v)
+    if not ns.Plain(v) or type(v) ~= "number" then
+        return nil
+    end
+    return v
+end
+
+local function readWhoTable(info)
+    local full = plainString(info.fullName)
+    if not full then
+        full = plainString(info.name)
+    end
+    if not full then
+        return nil
+    end
+    local level = plainNumber(info.level)
+    if not level then
+        level = plainString(info.level)
+    end
+    local race = plainString(info.raceStr)
+    if not race then
+        race = plainString(info.race)
+    end
+    local class = plainString(info.classStr)
+    if not class then
+        class = plainString(info.class)
+    end
+    local zone = plainString(info.area)
+    if not zone then
+        zone = plainString(info.zone)
+    end
+    local guild = plainString(info.fullGuildName)
+    if not guild then
+        guild = plainString(info.guild)
+    end
+    return {
+        name = full,
+        level = level,
+        race = race,
+        class = class,
+        zone = zone,
+        guild = guild,
+    }
+end
+
+local function readWho(index)
+    if type(GetWhoInfo) == "function" then
+        local name, guild, level, race, class, zone = GetWhoInfo(index)
+        if type(name) == "table" then
+            return readWhoTable(name)
+        end
+        local full = plainString(name)
+        if full then
+            local shownLevel = plainNumber(level)
+            if not shownLevel then
+                shownLevel = plainString(level)
+            end
+            return {
+                name = full,
+                level = shownLevel,
+                race = plainString(race),
+                class = plainString(class),
+                zone = plainString(zone),
+                guild = plainString(guild),
+            }
+        end
+    end
+    if C_FriendList and type(C_FriendList.GetWhoInfo) == "function" then
+        local info = C_FriendList.GetWhoInfo(index)
+        if type(info) == "table" then
+            return readWhoTable(info)
+        end
+    end
+    return nil
+end
+
+local function whoCount()
+    local count
+    if type(GetNumWhoResults) == "function" then
+        count = GetNumWhoResults()
+    end
+    if (type(count) ~= "number" or count <= 0) and C_FriendList and type(C_FriendList.GetNumWhoResults) == "function" then
+        local other = C_FriendList.GetNumWhoResults()
+        if type(other) == "number" and other > 0 then
+            count = other
+        end
+    end
+    if type(count) ~= "number" or count < 1 then
+        return 0
+    end
+    if count > 50 then
+        return 50
+    end
+    return count
+end
+
+local function samePerson(fullName, stored)
+    if type(fullName) ~= "string" or type(stored) ~= "string" then
+        return false
+    end
+    if fullName == stored then
+        return true
+    end
+    local spaced = string.gsub(stored, "%-", " ")
+    if fullName == spaced then
+        return true
+    end
+    local hyphenated = string.gsub(fullName, "%s+", "-")
+    if hyphenated == stored then
+        return true
+    end
+    return false
+end
+
+local function findWho(stored)
+    local n = whoCount()
+    local i = 1
+    while i <= n do
+        local info = readWho(i)
+        if info and samePerson(info.name, stored) then
+            return info
+        end
+        i = i + 1
+    end
+    return nil
+end
+
+local function showWhoTip(owner, c, info)
+    if not owner or not GameTooltip or not info then
+        return
+    end
+    local r, g, b = 1, 1, 1
+    if c then
+        r, g, b = ns.ClassColor(c.class)
+    end
+    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+    GameTooltip:ClearLines()
+    local title = c and ns.DisplayName(c) or info.name
+    GameTooltip:SetText(title, r, g, b)
+    local parts = {}
+    if info.level then
+        parts[#parts + 1] = tostring(info.level)
+    end
+    if info.race then
+        parts[#parts + 1] = info.race
+    end
+    if info.class then
+        parts[#parts + 1] = info.class
+    end
+    if parts[1] then
+        GameTooltip:AddLine(table.concat(parts, " "), 1, 1, 1, true)
+    end
+    if info.zone then
+        GameTooltip:AddLine(info.zone, 0.85, 0.85, 0.85, true)
+    end
+    if info.guild then
+        GameTooltip:AddLine(info.guild, 0.7, 0.85, 0.7, true)
+    end
+    GameTooltip:SetFrameStrata("TOOLTIP")
+    GameTooltip:Show()
+end
+
+local function whoFrameGet()
+    if whoFrame then
+        return whoFrame
+    end
+    whoFrame = CreateFrame("Frame")
+    whoFrame:SetScript("OnEvent", function(self)
+        self:UnregisterEvent("WHO_LIST_UPDATE")
+        local pending = whoPending
+        whoPending = nil
+        if not pending then
+            return
+        end
+        local info = findWho(pending.name)
+        if not info then
+            ns.Print("No one found.")
+            return
+        end
+        pcall(showWhoTip, pending.owner, pending.convo, info)
+    end)
+    return whoFrame
+end
+
+function ns.Who(owner, c)
+    if not c or c.bn or c.demo or type(c.name) ~= "string" or c.name == "" then
+        return
+    end
+    local query = "n-" .. c.name
+    local useC = C_FriendList and type(C_FriendList.SendWho) == "function"
+    if not useC and type(SendWho) ~= "function" then
+        return
+    end
+    whoToken = whoToken + 1
+    local token = whoToken
+    whoPending = { owner = owner, convo = c, name = c.name, token = token }
+    local frame = whoFrameGet()
+    frame:UnregisterEvent("WHO_LIST_UPDATE")
+    frame:RegisterEvent("WHO_LIST_UPDATE")
+    if useC then
+        if type(C_FriendList.SetWhoToUi) == "function" then
+            C_FriendList.SetWhoToUi(true)
+        end
+        C_FriendList.SendWho(query)
+    else
+        SendWho(query)
+    end
+    if C_Timer and C_Timer.After then
+        C_Timer.After(6, function()
+            if whoPending and whoPending.token == token then
+                whoPending = nil
+                frame:UnregisterEvent("WHO_LIST_UPDATE")
+                ns.Print("No one found.")
+            end
+        end)
+    end
+end
+
 function ns.OpenMenu(owner, c)
     if not c or not MenuUtil or not MenuUtil.CreateContextMenu then
         if c then
@@ -1114,21 +1549,40 @@ function ns.OpenMenu(owner, c)
         return
     end
     MenuUtil.CreateContextMenu(owner, function(_, root)
-        root:CreateButton(c.pinned and "Unpin" or "Pin", function()
+        root:CreateButton(c.pinned and ns.L("Unpin") or ns.L("Pin"), function()
             ns.Pin(c, not c.pinned)
         end)
         if not c.bn and not c.demo then
-            root:CreateButton("Note", function()
+            root:CreateButton(ns.L("Note"), function()
                 ns.PromptNote(c)
             end)
-            root:CreateButton("Invite", function()
-                ns.Invite(c)
+        end
+        if not c.demo then
+            local showGroup = true
+            if c.bn then
+                local gameId = ns.GameAccountId(c.bn)
+                showGroup = gameId and type(BNInviteFriend) == "function"
+            end
+            if showGroup then
+                root:CreateButton(ns.L("Invite to group"), function()
+                    ns.Invite(c)
+                end)
+            end
+        end
+        if ns.ShowGuildInvite(c) then
+            root:CreateButton(ns.L("Invite to guild"), function()
+                ns.GuildInvite(c)
             end)
-            root:CreateButton("Ignore", function()
+        end
+        if not c.bn and not c.demo then
+            root:CreateButton(ns.L("Who"), function()
+                ns.Who(owner, c)
+            end)
+            root:CreateButton(ns.L("Ignore"), function()
                 ns.Ignore(c)
             end)
         end
-        root:CreateButton("Forget", function()
+        root:CreateButton(ns.L("Forget"), function()
             ns.Forget(c)
         end)
     end)
