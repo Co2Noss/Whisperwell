@@ -82,6 +82,19 @@ def chip(draw, box, text, face):
     label(draw, (x, y), text, face, TEXT)
 
 
+def action_icons(image, draw, right, top, height):
+    """Invite, guild invite and Who, left of the Pin chip. right = the Pin chip's left edge."""
+    x = right - 8
+    for file in ("who.tga", "guild.tga", "invite.tga"):
+        box = (x - 30, top, x, top + height)
+        rr(draw, box, 6, FIELD, (48, 60, 68, 255), 1)
+        glyph = Image.open(MEDIA / "Actions" / file).convert("RGBA").resize((18, 18), Image.Resampling.LANCZOS)
+        gx = box[0] + (30 - 18) // 2
+        gy = box[1] + (height - 18) // 2
+        paste(image, glyph, (gx, gy))
+        x = box[0] - 4
+
+
 def window_chrome(image, draw, box, title):
     rr(draw, box, 12, PANEL, EDGE, 2)
     x0, y0, x1, y1 = box
@@ -132,6 +145,7 @@ def one_window():
     chip(draw, (w - 250, top, w - 176, top + 28), "Pin", font(14))
     chip(draw, (w - 166, top, w - 86, top + 28), "Note", font(14))
     chip(draw, (w - 76, top, w - 16, top + 28), "Clear", font(14))
+    action_icons(image, draw, w - 250, top, 28)
 
     lines = [
         ("6:27 PM", "Liriel", CLASS_RGB["mage"], "got room for a +10? need lust :)"),
@@ -173,6 +187,7 @@ def separate_windows():
         chip(draw, (x1 - 216, y0 + 54, x1 - 150, y0 + 82), "Pin", font(14))
         chip(draw, (x1 - 142, y0 + 54, x1 - 70, y0 + 82), "Note", font(14))
         chip(draw, (x1 - 62, y0 + 54, x1 - 14, y0 + 82), "Clear", font(14))
+        action_icons(image, draw, x1 - 216, y0 + 54, 28)
         small = font(14)
         y = y0 + 104
         for stamp, who, color, text in lines:
@@ -373,7 +388,7 @@ def debug_window():
     ex, ey, ew, eh = dx + 16, dy + 50, dw - 32, dh - 104
     rr(draw, (ex, ey, ex + ew, ey + eh), 6, panel, border, 1)
     sample = [
-        ("Whisperwell 0.7 | WoW 12.1.7 (120107) | Forever=false", text),
+        ("Whisperwell 0.71 | WoW 12.1.7 (120107) | Forever=false", text),
         ("AddOns: EllesmereUI=true EllesmereUIChat=true EUIStandaloneChat=false", text),
         ("Host=EllesmereUI ChatReady=true ChatFrame1=true", text),
         ("Init: skin=true options=true unlock=true", text),

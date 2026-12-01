@@ -313,6 +313,30 @@ check("enUS stays English", ns.L("Pin") == "Pin")
 locale = "enGB"
 check("enGB stays English", ns.L("Pin") == "Pin")
 
+for _, file in ipairs({ "invite.tga", "guild.tga", "who.tga" }) do
+    local handle = io.open(addon .. "/Media/Actions/" .. file, "rb")
+    check("header icon " .. file .. " exists", handle ~= nil)
+    if handle then
+        handle:close()
+    end
+end
+local demoGroup, demoGuild, demoWho = ns.ActionsFor({ name = "Ada-Area52", demo = true })
+check("demo header actions stay off", not demoGroup and not demoGuild and not demoWho)
+local charGroup, charGuild, charWho = ns.ActionsFor({ name = "Ada-Area52", class = "MAGE" })
+check("character header Who stays on", charWho == true and charGroup == true)
+local noneGroup, noneGuild, noneWho = ns.ActionsFor(nil)
+check("no conversation disables header actions", not noneGroup and not noneGuild and not noneWho)
+local built, thread = pcall(ns.Thread.New, UIParent, false, false)
+check("thread builds with header actions", built and type(thread) == "table" and thread.icons ~= nil and thread.icons.who ~= nil)
+if built and thread then
+    -- The mock widgets return tables for frame levels, so give the host a number.
+    thread.host.GetFrameLevel = function()
+        return 1
+    end
+    local refreshed = pcall(thread.Refresh, thread, false)
+    check("empty thread refresh disables header actions", refreshed and thread.icons.who.wwEnabled == false and thread.icons.invite.wwEnabled == false)
+end
+
 local function collectKeys(path)
     local handle = io.open(path, "r")
     if not handle then

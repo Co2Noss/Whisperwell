@@ -2,6 +2,65 @@ local _, ns = ...
 
 ns.Thread = {}
 
+local ACTIONS = "Interface\\AddOns\\Whisperwell\\Media\\Actions\\"
+
+-- Which header icon actions apply to this conversation right now.
+local function actionsFor(c)
+    if not c or c.demo then
+        return false, false, false
+    end
+    local group = true
+    if c.bn then
+        local gameId = ns.GameAccountId(c.bn)
+        group = gameId and type(BNInviteFriend) == "function" and true or false
+    end
+    local guild = ns.ShowGuildInvite(c) and true or false
+    local who = not c.bn
+    return group, guild, who
+end
+ns.ActionsFor = actionsFor
+
+-- A 16px icon button for the chat title bars. onClick(button) runs only while it is enabled.
+function ns.ActionIcon(parent, file, tip, onClick)
+    local button = CreateFrame("Button", nil, parent)
+    button:SetSize(16, 16)
+    local tex = button:CreateTexture(nil, "ARTWORK")
+    tex:SetAllPoints()
+    tex:SetTexture(ACTIONS .. file)
+    tex:SetVertexColor(0.92, 0.92, 0.92)
+    button.tex = tex
+    button:SetScript("OnClick", function(self)
+        if self.wwEnabled and onClick then
+            onClick(self)
+        end
+    end)
+    button:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(ns.L(tip), 1, 1, 1, 1, true)
+        GameTooltip:SetFrameStrata("TOOLTIP")
+        GameTooltip:Show()
+    end)
+    button:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
+    return button
+end
+
+-- Dims the icons that do not apply to conversation c (or nil). icons = { invite, guild, who }.
+function ns.SetActionIcons(icons, c)
+    if not icons then return end
+    local group, guild, who = actionsFor(c)
+    local function apply(button, on)
+        if button then
+            button.wwEnabled = on
+            button:SetAlpha(on and 1 or 0.3)
+        end
+    end
+    apply(icons.invite, group)
+    apply(icons.guild, guild)
+    apply(icons.who, who)
+end
+
 local function clock(stamp)
     local mode = ns.Setting("clock") or "24"
     if mode == "off" or type(stamp) ~= "number" then
@@ -82,7 +141,30 @@ function ns.Thread.New(parent, underBar, bare)
         if c then ns.Pin(c, not c.pinned) end
     end, "Keeps this conversation when older ones are removed.")
     pinBtn:SetPoint("RIGHT", noteBtn, "LEFT", -4, 0)
-    name:SetPoint("RIGHT", pinBtn, "LEFT", -8, 0)
+
+    -- Icon actions sit left of Pin. They dim when they do not apply to this conversation.
+    local function keyed(fn)
+        return function(button)
+            local c = thread.key and ns.Get(thread.key)
+            if c then
+                fn(c, button)
+            end
+        end
+    end
+    local whoBtn = ns.ActionIcon(header, "who.tga", "Who", keyed(function(c, button)
+        ns.Who(button, c)
+    end))
+    whoBtn:SetPoint("RIGHT", pinBtn, "LEFT", -8, 0)
+    local guildBtn = ns.ActionIcon(header, "guild.tga", "Invite to guild", keyed(function(c)
+        ns.GuildInvite(c)
+    end))
+    guildBtn:SetPoint("RIGHT", whoBtn, "LEFT", -4, 0)
+    local inviteBtn = ns.ActionIcon(header, "invite.tga", "Invite to group", keyed(function(c)
+        ns.Invite(c)
+    end))
+    inviteBtn:SetPoint("RIGHT", guildBtn, "LEFT", -4, 0)
+    thread.icons = { invite = inviteBtn, guild = guildBtn, who = whoBtn }
+    name:SetPoint("RIGHT", inviteBtn, "LEFT", -8, 0)
 
     local input = CreateFrame("EditBox", nil, host)
     input:SetFontObject("GameFontHighlight")
@@ -328,10 +410,11 @@ function ns.Thread.New(parent, underBar, bare)
             self.icon:Hide()
             self.name:ClearAllPoints()
             self.name:SetPoint("LEFT", self.header, "LEFT", 10, -2)
-            self.name:SetPoint("RIGHT", self.pinBtn, "LEFT", -8, 0)
+            self.name:SetPoint("RIGHT", self.inviteBtn, "LEFT", -8, 0)
             self.name:SetText(ns.L("Whispers"))
             self.name:SetTextColor(ns.NameColor(nil, false))
             self.pinBtn.label:SetText(ns.L("Pin"))
+            ns.SetActionIcons(self.icons, nil)
             self.log:Clear()
             self.empty:Show()
             self.input:Hide()
@@ -347,7 +430,7 @@ function ns.Thread.New(parent, underBar, bare)
         self.emojiBtn:Show()
         self.empty:Hide()
         self.name:ClearAllPoints()
-        self.name:SetPoint("RIGHT", self.pinBtn, "LEFT", -8, 0)
+        self.name:SetPoint("RIGHT", self.inviteBtn, "LEFT", -8, 0)
         if ns.ApplyClassIcon(self.icon, c.class) then
             self.icon:SetSize(18, 18)
             self.name:SetPoint("LEFT", self.icon, "RIGHT", 6, 0)
@@ -357,6 +440,7 @@ function ns.Thread.New(parent, underBar, bare)
         self.name:SetText(ns.DisplayName(c))
         self.name:SetTextColor(ns.NameColor(c, false))
         self.pinBtn.label:SetText(c.pinned and ns.L("Unpin") or ns.L("Pin"))
+        ns.SetActionIcons(self.icons, c)
         self.noteBtn:SetShown(not c.bn)
         local br, bg, bb = ns.BodyColor()
         self.log:Clear()

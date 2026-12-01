@@ -734,7 +734,17 @@ titleSolo = function(solo)
     else
         solo.head:SetPoint("LEFT", solo.frame, "TOPLEFT", 12, -15)
     end
-    solo.head:SetPoint("RIGHT", solo.pinBtn, "LEFT", -6, 0)
+    local icons = solo.icons
+    if icons then
+        icons.who:ClearAllPoints()
+        icons.who:SetPoint("RIGHT", solo.pinBtn, "LEFT", -8, 0)
+        icons.guild:ClearAllPoints()
+        icons.guild:SetPoint("RIGHT", icons.who, "LEFT", -4, 0)
+        icons.invite:ClearAllPoints()
+        icons.invite:SetPoint("RIGHT", icons.guild, "LEFT", -4, 0)
+        ns.SetActionIcons(icons, c)
+    end
+    solo.head:SetPoint("RIGHT", icons and icons.invite or solo.pinBtn, "LEFT", -6, 0)
     solo.name:ClearAllPoints()
     solo.name:SetPoint("RIGHT", solo.head, "RIGHT", 0, 0)
     solo.classIcon:ClearAllPoints()
@@ -833,6 +843,24 @@ local function ensureSolo(key)
         local spots = soloPosTable()
         spots[key] = { x = cx * s / u - ux, y = cy * s / u - uy }
     end)
+    -- Made after the drag handle so these icons take the clicks.
+    local function soloIcon(file, tip, fn)
+        return ns.ActionIcon(win, file, tip, function(button)
+            local c = ns.Get(key)
+            if c then
+                fn(c, button)
+            end
+        end)
+    end
+    local whoI = soloIcon("who.tga", "Who", function(c, button)
+        ns.Who(button, c)
+    end)
+    local guildI = soloIcon("guild.tga", "Invite to guild", function(c)
+        ns.GuildInvite(c)
+    end)
+    local inviteI = soloIcon("invite.tga", "Invite to group", function(c)
+        ns.Invite(c)
+    end)
     win:EnableKeyboard(true)
     win:SetScript("OnKeyDown", function(self, pressed)
         if pressed == "ESCAPE" then
@@ -871,6 +899,7 @@ local function ensureSolo(key)
         pinBtn = pinB,
         noteBtn = noteB,
         clearBtn = clearB,
+        icons = { invite = inviteI, guild = guildI, who = whoI },
         key = key,
         thread = ns.Thread.New(body, false, true),
     }
