@@ -8,7 +8,7 @@
 ## SavedVariables: WhisperwellDB
 ## IconTexture: Interface\AddOns\Whisperwell\Media\logo.png
 ## X-Curse-Project-ID: 1840958
-## X-Website: https://github.com/Co2Noss/Whisperwell
+## X-Website: https://co2noss.github.io/Whisperwell
 ## Category: Chat
 
 Locale.lua

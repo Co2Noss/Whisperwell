@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Whisperwell — Whispers, next to the chat</title>
+<meta name="description" content="Whisperwell keeps your whispers beside EllesmereUI chat, with a side strip of recent conversations and a whisper window of its own. A World of Warcraft addon.">
+<link rel="icon" href="assets/logo.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="nav">
+  <div class="nav-inner">
+    <a class="brand" href="#top">
+      <img src="assets/logo.png" alt="" width="34" height="34">
+      <span>Whisperwell</span>
+    </a>
+    <nav class="nav-links">
+      <a href="#features">Features</a>
+      <a href="#screens">In game</a>
+      <a href="#commands">Commands</a>
+      <a href="#install">Install</a>
+    </nav>
+    <a class="btn btn-small btn-gold" href="https://www.curseforge.com/wow/addons/whisperwell" target="_blank" rel="noopener"><svg class="icon" width="1em" height="1em" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18.326 9.2145S23.2261 8.4418 24 6.1882h-7.5066V4.4H0l2.0318 2.3576V9.173s5.1267-.2665 7.1098 1.2372c2.7146 2.516-3.053 5.917-3.053 5.917L5.0995 19.6c1.5465-1.4726 4.494-3.3775 9.8983-3.2857-2.0565.65-4.1245 1.6651-5.7344 3.2857h10.9248l-1.0288-3.2726s-7.918-4.6688-.8336-7.1127z"/></svg>Download</a>
+  </div>
+</header>
+
+<main id="top">
+
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="pill">Version 0.3</span> Retail Midnight &amp; WoW Forever</p>
+        <h1>Whispers,<br><em>next to the chat.</em></h1>
+        <p class="lede">
+          Whisperwell keeps a conversation beside EllesmereUI chat, instead of leaving it
+          in the default whisper popups. A side strip of recent whispers, and a window
+          that holds the whole thread.
+        </p>
+        <div class="cta-row">
+          <a class="btn btn-gold" href="https://www.curseforge.com/wow/addons/whisperwell" target="_blank" rel="noopener"><svg class="icon" width="1em" height="1em" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18.326 9.2145S23.2261 8.4418 24 6.1882h-7.5066V4.4H0l2.0318 2.3576V9.173s5.1267-.2665 7.1098 1.2372c2.7146 2.516-3.053 5.917-3.053 5.917L5.0995 19.6c1.5465-1.4726 4.494-3.3775 9.8983-3.2857-2.0565.65-4.1245 1.6651-5.7344 3.2857h10.9248l-1.0288-3.2726s-7.918-4.6688-.8336-7.1127z"/></svg>Get it on CurseForge</a>
+          <a class="btn btn-ghost" href="https://github.com/Co2Noss/Whisperwell/releases" target="_blank" rel="noopener"><svg class="icon" width="1em" height="1em" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>GitHub release</a>
+        </div>
+        <p class="hero-note">Requires EllesmereUI Chat, standalone or enabled in the suite.</p>
+      </div>
+
+      <div class="hero-art">
+        <div class="glow"></div>
+        <img class="logo" src="assets/logo.png" alt="The Whisperwell logo: a golden well with a welling arcane light" width="320" height="320">
+      </div>
+    </div>
+  </section>
+
+  <section class="strip-band">
+    <div class="wrap strip-grid">
+      <div>
+        <h2 class="h-small">On the corner of your chat frame</h2>
+        <p class="muted">
+          Up to six tiles sit on the chat frame. Each tile is that person's class icon, plus an
+          unread count. Initials stand in when the class is not known yet.
+        </p>
+        <ul class="ticks">
+          <li>Hover chat and the recent ones rise; unread tiles stay up</li>
+          <li>Left-click to open, click again to close</li>
+          <li>Right-click to pin, note, invite, ignore, or forget</li>
+        </ul>
+      </div>
+      <figure class="strip-shot">
+        <img src="assets/strip.png" alt="Whisperwell's whisper strip beside the chat frame: the Sunwell logo with an unread count of 5, and class-icon tiles below it" width="115" height="262">
+        <figcaption>The strip beside chat</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="features" class="section">
+    <div class="wrap">
+      <p class="eyebrow">Features</p>
+      <h2>A conversation, not a popup</h2>
+      <div class="cards">
+        <article class="card">
+          <h3>Side strip</h3>
+          <p>Class icons and unread counts on a corner of chat. Tiles extend right, left, down, or up from the Sunwell logo, and the logo carries the unread total.</p>
+        </article>
+        <article class="card">
+          <h3>One whisper window</h3>
+          <p>Pinned conversations first, search over the list, and the open thread with its reply box on the right. Drag the gold divider to give the chat more room.</p>
+        </article>
+        <article class="card">
+          <h3>Separate windows</h3>
+          <p>Switch to a window per person. Each one has the logo, that person's class icon and name, and its own reply box. Clicking a window brings it forward.</p>
+        </article>
+        <article class="card">
+          <h3>Search that finds words</h3>
+          <p>A name finds that person and any conversation that mentions them. A word finds every conversation whose messages contain it.</p>
+        </article>
+        <article class="card">
+          <h3>Looks and type</h3>
+          <p>Stay on EllesmereUI, or follow Blizzard, ElvUI, GW2 UI, W2UI, RealUI or a minimal look. Then Whisperwell's own styles on top: Match EllesmereUI, Soft, Compact, Class, Inset.</p>
+        </article>
+        <article class="card">
+          <h3>Saved whispers</h3>
+          <p>Character whispers are stored as Name-Realm and are there again after a reload. Saved lines come back in grey, so you can tell them from this session.</p>
+        </article>
+        <article class="card">
+          <h3>Sounds and timestamps</h3>
+          <p>Incoming and outgoing sounds chosen in Behavior, including anything you added with SharedMedia. Timestamps off, 12-hour, or 24-hour.</p>
+        </article>
+        <article class="card">
+          <h3>Away reply</h3>
+          <p><code>/ww away your message</code> sets a reply that sends only while you are flagged Away, and at most once every 15 minutes to the same person.</p>
+        </article>
+        <article class="card">
+          <h3>Little things</h3>
+          <p>Emoticons like <code>:)</code> show as emoji. A new whisper can flash the game icon on the taskbar while WoW is in the background. A minimap Sunwell button is optional.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="screens" class="section section-dark">
+    <div class="wrap">
+      <p class="eyebrow">In game</p>
+      <h2>Two ways to read a whisper</h2>
+      <div class="gallery">
+        <figure class="shot">
+          <button class="shot-btn" data-src="assets/one-window.png" data-alt="The Whisperwell window: search over the conversation list, the open thread on the right, and the reply box below">
+            <img src="assets/one-window.png" alt="The Whisperwell window with search over the conversation list and the open thread on the right" width="640" height="438" loading="lazy">
+          </button>
+          <figcaption><strong>One window.</strong> Search is over the list, and the open conversation is on the right.</figcaption>
+        </figure>
+        <figure class="shot">
+          <button class="shot-btn" data-src="assets/separate-windows.png" data-alt="Two separate Whisperwell windows, one for each person, each with its own reply box">
+            <img src="assets/separate-windows.png" alt="Two separate Whisperwell windows, one per person, each with its own reply box" width="832" height="486" loading="lazy">
+          </button>
+          <figcaption><strong>Separate windows.</strong> Each person has their own.</figcaption>
+        </figure>
+      </div>
+      <p class="muted center">Click a screenshot to see it full size.</p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap split">
+      <div>
+        <p class="eyebrow">Type</p>
+        <h2>Your font, your size</h2>
+        <p>
+          The font list is the EllesmereUI font, Blizzard, Blizzard Chat, EllesmereUI's bundled
+          fonts, and SharedMedia. Message size, name size, and outline can each be set, and
+          Match EllesmereUI outline follows the font setting you already chose.
+        </p>
+        <p class="muted">
+          A preview of the window sits at the top of the settings and follows every choice.
+          Settings are the Whisperwell section of the EllesmereUI options.
+        </p>
+      </div>
+      <div class="panel demo-panel">
+        <div class="demo-title">
+          <span class="dot"></span> Whisperwell
+        </div>
+        <div class="demo-body">
+          <p class="msg"><span class="t">6:27 PM</span> <span class="who">Liriel</span> The well is open if you want a look.</p>
+          <p class="msg"><span class="t">6:28 PM</span> <span class="who">Liriel</span> Bring the spare key.</p>
+          <p class="msg saved"><span class="t">6:31 PM</span> <span class="who">Liriel</span> Still awake? :)</p>
+          <p class="msg out"><span class="t">6:32 PM</span> <span class="who">You</span> On my way.</p>
+        </div>
+        <div class="demo-reply">Reply to Liriel…</div>
+      </div>
+    </div>
+  </section>
+
+  <section id="commands" class="section section-dark">
+    <div class="wrap">
+      <p class="eyebrow">Commands</p>
+      <h2>Everything from the chat box</h2>
+      <div class="commands">
+        <div class="cmd"><code>/ww</code> <span>or <code>/whisperwell</code> — open or close the whisper window</span></div>
+        <div class="cmd"><code>/ww options</code> <span>open the Whisperwell settings</span></div>
+        <div class="cmd"><code>/ww demo</code> <span>play a few fake whispers so you can see the strip and the preview</span></div>
+        <div class="cmd"><code>/ww demo clear</code> <span>remove those fake conversations</span></div>
+        <div class="cmd"><code>/ww away your message</code> <span>set an away reply and turn it on</span></div>
+        <div class="cmd"><code>/ww away</code> <span>turn that reply on or off</span></div>
+      </div>
+      <p class="muted">
+        <code>/ww demo</code> plays four fake conversations beside the chat, then a second line
+        from the first person, so a tile can arrive, pick up an unread count, and show the
+        preview. Those conversations are not saved, and a reply to one is not sent.
+      </p>
+    </div>
+  </section>
+
+  <section id="install" class="section">
+    <div class="wrap">
+      <p class="eyebrow">Install</p>
+      <h2>One folder into your AddOns</h2>
+      <div class="install-grid">
+        <div class="card flat">
+          <h3>1. Download</h3>
+          <p>Install from <a href="https://www.curseforge.com/wow/addons/whisperwell" target="_blank" rel="noopener"><svg class="icon" width="1em" height="1em" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18.326 9.2145S23.2261 8.4418 24 6.1882h-7.5066V4.4H0l2.0318 2.3576V9.173s5.1267-.2665 7.1098 1.2372c2.7146 2.516-3.053 5.917-3.053 5.917L5.0995 19.6c1.5465-1.4726 4.494-3.3775 9.8983-3.2857-2.0565.65-4.1245 1.6651-5.7344 3.2857h10.9248l-1.0288-3.2726s-7.918-4.6688-.8336-7.1127z"/></svg>CurseForge</a>, or grab the release from <a href="https://github.com/Co2Noss/Whisperwell/releases" target="_blank" rel="noopener"><svg class="icon" width="1em" height="1em" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>GitHub</a>.</p>
+        </div>
+        <div class="card flat">
+          <h3>2. Unpack</h3>
+          <p>Copy the <code>Whisperwell</code> folder into your addons directory:</p>
+          <pre><code>World of Warcraft/_retail_/Interface/AddOns</code></pre>
+        </div>
+        <div class="card flat">
+          <h3>3. Keep chat on</h3>
+          <p>EllesmereUI Chat has to be on — the standalone Chat addon, or the full <a href="https://github.com/EllesmereGaming/EllesmereUI" target="_blank" rel="noopener"><svg class="icon" width="1em" height="1em" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>EllesmereUI</a> suite with the Chat module enabled. The strip anchors to the main chat frame either way.</p>
+        </div>
+      </div>
+      <div class="req">
+        <h3>Requirements</h3>
+        <p>Retail Midnight (12.1.5 and 12.1.7) and WoW Forever (interface 16001), still needing EllesmereUI Chat.</p>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="footer">
+  <div class="wrap footer-grid">
+    <div>
+      <a class="brand" href="#top">
+        <img src="assets/logo.png" alt="" width="30" height="30">
+        <span>Whisperwell</span>
+      </a>
+      <p class="muted small">Whispers, next to the chat. Made for EllesmereUI chat on retail World of Warcraft and WoW Forever.</p>
+    </div>
+    <div>
+      <h4>Project</h4>
+      <ul>
+        <li><a href="https://github.com/Co2Noss/Whisperwell" target="_blank" rel="noopener"><svg class="icon" width="1em" height="1em" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>GitHub</a></li>
+        <li><a href="https://www.curseforge.com/wow/addons/whisperwell" target="_blank" rel="noopener"><svg class="icon" width="1em" height="1em" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18.326 9.2145S23.2261 8.4418 24 6.1882h-7.5066V4.4H0l2.0318 2.3576V9.173s5.1267-.2665 7.1098 1.2372c2.7146 2.516-3.053 5.917-3.053 5.917L5.0995 19.6c1.5465-1.4726 4.494-3.3775 9.8983-3.2857-2.0565.65-4.1245 1.6651-5.7344 3.2857h10.9248l-1.0288-3.2726s-7.918-4.6688-.8336-7.1127z"/></svg>CurseForge</a></li>
+        <li><a href="https://github.com/Co2Noss/Whisperwell/issues" target="_blank" rel="noopener"><svg class="icon" width="1em" height="1em" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>Report a bug</a></li>
+        <li><a href="https://github.com/Co2Noss/Whisperwell/releases" target="_blank" rel="noopener"><svg class="icon" width="1em" height="1em" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>Releases</a></li>
+      </ul>
+    </div>
+    <div>
+      <h4>Support</h4>
+      <ul>
+        <li><a href="https://ko-fi.com/co2noss" target="_blank" rel="noopener"><svg class="icon" width="1em" height="1em" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M11.351 2.715c-2.7 0-4.986.025-6.83.26C2.078 3.285 0 5.154 0 8.61c0 3.506.182 6.13 1.585 8.493 1.584 2.701 4.233 4.182 7.662 4.182h.83c4.209 0 6.494-2.234 7.637-4a9.5 9.5 0 0 0 1.091-2.338C21.792 14.688 24 12.22 24 9.208v-.415c0-3.247-2.13-5.507-5.792-5.87-1.558-.156-2.65-.208-6.857-.208m0 1.947c4.208 0 5.09.052 6.571.182 2.624.311 4.13 1.584 4.13 4v.39c0 2.156-1.792 3.844-3.87 3.844h-.935l-.156.649c-.208 1.013-.597 1.818-1.039 2.546-.909 1.428-2.545 3.064-5.922 3.064h-.805c-2.571 0-4.831-.883-6.078-3.195-1.09-2-1.298-4.155-1.298-7.506 0-2.181.857-3.402 3.012-3.714 1.533-.233 3.559-.26 6.39-.26m6.547 2.287c-.416 0-.65.234-.65.546v2.935c0 .311.234.545.65.545 1.324 0 2.051-.754 2.051-2s-.727-2.026-2.052-2.026m-10.39.182c-1.818 0-3.013 1.48-3.013 3.142 0 1.533.858 2.857 1.949 3.897.727.701 1.87 1.429 2.649 1.896a1.47 1.47 0 0 0 1.507 0c.78-.467 1.922-1.195 2.623-1.896 1.117-1.039 1.974-2.364 1.974-3.897 0-1.662-1.247-3.142-3.039-3.142-1.065 0-1.792.545-2.338 1.298-.493-.753-1.246-1.298-2.312-1.298"/></svg>Ko-fi</a></li>
+        <li><a href="https://paypal.me/Co2Noss" target="_blank" rel="noopener"><svg class="icon" width="1em" height="1em" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.016 19.198h-4.2a.562.562 0 0 1-.555-.65L5.093.584A.692.692 0 0 1 5.776 0h7.222c3.417 0 5.904 2.488 5.846 5.5-.006.25-.027.5-.066.747A6.794 6.794 0 0 1 12.071 12H8.743a.69.69 0 0 0-.682.583l-.325 2.056-.013.083-.692 4.39-.015.087zM19.79 6.142c-.01.087-.01.175-.023.261a7.76 7.76 0 0 1-7.695 6.598H9.007l-.283 1.795-.013.083-.692 4.39-.134.843-.014.088H6.86l-.497 3.15a.562.562 0 0 0 .555.65h3.612c.34 0 .63-.249.683-.585l.952-6.031a.692.692 0 0 1 .683-.584h2.126a6.793 6.793 0 0 0 6.707-5.752c.306-1.95-.466-3.744-1.89-4.906z"/></svg>PayPal</a></li>
+        <li><a href="https://github.com/sponsors/Co2Noss" target="_blank" rel="noopener"><svg class="icon" width="1em" height="1em" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M17.625 1.499c-2.32 0-4.354 1.203-5.625 3.03-1.271-1.827-3.305-3.03-5.625-3.03C3.129 1.499 0 4.253 0 8.249c0 4.275 3.068 7.847 5.828 10.227a33.14 33.14 0 0 0 5.616 3.876l.028.017.008.003-.001.003c.163.085.342.126.521.125.179.001.358-.041.521-.125l-.001-.003.008-.003.028-.017a33.14 33.14 0 0 0 5.616-3.876C20.932 16.096 24 12.524 24 8.249c0-3.996-3.129-6.75-6.375-6.75zm-.919 15.275a30.766 30.766 0 0 1-4.703 3.316l-.004-.002-.004.002a30.955 30.955 0 0 1-4.703-3.316c-2.677-2.307-5.047-5.298-5.047-8.523 0-2.754 2.121-4.5 4.125-4.5 2.06 0 3.914 1.479 4.544 3.684.143.495.596.797 1.086.796.49.001.943-.302 1.085-.796.63-2.205 2.484-3.684 4.544-3.684 2.004 0 4.125 1.746 4.125 4.5 0 3.225-2.37 6.216-5.048 8.523z"/></svg>GitHub Sponsors</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="wrap footer-base">
+    <p>Free to use in game. Please do not reupload Whisperwell or reuse its code or logo in another project.</p>
+    <p>© 2026 Co2Noss</p>
+  </div>
+</footer>
+
+<div class="lightbox" id="lightbox" hidden>
+  <button class="lightbox-close" aria-label="Close">&times;</button>
+  <img src="" alt="">
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>
