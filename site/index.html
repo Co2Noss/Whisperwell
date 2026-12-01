@@ -24,6 +24,7 @@
       <a href="#screens">In game</a>
       <a href="#themes">Themes</a>
       <a href="#commands">Commands</a>
+      <a href="#debug">Troubleshoot</a>
       <a href="#install">Install</a>
     </nav>
     <a class="btn btn-small btn-gold" href="https://www.curseforge.com/wow/addons/whisperwell" target="_blank" rel="noopener"><svg class="icon" width="1em" height="1em" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18.326 9.2145S23.2261 8.4418 24 6.1882h-7.5066V4.4H0l2.0318 2.3576V9.173s5.1267-.2665 7.1098 1.2372c2.7146 2.516-3.053 5.917-3.053 5.917L5.0995 19.6c1.5465-1.4726 4.494-3.3775 9.8983-3.2857-2.0565.65-4.1245 1.6651-5.7344 3.2857h10.9248l-1.0288-3.2726s-7.918-4.6688-.8336-7.1127z"/></svg>Download</a>
@@ -35,7 +36,7 @@
   <section class="hero">
     <div class="wrap hero-grid">
       <div class="hero-copy">
-        <p class="eyebrow"><span class="pill">Version 0.6</span> Retail Midnight &amp; WoW Forever</p>
+        <p class="eyebrow"><span class="pill">Version 0.7</span> Retail Midnight &amp; WoW Forever</p>
         <h1>Whispers,<br><em>next to the chat.</em></h1>
         <p class="lede">
           Whisperwell keeps a conversation beside EllesmereUI chat, instead of leaving it
@@ -257,6 +258,7 @@
         <div class="cmd"><code>/ww demo clear</code> <span>remove those fake conversations</span></div>
         <div class="cmd"><code>/ww away your message</code> <span>set an away reply and turn it on</span></div>
         <div class="cmd"><code>/ww away</code> <span>turn that reply on or off</span></div>
+        <div class="cmd"><code>/ww debug</code> <span>open a copyable diagnostic summary for troubleshooting or bug reports</span></div>
       </div>
       <p class="muted">
         <code>/ww demo</code> plays four fake conversations beside the chat, then a second line
@@ -266,7 +268,38 @@
     </div>
   </section>
 
-  <section id="install" class="section">
+  <section id="debug" class="section">
+    <div class="wrap">
+      <p class="eyebrow">Troubleshoot</p>
+      <h2>Check a debug log or report a bug</h2>
+      <p class="muted">
+        Type <code>/ww debug</code> in game — it works even when EllesmereUI Chat is not detected.
+        Press <code>Ctrl+C</code> to copy the report, then paste it below for an instant readout or
+        to open a pre-formatted GitHub issue.
+      </p>
+      <div class="debug-grid">
+        <div class="debug-box">
+          <label class="debug-label" for="debug-input">Paste your <code>/ww debug</code> output</label>
+          <textarea id="debug-input" class="debug-textarea" rows="7" spellcheck="false" placeholder="Whisperwell 0.7 | WoW 12.1.7 (120107) | Forever=false&#10;AddOns: EllesmereUI=true EllesmereUIChat=true EUIStandaloneChat=false&#10;Host=EllesmereUI ChatReady=true ChatFrame1=true&#10;..."></textarea>
+          <label class="debug-label" for="debug-note">What happened? <span class="muted">(optional, included in the GitHub issue)</span></label>
+          <input id="debug-note" class="debug-note" type="text" placeholder="e.g. Strip didn't appear after reloading UI">
+          <div class="debug-actions">
+            <a id="debug-issue-btn" class="btn btn-gold" href="https://github.com/Co2Noss/Whisperwell/issues/new" target="_blank" rel="noopener">Open GitHub issue</a>
+            <button id="debug-sample-btn" class="btn btn-ghost" type="button">Load sample</button>
+          </div>
+          <div id="debug-analysis" class="debug-findings" aria-live="polite"></div>
+        </div>
+        <figure class="shot">
+          <button class="shot-btn" data-src="assets/debug.png" data-alt="Sample Whisperwell Debug dialog showing version, addon state, and a captured RegisterSkin error">
+            <img src="assets/debug.png" alt="Sample Whisperwell Debug dialog with a captured error" width="760" height="360" loading="lazy">
+          </button>
+          <figcaption><strong>Sample <code>/ww debug</code> window.</strong> Captured host errors show up at the bottom so you can copy and paste the whole block.</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section id="install" class="section section-dark">
     <div class="wrap">
       <p class="eyebrow">Install</p>
       <h2>One folder into your AddOns</h2>

@@ -130,14 +130,14 @@ local function tintNoticeText(frame)
         return
     end
     local text = palette.text
-    if frame.title and frame.title.SetTextColor then
+    if type(frame.title) == "table" and frame.title.SetTextColor then
         frame.title:SetTextColor(text[1], text[2], text[3], text[4] or 1)
     end
-    if frame.body and frame.body.SetTextColor then
+    if type(frame.body) == "table" and frame.body.SetTextColor then
         frame.body:SetTextColor(text[1], text[2], text[3], text[4] or 1)
     end
     local accent = palette.accent
-    if frame.close and frame.close.label and frame.close.label.SetTextColor then
+    if type(frame.close) == "table" and type(frame.close.label) == "table" and frame.close.label.SetTextColor then
         frame.close.label:SetTextColor(accent[1], accent[2], accent[3], accent[4] or 1)
     end
 end
@@ -230,6 +230,129 @@ function ns.RequireChat()
     end
     ns.ShowChatNotice()
     return false
+end
+
+ns.debugErrors = {}
+
+function ns.SafeCall(where, fn, ...)
+    local ok, a, b, c = pcall(fn, ...)
+    if ok then
+        return true, a, b, c
+    end
+    if #ns.debugErrors < 20 then
+        ns.debugErrors[#ns.debugErrors + 1] = tostring(where or "call") .. ": " .. tostring(a)
+    end
+    return false, a
+end
+
+local function hostName()
+    for i = 1, #HOST_NAMES do
+        local name = HOST_NAMES[i]
+        local host = _G[name]
+        if type(host) == "table" and type(host.RegisterPlugin) == "function" then
+            return name
+        end
+    end
+    return "none"
+end
+
+function ns.DebugReport()
+    local version = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(addonName, "Version") or "dev"
+    local build, _, _, iface = GetBuildInfo()
+    local lines = {
+        "Whisperwell " .. tostring(version) .. " | WoW " .. tostring(build or "?") .. " (" .. tostring(iface or "?") .. ") | Forever=" .. tostring(ns.IsForever and ns.IsForever() or false),
+        "AddOns: EllesmereUI=" .. tostring(addonOn("EllesmereUI")) .. " EllesmereUIChat=" .. tostring(addonOn("EllesmereUIChat")) .. " EUIStandaloneChat=" .. tostring(addonOn("EUIStandaloneChat")),
+        "Host=" .. hostName() .. " ChatReady=" .. tostring(ns.ChatReady()) .. " ChatFrame1=" .. tostring(ChatFrame1 ~= nil),
+        "Init: skin=" .. tostring(ns.skinInstalled and true or false) .. " options=" .. tostring(ns.optionsInstalled and true or false) .. " unlock=" .. tostring(ns.stripUnlock and true or false),
+        "Look: theme=" .. tostring(ns.CurrentTheme and ns.CurrentTheme() or "?") .. " look=" .. tostring(ns.Setting("look")) .. " mode=" .. tostring(ns.Setting("mode")) .. " fade=" .. tostring(ns.Setting("fade") and true or false),
+        "Convos=" .. tostring(ns.order and #ns.order or 0) .. " Errors=" .. tostring(#ns.debugErrors),
+    }
+    for i = 1, #ns.debugErrors do
+        lines[#lines + 1] = "  " .. ns.debugErrors[i]
+    end
+    return table.concat(lines, "\n")
+end
+
+local debugFrame
+
+local function debugDialog()
+    if debugFrame then
+        return debugFrame
+    end
+    local frame = CreateFrame("Frame", "WhisperwellDebug", UIParent)
+    frame:SetSize(440, 230)
+    frame:SetPoint("CENTER", UIParent, "CENTER", 0, 60)
+    frame:SetFrameStrata("DIALOG")
+    frame:EnableMouse(true)
+    if frame.SetClampedToScreen then
+        frame:SetClampedToScreen(true)
+    end
+    frame:Hide()
+
+    local title = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    title:SetPoint("TOPLEFT", 14, -12)
+    title:SetText("Whisperwell Debug")
+    if ns.TrackFont then
+        ns.TrackFont(title, "name")
+    end
+    frame.title = title
+
+    local edit = CreateFrame("EditBox", nil, frame)
+    edit:SetFontObject("GameFontHighlightSmall")
+    edit:SetMultiLine(true)
+    edit:SetAutoFocus(false)
+    edit:SetPoint("TOPLEFT", 14, -36)
+    edit:SetPoint("BOTTOMRIGHT", -14, 42)
+    edit:SetScript("OnEscapePressed", function()
+        frame:Hide()
+    end)
+    frame.edit = edit
+
+    local close = CreateFrame("Button", nil, frame)
+    close:SetSize(72, 22)
+    close:SetPoint("BOTTOMRIGHT", -12, 10)
+    local closeLabel = close:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    closeLabel:SetPoint("CENTER")
+    close.label = closeLabel
+    if ns.TrackFont then
+        ns.TrackFont(closeLabel, "message")
+    end
+    close:SetScript("OnClick", function()
+        frame:Hide()
+    end)
+    frame.close = close
+
+    if frame.SetPropagateKeyboardInput then
+        frame:EnableKeyboard(true)
+        frame:SetScript("OnKeyDown", function(self, key)
+            if key == "ESCAPE" then
+                self:SetPropagateKeyboardInput(false)
+                self:Hide()
+            else
+                self:SetPropagateKeyboardInput(true)
+            end
+        end)
+    end
+
+    debugFrame = frame
+    return frame
+end
+
+function ns.ShowDebug()
+    local report = ns.DebugReport()
+    local frame = debugDialog()
+    frame.close.label:SetText(ns.L("Close"))
+    tintNoticeText(frame)
+    if ns.PaintEllesmere then
+        ns.PaintEllesmere(frame)
+        ns.PaintEllesmere(frame.close)
+    end
+    frame.edit:SetText(report)
+    frame:Show()
+    frame.edit:SetFocus()
+    if frame.edit.HighlightText then
+        frame.edit:HighlightText()
+    end
 end
 
 function ns.OnChange(fn)

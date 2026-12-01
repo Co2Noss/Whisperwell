@@ -606,6 +606,72 @@ pre code { background: none; border: 0; padding: 0; color: var(--muted); white-s
   .cmd code { min-width: 0; }
 }
 
+.debug-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: 28px;
+  align-items: start;
+  margin-top: 24px;
+}
+.debug-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.debug-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.debug-textarea,
+.debug-note {
+  width: 100%;
+  background: var(--bg-soft);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.debug-note {
+  font-family: inherit;
+  font-size: 14px;
+}
+.debug-textarea:focus,
+.debug-note:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.debug-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 4px;
+}
+.debug-findings {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+.finding {
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 1.45;
+  border: 1px solid var(--line);
+  background: var(--bg-soft);
+}
+.finding-ok { border-color: rgba(12, 210, 159, 0.4); }
+.finding-warn { border-color: rgba(255, 196, 94, 0.45); }
+.finding-err { border-color: rgba(255, 118, 118, 0.5); }
+
+@media (max-width: 900px) {
+  .debug-grid { grid-template-columns: 1fr; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .btn, .card, .shot-btn, .demo-face { transition: none; }

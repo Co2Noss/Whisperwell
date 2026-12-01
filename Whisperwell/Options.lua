@@ -414,7 +414,7 @@ function ns.InstallOptions()
         return
     end
     ns.optionsInstalled = true
-    host.RegisterPlugin("Whisperwell", {
+    ns.SafeCall("RegisterPlugin", host.RegisterPlugin, "Whisperwell", {
         label = "Whisperwell",
         modules = {
             {

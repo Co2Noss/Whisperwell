@@ -713,49 +713,53 @@ function ns.Side.Init()
         local host = ns.Host()
         if host and host.RegisterUnlockElements and host.MakeUnlockElement then
             ns.stripUnlock = true
-            host:RegisterUnlockElements({
-                host.MakeUnlockElement({
-                    key = "WhisperwellStrip",
-                    label = "Whisperwell",
-                    group = "Whisperwell",
-                    order = 50,
-                    noResize = true,
-                    getFrame = function() return anchor end,
-                    getSize = function() return anchor:GetWidth(), anchor:GetHeight() end,
-                    isHidden = function() return false end,
-                    savePos = function(_, point, relPoint, x, y)
-                        ns.SetSetting("stripPoint", {
-                            point = point,
-                            relPoint = relPoint or point,
-                            x = x,
-                            y = y,
-                        }, true)
-                        if not unlockActive() then
+            ns.SafeCall("RegisterUnlockElements", function()
+                host:RegisterUnlockElements({
+                    host.MakeUnlockElement({
+                        key = "WhisperwellStrip",
+                        label = "Whisperwell",
+                        group = "Whisperwell",
+                        order = 50,
+                        noResize = true,
+                        getFrame = function() return anchor end,
+                        getSize = function() return anchor:GetWidth(), anchor:GetHeight() end,
+                        isHidden = function() return false end,
+                        savePos = function(_, point, relPoint, x, y)
+                            ns.SetSetting("stripPoint", {
+                                point = point,
+                                relPoint = relPoint or point,
+                                x = x,
+                                y = y,
+                            }, true)
+                            if not unlockActive() then
+                                ns.Side.Place()
+                            end
+                        end,
+                        loadPos = function()
+                            return savedPoint()
+                        end,
+                        clearPos = function()
+                            ns.SetSetting("stripPoint", nil, true)
                             ns.Side.Place()
-                        end
-                    end,
-                    loadPos = function()
-                        return savedPoint()
-                    end,
-                    clearPos = function()
-                        ns.SetSetting("stripPoint", nil, true)
-                        ns.Side.Place()
-                    end,
-                    applyPos = function()
-                        if not unlockActive() then
-                            ns.Side.Place()
-                        end
-                    end,
-                }),
-            }, "Whisperwell")
+                        end,
+                        applyPos = function()
+                            if not unlockActive() then
+                                ns.Side.Place()
+                            end
+                        end,
+                    }),
+                }, "Whisperwell")
+            end)
             if host.RegisterUnlockModeListener then
-                host:RegisterUnlockModeListener("Whisperwell", function(active)
-                    if active then
-                        awakeUntil = GetTime() + 3600
-                    else
-                        awakeUntil = GetTime() + AWAKE
-                    end
-                    ns.Side.Refresh()
+                ns.SafeCall("RegisterUnlockModeListener", function()
+                    host:RegisterUnlockModeListener("Whisperwell", function(active)
+                        if active then
+                            awakeUntil = GetTime() + 3600
+                        else
+                            awakeUntil = GetTime() + AWAKE
+                        end
+                        ns.Side.Refresh()
+                    end)
                 end)
             end
         end

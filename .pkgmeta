@@ -3,6 +3,7 @@ enable-nolib-creation: no
 move-folders:
   Whisperwell/Whisperwell: Whisperwell
 ignore:
+  - CURSEFORGE.md
   - README.md
   - screenshots
   - site

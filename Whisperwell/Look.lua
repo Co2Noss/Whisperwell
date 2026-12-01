@@ -1021,7 +1021,7 @@ function ns.InstallSkin()
         return
     end
     ns.skinInstalled = true
-    host.RegisterSkin("Whisperwell", function(S)
+    ns.SafeCall("RegisterSkin", host.RegisterSkin, "Whisperwell", function(S)
         ns.skin = S
         if S.OnLooksChanged then
             S.OnLooksChanged(function()

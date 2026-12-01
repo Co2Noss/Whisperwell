@@ -273,6 +273,17 @@ check("missing chat does not print", leaked == false)
 check("corners stay square after the notice", ns.CornerRadius() == 0)
 check("chat stays unready without chat", ns.ChatReady() == false)
 
+local okSafe = ns.SafeCall("probe", function() error("boom") end)
+check("SafeCall catches errors", okSafe == false and #ns.debugErrors == 1)
+local report = ns.DebugReport()
+check("DebugReport includes addon and error", string.find(report, "Whisperwell", 1, true) ~= nil and string.find(report, "probe: ", 1, true) ~= nil)
+local debugOk, debugErr = pcall(SlashCmdList.WHISPERWELL, "debug")
+check("debug slash works without chat", debugOk == true)
+if not debugOk then
+    say(tostring(debugErr))
+end
+ns.debugErrors = {}
+
 resetChat()
 check("fade defaults off", ns.Setting("fade") == false)
 local savedDb = WhisperwellDB

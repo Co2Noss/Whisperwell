@@ -1225,13 +1225,17 @@ end)
 SLASH_WHISPERWELL1 = "/ww"
 SLASH_WHISPERWELL2 = "/whisperwell"
 SlashCmdList.WHISPERWELL = function(msg)
-    if not ns.RequireChat() then
-        return
-    end
     msg = msg or ""
     local cmd, rest = string.match(msg, "^%s*(%S+)%s*(.-)%s*$")
     if cmd then
         cmd = string.lower(cmd)
+    end
+    if cmd == "debug" then
+        ns.ShowDebug()
+        return
+    end
+    if not ns.RequireChat() then
+        return
     end
     if cmd == "away" then
         if rest and rest ~= "" then

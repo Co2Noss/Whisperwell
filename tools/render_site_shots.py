@@ -357,6 +357,43 @@ def theme_window(key):
     return image
 
 
+def debug_window():
+    w, h = 760, 360
+    image = Image.new("RGBA", (w, h), (10, 14, 21, 255))
+    draw = ImageDraw.Draw(image, "RGBA")
+    p = PALETTES["ELLESMERE"]
+    bg, panel, border, text, muted, accent = solid(p["bg"]), solid(p["panel"]), solid(p["border"]), solid(p["text"]), solid(p["muted"]), solid(p["accent"])
+    # Centered Ellesmere-styled WhisperwellDebug dialog
+    dx, dy, dw, dh = 46, 34, w - 92, h - 68
+    rr(draw, (dx, dy, dx + dw, dy + dh), 8, bg, accent, 2)
+    draw.rectangle((dx + 1, dy + 1, dx + dw - 1, dy + 3), fill=accent)
+    label(draw, (dx + 18, dy + 16), "Whisperwell Debug", font(18, True), text)
+    label(draw, (dx + dw - 208, dy + 20), "Press Ctrl+C to copy", font(13), muted)
+    # Inner EditBox panel with highlighted sample output
+    ex, ey, ew, eh = dx + 16, dy + 50, dw - 32, dh - 104
+    rr(draw, (ex, ey, ex + ew, ey + eh), 6, panel, border, 1)
+    sample = [
+        ("Whisperwell 0.7 | WoW 12.1.7 (120107) | Forever=false", text),
+        ("AddOns: EllesmereUI=true EllesmereUIChat=true EUIStandaloneChat=false", text),
+        ("Host=EllesmereUI ChatReady=true ChatFrame1=true", text),
+        ("Init: skin=true options=true unlock=true", text),
+        ("Look: theme=ELLESMERE look=AUTO mode=one fade=false", text),
+        ("Convos=4 Errors=1", (255, 196, 94)),
+        ("  RegisterSkin: attempt to call field 'OnLooksChanged' (a nil value)", (255, 118, 118)),
+    ]
+    mono = font(13)
+    y = ey + 14
+    for line, color in sample:
+        draw.rectangle((ex + 10, y - 2, ex + ew - 10, y + 18), fill=(12, 210, 159, 28))
+        label(draw, (ex + 14, y), line, mono, color)
+        y += 23
+    # Close button
+    bx, by, bw, bh = dx + dw - 104, dy + dh - 40, 88, 28
+    rr(draw, (bx, by, bx + bw, by + bh), 6, panel, accent, 1)
+    label(draw, (bx + 25, by + 6), "Close", font(14, True), accent)
+    return image
+
+
 def main():
     SITE.mkdir(parents=True, exist_ok=True)
     SHOTS.mkdir(parents=True, exist_ok=True)
@@ -364,6 +401,7 @@ def main():
         "one-window.png": one_window(),
         "separate-windows.png": separate_windows(),
         "strip.png": strip(),
+        "debug.png": debug_window(),
     }
     for slug, key, _rounded, _bar in THEMES:
         images["theme-%s.png" % slug] = theme_window(key)
