@@ -794,11 +794,11 @@ end
 local demoGen = 0
 
 local DEMO_LINES = {
-    { name = "Liriel-Area52", class = "MAGE", text = "The well is open if you want a look :)" },
-    { name = "Thorn-Stormrage", class = "DRUID", text = "On my way. Two minutes :D" },
-    { name = "Vesper-MoonGuard", class = "WARLOCK", text = "Did you see that beam? :O" },
-    { name = "Kael-Silvermoon", class = "PALADIN", text = "Pin this one. I will be right there <3" },
-    { name = "Liriel-Area52", class = "MAGE", text = "Bring the spare key :(" },
+    { name = "Liriel-Area52", class = "MAGE", text = "got room for a +10? need lust :)" },
+    { name = "Thorn-Stormrage", class = "DRUID", text = "can you craft max rank bracers? :D" },
+    { name = "Vesper-MoonGuard", class = "WARLOCK", text = "summon pls, still at the bank :O" },
+    { name = "Kael-Silvermoon", class = "PALADIN", text = "raid starts in 10, inv when ready <3" },
+    { name = "Liriel-Area52", class = "MAGE", text = "omw, just grabbing flasks :(" },
     { name = "Vesper-MoonGuard", class = "WARLOCK", text = ":'( ;) :P xD </3 :|" },
 }
 

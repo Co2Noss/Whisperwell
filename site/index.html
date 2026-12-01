@@ -6,6 +6,9 @@
 <title>Whisperwell — Whispers, next to the chat</title>
 <meta name="description" content="Whisperwell keeps your whispers beside EllesmereUI chat, with a side strip of recent conversations and a whisper window of its own. A World of Warcraft addon.">
 <link rel="icon" href="assets/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Fira+Sans:wght@400;600&family=Montserrat:wght@400;600&family=Poppins:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -19,6 +22,7 @@
     <nav class="nav-links">
       <a href="#features">Features</a>
       <a href="#screens">In game</a>
+      <a href="#themes">Themes</a>
       <a href="#commands">Commands</a>
       <a href="#install">Install</a>
     </nav>
@@ -31,7 +35,7 @@
   <section class="hero">
     <div class="wrap hero-grid">
       <div class="hero-copy">
-        <p class="eyebrow"><span class="pill">Version 0.4</span> Retail Midnight &amp; WoW Forever</p>
+        <p class="eyebrow"><span class="pill">Version 0.6</span> Retail Midnight &amp; WoW Forever</p>
         <h1>Whispers,<br><em>next to the chat.</em></h1>
         <p class="lede">
           Whisperwell keeps a conversation beside EllesmereUI chat, instead of leaving it
@@ -67,7 +71,7 @@
         </ul>
       </div>
       <figure class="strip-shot">
-        <img src="assets/strip.png" alt="Whisperwell's whisper strip beside the chat frame: the Sunwell logo with an unread count of 5, and class-icon tiles below it" width="115" height="262">
+        <img src="assets/strip.png" alt="Whisperwell's whisper strip: the Sunwell logo with an unread count of 5, and class-icon tiles below it" width="128" height="602">
         <figcaption>The strip beside chat</figcaption>
       </figure>
     </div>
@@ -125,18 +129,70 @@
       <div class="gallery">
         <figure class="shot">
           <button class="shot-btn" data-src="assets/one-window.png" data-alt="The Whisperwell window: search over the conversation list, the open thread on the right, and the reply box below">
-            <img src="assets/one-window.png" alt="The Whisperwell window with search over the conversation list and the open thread on the right" width="640" height="438" loading="lazy">
+            <img src="assets/one-window.png" alt="The Whisperwell window with search over the conversation list and the open thread on the right" width="1280" height="640" loading="lazy">
           </button>
           <figcaption><strong>One window.</strong> Search is over the list, and the open conversation is on the right.</figcaption>
         </figure>
         <figure class="shot">
           <button class="shot-btn" data-src="assets/separate-windows.png" data-alt="Two separate Whisperwell windows, one for each person, each with its own reply box">
-            <img src="assets/separate-windows.png" alt="Two separate Whisperwell windows, one per person, each with its own reply box" width="832" height="486" loading="lazy">
+            <img src="assets/separate-windows.png" alt="Two separate Whisperwell windows, one per person, each with its own reply box" width="1280" height="640" loading="lazy">
           </button>
           <figcaption><strong>Separate windows.</strong> Each person has their own.</figcaption>
         </figure>
       </div>
       <p class="muted center">Click a screenshot to see it full size.</p>
+    </div>
+  </section>
+
+  <section id="themes" class="section">
+    <div class="wrap">
+      <p class="eyebrow">Themes</p>
+      <h2>The window can wear seven looks</h2>
+      <p class="muted">Auto follows chat. Pick one of these when you want a fixed skin. Only the EllesmereUI theme rounds the corners. The title takes the accent color, except on EllesmereUI, where the title stays white and a teal line sits under the top edge. Blizzard skips that line.</p>
+      <div class="theme-grid">
+        <figure class="shot">
+          <button class="shot-btn" data-src="assets/theme-blizzard.png" data-alt="Whisperwell in the Blizzard theme: warm brown panel, gold title, square corners">
+            <img src="assets/theme-blizzard.png" alt="Whisperwell in the Blizzard theme" width="720" height="460" loading="lazy">
+          </button>
+          <figcaption><strong>Blizzard.</strong> Warm panel, gold title, square corners.</figcaption>
+        </figure>
+        <figure class="shot">
+          <button class="shot-btn" data-src="assets/theme-elvui.png" data-alt="Whisperwell in the ElvUI theme: near-black panel, grey edge, teal accent line">
+            <img src="assets/theme-elvui.png" alt="Whisperwell in the ElvUI theme" width="720" height="460" loading="lazy">
+          </button>
+          <figcaption><strong>ElvUI.</strong> Near-black, with a teal accent line.</figcaption>
+        </figure>
+        <figure class="shot">
+          <button class="shot-btn" data-src="assets/theme-ellesmere.png" data-alt="Whisperwell in the EllesmereUI theme: dark blue panel, white title, rounded corners">
+            <img src="assets/theme-ellesmere.png" alt="Whisperwell in the EllesmereUI theme" width="720" height="460" loading="lazy">
+          </button>
+          <figcaption><strong>EllesmereUI.</strong> White title, rounded corners.</figcaption>
+        </figure>
+        <figure class="shot">
+          <button class="shot-btn" data-src="assets/theme-gw2.png" data-alt="Whisperwell in the GW2 UI theme: brown panel and a cream accent">
+            <img src="assets/theme-gw2.png" alt="Whisperwell in the GW2 UI theme" width="720" height="460" loading="lazy">
+          </button>
+          <figcaption><strong>GW2 UI.</strong> Brown panel, cream accent.</figcaption>
+        </figure>
+        <figure class="shot">
+          <button class="shot-btn" data-src="assets/theme-w2ui.png" data-alt="Whisperwell in the W2UI theme: blue-grey panel and an orange accent">
+            <img src="assets/theme-w2ui.png" alt="Whisperwell in the W2UI theme" width="720" height="460" loading="lazy">
+          </button>
+          <figcaption><strong>W2UI.</strong> Blue-grey panel, orange accent.</figcaption>
+        </figure>
+        <figure class="shot">
+          <button class="shot-btn" data-src="assets/theme-realui.png" data-alt="Whisperwell in the RealUI theme: grey panel and a blue accent">
+            <img src="assets/theme-realui.png" alt="Whisperwell in the RealUI theme" width="720" height="460" loading="lazy">
+          </button>
+          <figcaption><strong>RealUI.</strong> Grey panel, blue accent.</figcaption>
+        </figure>
+        <figure class="shot">
+          <button class="shot-btn" data-src="assets/theme-minimal.png" data-alt="Whisperwell in the Minimal theme: almost black, with a faint edge">
+            <img src="assets/theme-minimal.png" alt="Whisperwell in the Minimal theme" width="720" height="460" loading="lazy">
+          </button>
+          <figcaption><strong>Minimal.</strong> Almost black, faint edge.</figcaption>
+        </figure>
+      </div>
     </div>
   </section>
 
@@ -151,6 +207,10 @@
           Match EllesmereUI outline follows the font setting you already chose.
         </p>
         <p class="muted">
+          The sample uses Montserrat, then Poppins, Fira Sans, and Barlow Condensed.
+          Names stay a step larger than the message text. Drag the slider to hold one face.
+        </p>
+        <p class="muted">
           Soft fade sits on the Look page and starts off. Turn it on and the whisper window,
           separate windows, the card, and the emoji grid fade in and out, while unread tiles
           on the strip stay visible. Sender names follow the class colors you set in chat.
@@ -160,17 +220,28 @@
           Settings are the Whisperwell section of the EllesmereUI options.
         </p>
       </div>
-      <div class="panel demo-panel">
-        <div class="demo-title">
-          <span class="dot"></span> Whisperwell
+      <div class="type-preview">
+        <div class="panel demo-panel" id="type-demo">
+          <div class="demo-face">
+            <div class="demo-title">
+              <span class="dot"></span> Whisperwell
+            </div>
+            <div class="demo-body">
+              <p class="msg"><span class="t">6:27 PM</span> <span class="who">Liriel</span> got room for a +10? need lust</p>
+              <p class="msg"><span class="t">6:28 PM</span> <span class="who">You</span> yep, sending inv now</p>
+              <p class="msg saved"><span class="t">6:31 PM</span> <span class="who">Liriel</span> omw, just grabbing flasks :)</p>
+              <p class="msg out"><span class="t">6:32 PM</span> <span class="who">You</span> all good, we have a stone</p>
+            </div>
+            <div class="demo-reply">Reply to Liriel…</div>
+          </div>
         </div>
-        <div class="demo-body">
-          <p class="msg"><span class="t">6:27 PM</span> <span class="who">Liriel</span> The well is open if you want a look.</p>
-          <p class="msg"><span class="t">6:28 PM</span> <span class="who">Liriel</span> Bring the spare key.</p>
-          <p class="msg saved"><span class="t">6:31 PM</span> <span class="who">Liriel</span> Still awake? :)</p>
-          <p class="msg out"><span class="t">6:32 PM</span> <span class="who">You</span> On my way.</p>
+        <div class="type-slider">
+          <div class="type-slider-label">
+            <span>Font</span>
+            <strong id="type-font-name">Montserrat</strong>
+          </div>
+          <input id="type-font" type="range" min="0" max="3" step="1" value="0" aria-label="Sample font">
         </div>
-        <div class="demo-reply">Reply to Liriel…</div>
       </div>
     </div>
   </section>
@@ -261,7 +332,12 @@
 
 <div class="lightbox" id="lightbox" hidden>
   <button class="lightbox-close" aria-label="Close">&times;</button>
-  <img src="" alt="">
+  <button class="lightbox-nav lightbox-prev" aria-label="Previous" hidden>&#8249;</button>
+  <figure class="lightbox-stage">
+    <img src="" alt="">
+    <figcaption class="lightbox-caption"></figcaption>
+  </figure>
+  <button class="lightbox-nav lightbox-next" aria-label="Next" hidden>&#8250;</button>
 </div>
 
 <script src="script.js"></script>
