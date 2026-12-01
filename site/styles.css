@@ -64,6 +64,8 @@ a:hover { color: var(--gold-bright); }
   vertical-align: -0.14em;
 }
 .btn .icon { width: 1.05em; height: 1.05em; }
+/* Prose has no flex gap, so the mark needs its own breathing room. */
+p .icon { margin-right: 0.32em; }
 
 h1, h2, h3, h4 {
   font-weight: 600;
