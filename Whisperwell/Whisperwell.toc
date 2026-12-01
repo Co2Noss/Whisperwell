@@ -1,4 +1,5 @@
-## Interface: 120105, 120107, 16001
+# Live Midnight 12.1.7 is 120107. Patch 12.2, on the PTR and then live, is 120200. WoW Forever is 16001.
+## Interface: 120107, 120200, 16001
 ## Title: Whisperwell
 ## Notes: Whisper conversations for EllesmereUI. Requires EllesmereUI Chat, standalone or enabled in the suite.
 ## Author: Co2Noss

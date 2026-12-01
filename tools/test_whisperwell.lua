@@ -84,9 +84,9 @@ CreateFrame = function()
     return widget()
 end
 
-local iface = 120105
+local iface = 120107
 function GetBuildInfo()
-    return "12.1.5", "1", "", iface
+    return "12.1.7", "1", "", iface
 end
 
 local locale = "enUS"
@@ -191,7 +191,7 @@ for i = 1, #files do
 end
 
 local function retail()
-    iface = 120105
+    iface = 120107
     realmName = "Area 52"
     fullName, fullRealm = "Thrall", "Area 52"
 end
@@ -204,6 +204,20 @@ end
 
 retail()
 check("retail interface is not Forever", ns.IsForever() == false)
+iface = 120200
+check("12.2 interface is not Forever", ns.IsForever() == false)
+retail()
+
+local tocText = ""
+local tocHandle = io.open(tocPath, "r")
+if tocHandle then
+    tocText = tocHandle:read("*a")
+    tocHandle:close()
+end
+check("toc lists live 12.1.7", string.find(tocText, "120107", 1, true) ~= nil)
+check("toc lists 12.2", string.find(tocText, "120200", 1, true) ~= nil)
+check("toc drops 12.1.5", string.find(tocText, "120105", 1, true) == nil)
+check("toc keeps Forever", string.find(tocText, "16001", 1, true) ~= nil)
 check("retail Thrall-Area 52", ns.ToonKey("Thrall-Area 52") == "Thrall-Area52")
 check("retail rejects a space in the base name", ns.ToonKey("First Last") == nil)
 check("retail same realm shows the base name", ns.DisplayName({ name = "Thrall-Area52" }) == "Thrall")

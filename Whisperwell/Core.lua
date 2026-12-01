@@ -54,7 +54,8 @@ function ns.Plain(v)
     return true
 end
 
--- WoW Forever reports interface 16001 (range 16000-19999). Retail is 12xxxx.
+-- WoW Forever reports interface 16001 (range 16000-19999).
+-- Retail Midnight is 12xxxx: live 12.1.7 is 120107, and 12.2 is 120200.
 -- Same test Ellesmere uses. Not WOW_PROJECT_ID.
 function ns.IsForever()
     local iface = select(4, GetBuildInfo())

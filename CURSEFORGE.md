@@ -8,7 +8,7 @@ Whisperwell keeps your whispers beside EllesmereUI chat, instead of leaving them
 
 ## Requirements
 
-- Retail (Midnight, 12.1.5 and 12.1.7) and WoW Forever (interface 16001)
+- Retail Midnight 12.1.7, the 12.2 public test realm, and WoW Forever (interface 16001)
 - **EllesmereUI Chat must be enabled.** That means either the full EllesmereUI suite with the Chat module on, or the standalone EllesmereUI Chat addon.
 - If neither is installed, `/ww` shows a short notice and Whisperwell does not start.
 

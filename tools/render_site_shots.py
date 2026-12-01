@@ -388,7 +388,7 @@ def debug_window():
     ex, ey, ew, eh = dx + 16, dy + 50, dw - 32, dh - 104
     rr(draw, (ex, ey, ex + ew, ey + eh), 6, panel, border, 1)
     sample = [
-        ("Whisperwell 0.71 | WoW 12.1.7 (120107) | Forever=false", text),
+        ("Whisperwell 1.0 | WoW 12.1.7 (120107) | Forever=false", text),
         ("AddOns: EllesmereUI=true EllesmereUIChat=true EUIStandaloneChat=false", text),
         ("Host=EllesmereUI ChatReady=true ChatFrame1=true", text),
         ("Init: skin=true options=true unlock=true", text),
