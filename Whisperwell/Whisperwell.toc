@@ -7,7 +7,7 @@
 ## AllowLoadGameType: standard, camelot
 ## OptionalDeps: EllesmereUI, EllesmereUIChat, EUIStandaloneChat, SharedMedia
 ## SavedVariables: WhisperwellDB
-## IconTexture: Interface\AddOns\Whisperwell\Media\logo.png
+## IconTexture: Interface\AddOns\Whisperwell\Media\logo-ui.png
 ## X-Curse-Project-ID: 1840958
 ## X-Website: https://co2noss.github.io/Whisperwell
 ## Category: Chat

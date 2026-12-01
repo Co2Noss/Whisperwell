@@ -8,7 +8,7 @@ local picked
 local confirmClear = 0
 local solos = {}
 local titleSolo
-local LOGO = "Interface\\AddOns\\Whisperwell\\Media\\logo.png"
+local LOGO = "Interface\\AddOns\\Whisperwell\\Media\\logo-ui.png"
 local nextBand = 40
 local topWin
 
@@ -192,8 +192,8 @@ local function makeLogo(parent)
     bg:SetAllPoints()
     bg:SetColorTexture(0.08, 0.08, 0.09, 0.95)
     local tex = plate:CreateTexture(nil, "ARTWORK")
-    tex:SetPoint("TOPLEFT", 2, -2)
-    tex:SetPoint("BOTTOMRIGHT", -2, 2)
+    tex:SetPoint("TOPLEFT", 1, -1)
+    tex:SetPoint("BOTTOMRIGHT", -1, 1)
     tex:SetTexture(LOGO)
     return plate
 end

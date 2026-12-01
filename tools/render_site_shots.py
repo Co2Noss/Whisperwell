@@ -58,7 +58,7 @@ def icon(name, size):
 
 
 def logo(size):
-    image = Image.open(MEDIA / "logo.png").convert("RGBA")
+    image = Image.open(MEDIA / "logo-ui.png").convert("RGBA")
     return image.resize((size, size), Image.Resampling.LANCZOS)
 
 
@@ -246,7 +246,7 @@ def strip():
     for kind, count, color in tiles:
         rr(draw, (x, y, x + size, y + size), 12, (20, 20, 23, 242), EDGE, 2)
         if kind == "logo":
-            paste(image, logo(size - 16), (x + 8, y + 8))
+            paste(image, logo(size - 10), (x + 5, y + 5))
         else:
             paste(image, icon(kind, size - 18), (x + 9, y + 9))
         if count:

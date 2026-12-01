@@ -1,6 +1,6 @@
 local _, ns = ...
 
-local LOGO = "Interface\\AddOns\\Whisperwell\\Media\\logo.png"
+local LOGO = "Interface\\AddOns\\Whisperwell\\Media\\logo-ui.png"
 local PREVIEW_H = 176
 
 local previews = {}
