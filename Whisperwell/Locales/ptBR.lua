@@ -165,4 +165,6 @@ ns.RegisterLocale("ptBR", {
     ["The EllesmereUI theme rounds the whisper window, separate windows, the card, the strip tiles, and the emoji grid."] = "O tema EllesmereUI arredonda a janela de sussurros, as janelas separadas, o cart\195\163o, os blocos da faixa e a grade de emoji.",
     ["Sender names in a whisper follow Class Colored Names in chat. Names written inside a message stay as they were typed."] = "Os nomes de quem enviou um sussurro seguem os nomes coloridos por classe do chat. Nomes escritos dentro de uma mensagem ficam como foram digitados.",
 
+    ["Close"] = "Fechar",
+
 })

@@ -177,6 +177,9 @@ local ROUND = 6
 local ROUND_INSET = { 4, 3, 2, 1, 1, 1 }
 
 function ns.CornerRadius()
+    if ns.forceRound then
+        return ROUND
+    end
     if ns.CurrentTheme and ns.CurrentTheme() == "ELLESMERE" then
         return ROUND
     end
@@ -471,6 +474,21 @@ function ns.PaintRounded(frame, fill, edge)
         paintEdges(frame, edge or fill)
     else
         hideEdges(frame)
+    end
+end
+
+-- One frame, Ellesmere palette and radius, even when the active theme is square.
+-- The flag is only set for this call so other frames stay on CornerRadius.
+function ns.PaintEllesmere(frame)
+    local palette = ns.palettes and ns.palettes.ELLESMERE
+    if not frame or not palette then
+        return
+    end
+    ns.forceRound = true
+    local ok, err = pcall(ns.PaintRounded, frame, palette.panel, palette.accent)
+    ns.forceRound = false
+    if not ok then
+        error(err, 0)
     end
 end
 

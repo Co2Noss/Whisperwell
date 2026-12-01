@@ -122,14 +122,113 @@ function ns.ChatReady()
     return false
 end
 
+local chatNotice
+
+local function tintNoticeText(frame)
+    local palette = ns.palettes and ns.palettes.ELLESMERE
+    if not palette then
+        return
+    end
+    local text = palette.text
+    if frame.title and frame.title.SetTextColor then
+        frame.title:SetTextColor(text[1], text[2], text[3], text[4] or 1)
+    end
+    if frame.body and frame.body.SetTextColor then
+        frame.body:SetTextColor(text[1], text[2], text[3], text[4] or 1)
+    end
+    local accent = palette.accent
+    if frame.close and frame.close.label and frame.close.label.SetTextColor then
+        frame.close.label:SetTextColor(accent[1], accent[2], accent[3], accent[4] or 1)
+    end
+end
+
+local function refreshChatNotice(frame)
+    frame.body:SetText(ns.L("Enable EllesmereUI Chat in the suite, or install the standalone EllesmereUI Chat addon."))
+    frame.close.label:SetText(ns.L("Close"))
+    tintNoticeText(frame)
+    if ns.PaintEllesmere then
+        ns.PaintEllesmere(frame)
+        ns.PaintEllesmere(frame.close)
+    end
+end
+
+local function chatNoticeFrame()
+    if chatNotice then
+        return chatNotice
+    end
+    local frame = CreateFrame("Frame", "WhisperwellChatNotice", UIParent)
+    frame:SetSize(280, 148)
+    frame:SetPoint("CENTER", UIParent, "CENTER", 0, 80)
+    frame:SetFrameStrata("DIALOG")
+    frame:EnableMouse(true)
+    if frame.SetClampedToScreen then
+        frame:SetClampedToScreen(true)
+    end
+    frame:Hide()
+
+    local title = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    title:SetPoint("TOPLEFT", 14, -12)
+    title:SetText("Whisperwell")
+    if ns.TrackFont then
+        ns.TrackFont(title, "name")
+    end
+    frame.title = title
+
+    local body = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    body:SetPoint("TOPLEFT", 14, -36)
+    body:SetPoint("BOTTOMRIGHT", -14, 40)
+    body:SetJustifyH("LEFT")
+    body:SetJustifyV("TOP")
+    if body.SetWordWrap then
+        body:SetWordWrap(true)
+    end
+    if ns.TrackFont then
+        ns.TrackFont(body, "message")
+    end
+    frame.body = body
+
+    local close = CreateFrame("Button", nil, frame)
+    close:SetSize(72, 22)
+    close:SetPoint("BOTTOMRIGHT", -12, 10)
+    local closeLabel = close:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    closeLabel:SetPoint("CENTER")
+    close.label = closeLabel
+    if ns.TrackFont then
+        ns.TrackFont(closeLabel, "message")
+    end
+    close:SetScript("OnClick", function()
+        frame:Hide()
+    end)
+    frame.close = close
+
+    if frame.SetPropagateKeyboardInput then
+        frame:EnableKeyboard(true)
+        frame:SetScript("OnKeyDown", function(self, key)
+            if key == "ESCAPE" then
+                self:SetPropagateKeyboardInput(false)
+                self:Hide()
+            else
+                self:SetPropagateKeyboardInput(true)
+            end
+        end)
+    end
+
+    frame:SetScript("OnShow", refreshChatNotice)
+    chatNotice = frame
+    return frame
+end
+
+function ns.ShowChatNotice()
+    local frame = chatNoticeFrame()
+    refreshChatNotice(frame)
+    frame:Show()
+end
+
 function ns.RequireChat()
     if ns.ChatReady() then
         return true
     end
-    if not ns.toldChat then
-        ns.toldChat = true
-        ns.Print("Enable EllesmereUI Chat in the suite, or install the standalone EllesmereUI Chat addon.")
-    end
+    ns.ShowChatNotice()
     return false
 end
 
@@ -1602,7 +1701,8 @@ ns.eventFrame:SetScript("OnEvent", function(_, event, ...)
     end
     if event == "PLAYER_LOGIN" then
         ns.InitDB()
-        if not ns.RequireChat() then
+        -- Login stays quiet. /ww shows the notice when chat is missing.
+        if not ns.ChatReady() then
             return
         end
         if ns.InstallSkin then

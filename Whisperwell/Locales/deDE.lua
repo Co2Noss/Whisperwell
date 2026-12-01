@@ -165,4 +165,6 @@ ns.RegisterLocale("deDE", {
     ["The EllesmereUI theme rounds the whisper window, separate windows, the card, the strip tiles, and the emoji grid."] = "Das EllesmereUI-Motiv rundet das Fl\195\188sterfenster, getrennte Fenster, die Karte, die Kacheln der Leiste und das Emoji-Feld ab.",
     ["Sender names in a whisper follow Class Colored Names in chat. Names written inside a message stay as they were typed."] = "Absendernamen in einem Fl\195\188stern folgen den klassengef\195\164rbten Namen im Chat. Namen im Nachrichtentext bleiben so, wie sie geschrieben wurden.",
 
+    ["Close"] = "Schlie\195\159en",
+
 })

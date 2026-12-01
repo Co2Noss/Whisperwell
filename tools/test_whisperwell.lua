@@ -54,6 +54,11 @@ local function widget()
     local scripts = {}
     local mt = {}
     function mt.__index(_, key)
+        -- Addon fields such as wwFill stay empty until assigned.
+        -- A missing WoW method stays callable.
+        if type(key) == "string" and string.sub(key, 1, 2) == "ww" then
+            return nil
+        end
         if key == "SetScript" then
             return function(_, script, fn)
                 scripts[script] = fn
@@ -245,6 +250,29 @@ chatTable().useClassicStyle = true
 check("classic style alone", ns.DetectTheme() == "BLIZZARD")
 check("classic theme stays square", ns.CornerRadius() == 0)
 
+local printed = {}
+local hostPrint = print
+print = function(text)
+    printed[#printed + 1] = tostring(text)
+end
+local shown, showErr = pcall(SlashCmdList.WHISPERWELL, "")
+local shownAgain = pcall(SlashCmdList.WHISPERWELL, "options")
+print = hostPrint
+check("missing chat slash does not error", shown == true)
+if not shown then
+    say(tostring(showErr))
+end
+check("missing chat slash again does not error", shownAgain == true)
+local leaked = false
+for i = 1, #printed do
+    if string.find(printed[i], "Enable EllesmereUI Chat", 1, true) then
+        leaked = true
+    end
+end
+check("missing chat does not print", leaked == false)
+check("corners stay square after the notice", ns.CornerRadius() == 0)
+check("chat stays unready without chat", ns.ChatReady() == false)
+
 resetChat()
 check("fade defaults off", ns.Setting("fade") == false)
 local savedDb = WhisperwellDB
@@ -264,6 +292,7 @@ chatTable().classColorChatter = nil
 
 locale = "deDE"
 check("deDE translates Pin", ns.L("Pin") == "Anheften")
+check("deDE translates Close", ns.L("Close") == "Schlie\195\159en")
 check("missing catalog line stays English", ns.L("This key is not translated.") == "This key is not translated.")
 check("deDE formats You", ns.Lf("You: %1$s", "Ada") == "Du: Ada")
 check("secret value is not translated", ns.L("__secret__") == "__secret__")
