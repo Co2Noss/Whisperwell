@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Whisperwell — Whispers, next to the chat</title>
+<meta name="description" content="Whisperwell keeps your whispers beside EllesmereUI chat, with a side strip of recent conversations and a whisper window of its own. A World of Warcraft addon.">
+<link rel="icon" href="assets/logo.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="nav">
+  <div class="nav-inner">
+    <a class="brand" href="#top">
+      <img src="assets/logo.png" alt="" width="34" height="34">
+      <span>Whisperwell</span>
+    </a>
+    <nav class="nav-links">
+      <a href="#features">Features</a>
+      <a href="#screens">In game</a>
+      <a href="#commands">Commands</a>
+      <a href="#install">Install</a>
+    </nav>
+    <a class="btn btn-small btn-gold" href="https://www.curseforge.com/wow/addons/whisperwell" target="_blank" rel="noopener">Download</a>
+  </div>
+</header>
+
+<main id="top">
+
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="pill">Version 0.3</span> Retail Midnight &amp; WoW Forever</p>
+        <h1>Whispers,<br><em>next to the chat.</em></h1>
+        <p class="lede">
+          Whisperwell keeps a conversation beside EllesmereUI chat, instead of leaving it
+          in the default whisper popups. A side strip of recent whispers, and a window
+          that holds the whole thread.
+        </p>
+        <div class="cta-row">
+          <a class="btn btn-gold" href="https://www.curseforge.com/wow/addons/whisperwell" target="_blank" rel="noopener">Get it on CurseForge</a>
+          <a class="btn btn-ghost" href="https://github.com/Co2Noss/Whisperwell/releases" target="_blank" rel="noopener">GitHub release</a>
+        </div>
+        <p class="hero-note">Requires EllesmereUI Chat, standalone or enabled in the suite.</p>
+      </div>
+
+      <div class="hero-art">
+        <div class="glow"></div>
+        <img class="logo" src="assets/logo.png" alt="The Whisperwell logo: a golden well with a welling arcane light" width="320" height="320">
+      </div>
+    </div>
+  </section>
+
+  <section class="strip-band">
+    <div class="wrap strip-grid">
+      <div>
+        <h2 class="h-small">On the corner of your chat frame</h2>
+        <p class="muted">
+          Up to six tiles sit on the chat frame. Each tile is that person's class icon, plus an
+          unread count. Initials stand in when the class is not known yet.
+        </p>
+        <ul class="ticks">
+          <li>Hover chat and the recent ones rise; unread tiles stay up</li>
+          <li>Left-click to open, click again to close</li>
+          <li>Right-click to pin, note, invite, ignore, or forget</li>
+        </ul>
+      </div>
+      <figure class="strip-shot">
+        <img src="assets/strip.png" alt="Whisperwell's whisper strip beside the chat frame: the Sunwell logo with an unread count of 5, and class-icon tiles below it" width="115" height="262">
+        <figcaption>The strip beside chat</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="features" class="section">
+    <div class="wrap">
+      <p class="eyebrow">Features</p>
+      <h2>A conversation, not a popup</h2>
+      <div class="cards">
+        <article class="card">
+          <h3>Side strip</h3>
+          <p>Class icons and unread counts on a corner of chat. Tiles extend right, left, down, or up from the Sunwell logo, and the logo carries the unread total.</p>
+        </article>
+        <article class="card">
+          <h3>One whisper window</h3>
+          <p>Pinned conversations first, search over the list, and the open thread with its reply box on the right. Drag the gold divider to give the chat more room.</p>
+        </article>
+        <article class="card">
+          <h3>Separate windows</h3>
+          <p>Switch to a window per person. Each one has the logo, that person's class icon and name, and its own reply box. Clicking a window brings it forward.</p>
+        </article>
+        <article class="card">
+          <h3>Search that finds words</h3>
+          <p>A name finds that person and any conversation that mentions them. A word finds every conversation whose messages contain it.</p>
+        </article>
+        <article class="card">
+          <h3>Looks and type</h3>
+          <p>Stay on EllesmereUI, or follow Blizzard, ElvUI, GW2 UI, W2UI, RealUI or a minimal look. Then Whisperwell's own styles on top: Match EllesmereUI, Soft, Compact, Class, Inset.</p>
+        </article>
+        <article class="card">
+          <h3>Saved whispers</h3>
+          <p>Character whispers are stored as Name-Realm and are there again after a reload. Saved lines come back in grey, so you can tell them from this session.</p>
+        </article>
+        <article class="card">
+          <h3>Sounds and timestamps</h3>
+          <p>Incoming and outgoing sounds chosen in Behavior, including anything you added with SharedMedia. Timestamps off, 12-hour, or 24-hour.</p>
+        </article>
+        <article class="card">
+          <h3>Away reply</h3>
+          <p><code>/ww away your message</code> sets a reply that sends only while you are flagged Away, and at most once every 15 minutes to the same person.</p>
+        </article>
+        <article class="card">
+          <h3>Little things</h3>
+          <p>Emoticons like <code>:)</code> show as emoji. A new whisper can flash the game icon on the taskbar while WoW is in the background. A minimap Sunwell button is optional.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="screens" class="section section-dark">
+    <div class="wrap">
+      <p class="eyebrow">In game</p>
+      <h2>Two ways to read a whisper</h2>
+      <div class="gallery">
+        <figure class="shot">
+          <button class="shot-btn" data-src="assets/one-window.png" data-alt="The Whisperwell window: search over the conversation list, the open thread on the right, and the reply box below">
+            <img src="assets/one-window.png" alt="The Whisperwell window with search over the conversation list and the open thread on the right" width="640" height="438" loading="lazy">
+          </button>
+          <figcaption><strong>One window.</strong> Search is over the list, and the open conversation is on the right.</figcaption>
+        </figure>
+        <figure class="shot">
+          <button class="shot-btn" data-src="assets/separate-windows.png" data-alt="Two separate Whisperwell windows, one for each person, each with its own reply box">
+            <img src="assets/separate-windows.png" alt="Two separate Whisperwell windows, one per person, each with its own reply box" width="832" height="486" loading="lazy">
+          </button>
+          <figcaption><strong>Separate windows.</strong> Each person has their own.</figcaption>
+        </figure>
+      </div>
+      <p class="muted center">Click a screenshot to see it full size.</p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap split">
+      <div>
+        <p class="eyebrow">Type</p>
+        <h2>Your font, your size</h2>
+        <p>
+          The font list is the EllesmereUI font, Blizzard, Blizzard Chat, EllesmereUI's bundled
+          fonts, and SharedMedia. Message size, name size, and outline can each be set, and
+          Match EllesmereUI outline follows the font setting you already chose.
+        </p>
+        <p class="muted">
+          A preview of the window sits at the top of the settings and follows every choice.
+          Settings are the Whisperwell section of the EllesmereUI options.
+        </p>
+      </div>
+      <div class="panel demo-panel">
+        <div class="demo-title">
+          <span class="dot"></span> Whisperwell
+        </div>
+        <div class="demo-body">
+          <p class="msg"><span class="t">6:27 PM</span> <span class="who">Liriel</span> The well is open if you want a look.</p>
+          <p class="msg"><span class="t">6:28 PM</span> <span class="who">Liriel</span> Bring the spare key.</p>
+          <p class="msg saved"><span class="t">6:31 PM</span> <span class="who">Liriel</span> Still awake? :)</p>
+          <p class="msg out"><span class="t">6:32 PM</span> <span class="who">You</span> On my way.</p>
+        </div>
+        <div class="demo-reply">Reply to Liriel…</div>
+      </div>
+    </div>
+  </section>
+
+  <section id="commands" class="section section-dark">
+    <div class="wrap">
+      <p class="eyebrow">Commands</p>
+      <h2>Everything from the chat box</h2>
+      <div class="commands">
+        <div class="cmd"><code>/ww</code> <span>or <code>/whisperwell</code> — open or close the whisper window</span></div>
+        <div class="cmd"><code>/ww options</code> <span>open the Whisperwell settings</span></div>
+        <div class="cmd"><code>/ww demo</code> <span>play a few fake whispers so you can see the strip and the preview</span></div>
+        <div class="cmd"><code>/ww demo clear</code> <span>remove those fake conversations</span></div>
+        <div class="cmd"><code>/ww away your message</code> <span>set an away reply and turn it on</span></div>
+        <div class="cmd"><code>/ww away</code> <span>turn that reply on or off</span></div>
+      </div>
+      <p class="muted">
+        <code>/ww demo</code> plays four fake conversations beside the chat, then a second line
+        from the first person, so a tile can arrive, pick up an unread count, and show the
+        preview. Those conversations are not saved, and a reply to one is not sent.
+      </p>
+    </div>
+  </section>
+
+  <section id="install" class="section">
+    <div class="wrap">
+      <p class="eyebrow">Install</p>
+      <h2>One folder into your AddOns</h2>
+      <div class="install-grid">
+        <div class="card flat">
+          <h3>1. Download</h3>
+          <p>Install from <a href="https://www.curseforge.com/wow/addons/whisperwell" target="_blank" rel="noopener">CurseForge</a>, or grab the release from <a href="https://github.com/Co2Noss/Whisperwell/releases" target="_blank" rel="noopener">GitHub</a>.</p>
+        </div>
+        <div class="card flat">
+          <h3>2. Unpack</h3>
+          <p>Copy the <code>Whisperwell</code> folder into your addons directory:</p>
+          <pre><code>World of Warcraft/_retail_/Interface/AddOns</code></pre>
+        </div>
+        <div class="card flat">
+          <h3>3. Keep chat on</h3>
+          <p>EllesmereUI Chat has to be on — the standalone Chat addon, or the full <a href="https://github.com/EllesmereGaming/EllesmereUI" target="_blank" rel="noopener">EllesmereUI</a> suite with the Chat module enabled. The strip anchors to the main chat frame either way.</p>
+        </div>
+      </div>
+      <div class="req">
+        <h3>Requirements</h3>
+        <p>Retail Midnight (12.1.5 and 12.1.7) and WoW Forever (interface 16001), still needing EllesmereUI Chat.</p>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="footer">
+  <div class="wrap footer-grid">
+    <div>
+      <a class="brand" href="#top">
+        <img src="assets/logo.png" alt="" width="30" height="30">
+        <span>Whisperwell</span>
+      </a>
+      <p class="muted small">Whispers, next to the chat. Made for EllesmereUI chat on retail World of Warcraft and WoW Forever.</p>
+    </div>
+    <div>
+      <h4>Project</h4>
+      <ul>
+        <li><a href="https://github.com/Co2Noss/Whisperwell" target="_blank" rel="noopener">GitHub</a></li>
+        <li><a href="https://www.curseforge.com/wow/addons/whisperwell" target="_blank" rel="noopener">CurseForge</a></li>
+        <li><a href="https://github.com/Co2Noss/Whisperwell/issues" target="_blank" rel="noopener">Report a bug</a></li>
+        <li><a href="https://github.com/Co2Noss/Whisperwell/releases" target="_blank" rel="noopener">Releases</a></li>
+      </ul>
+    </div>
+    <div>
+      <h4>Support</h4>
+      <ul>
+        <li><a href="https://ko-fi.com/co2noss" target="_blank" rel="noopener">Ko-fi</a></li>
+        <li><a href="http://paypal.me/Co2Noss" target="_blank" rel="noopener">PayPal</a></li>
+        <li><a href="https://github.com/sponsors/Co2Noss" target="_blank" rel="noopener">GitHub Sponsors</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="wrap footer-base">
+    <p>Free to use in game. Please do not reupload Whisperwell or reuse its code or logo in another project.</p>
+    <p>© 2026 Co2Noss</p>
+  </div>
+</footer>
+
+<div class="lightbox" id="lightbox" hidden>
+  <button class="lightbox-close" aria-label="Close">&times;</button>
+  <img src="" alt="">
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>

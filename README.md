@@ -27,6 +27,8 @@
 
 Install from CurseForge, from the GitHub release, or copy the `Whisperwell` folder into `World of Warcraft/_retail_/Interface/AddOns`.
 
+Features, screenshots and commands: **[co2noss.github.io/Whisperwell](https://co2noss.github.io/Whisperwell/)**.
+
 ## Community
 
 [![Issues](https://img.shields.io/badge/GitHub%20Issues-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Co2Noss/Whisperwell/issues)

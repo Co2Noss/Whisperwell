@@ -5,3 +5,4 @@ move-folders:
 ignore:
   - README.md
   - screenshots
+  - site
