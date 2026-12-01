@@ -159,4 +159,10 @@ ns.RegisterLocale("deDE", {
     ["Open the whisper window."] = "Das Fl\195\188sterfenster \195\182ffnen.",
     ["No conversation yet."] = "Noch kein Gespr\195\164ch.",
     ["Whispers"] = "Fl\195\188stern",
+    ["Soft fade"] = "Sanftes Ausblenden",
+    ["The whisper window, separate windows, the card, and the emoji grid fade in and out. Starts off. Unread tiles on the strip stay visible."] = "Das Fl\195\188sterfenster, getrennte Fenster, die Karte und das Emoji-Feld blenden ein und aus. Es startet aus. Ungelesene Kacheln auf der Leiste bleiben sichtbar.",
+    ["Windows can fade in and out. Soft fade is on the Look page, and it starts off. Unread tiles on the strip stay visible."] = "Fenster k\195\182nnen ein- und ausblenden. Sanftes Ausblenden steht auf der Seite Aussehen und startet aus. Ungelesene Kacheln auf der Leiste bleiben sichtbar.",
+    ["The EllesmereUI theme rounds the whisper window, separate windows, the card, the strip tiles, and the emoji grid."] = "Das EllesmereUI-Motiv rundet das Fl\195\188sterfenster, getrennte Fenster, die Karte, die Kacheln der Leiste und das Emoji-Feld ab.",
+    ["Sender names in a whisper follow Class Colored Names in chat. Names written inside a message stay as they were typed."] = "Absendernamen in einem Fl\195\188stern folgen den klassengef\195\164rbten Namen im Chat. Namen im Nachrichtentext bleiben so, wie sie geschrieben wurden.",
+
 })

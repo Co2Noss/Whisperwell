@@ -159,4 +159,10 @@ ns.RegisterLocale("frFR", {
     ["Open the whisper window."] = "Ouvrir la fen\195\170tre de chuchotement.",
     ["No conversation yet."] = "Pas encore de conversation.",
     ["Whispers"] = "Chuchotements",
+    ["Soft fade"] = "Fondu doux",
+    ["The whisper window, separate windows, the card, and the emoji grid fade in and out. Starts off. Unread tiles on the strip stay visible."] = "La fen\195\170tre de chuchotement, les fen\195\170tres s\195\169par\195\169es, la carte et la grille d'emoji apparaissent et disparaissent en fondu. C'est d\195\169sactiv\195\169 au d\195\169part. Les tuiles non lues de la barre restent visibles.",
+    ["Windows can fade in and out. Soft fade is on the Look page, and it starts off. Unread tiles on the strip stay visible."] = "Les fen\195\170tres peuvent appara\195\174tre et dispara\195\174tre en fondu. Le fondu doux est sur la page Apparence et il est d\195\169sactiv\195\169 au d\195\169part. Les tuiles non lues de la barre restent visibles.",
+    ["The EllesmereUI theme rounds the whisper window, separate windows, the card, the strip tiles, and the emoji grid."] = "Le th\195\168me EllesmereUI arrondit la fen\195\170tre de chuchotement, les fen\195\170tres s\195\169par\195\169es, la carte, les tuiles de la barre et la grille d'emoji.",
+    ["Sender names in a whisper follow Class Colored Names in chat. Names written inside a message stay as they were typed."] = "Les noms d'exp\195\169diteur dans un chuchotement suivent les noms color\195\169s par classe du chat. Les noms \195\169crits dans un message restent tels qu'ils ont \195\169t\195\169 tap\195\169s.",
+
 })

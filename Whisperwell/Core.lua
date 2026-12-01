@@ -15,6 +15,7 @@ ns.DEFAULTS = {
     awayOn = false,
     awayText = "I'm away right now. I'll get back to you soon.",
     look = "match",
+    fade = false,
     theme = "AUTO",
     font = "__global",
     messageSize = 12,

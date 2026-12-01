@@ -310,6 +310,7 @@ function ns.Side.Refresh()
         if not c then
             button:Hide()
             button.convo = nil
+            button.wwKeepVisible = nil
         else
             button.convo = c
             button:ClearAllPoints()
@@ -325,7 +326,14 @@ function ns.Side.Refresh()
                 button:SetPoint("LEFT", row, "LEFT", offset, 0)
             end
             local r, g, b = ns.ClassColor(c.class)
-            button.bg:SetColorTexture(r * 0.22, g * 0.22, b * 0.22, 0.95)
+            button.bg:Hide()
+            local edge
+            if ns.CornerRadius() > 0 then
+                edge = { r, g, b, 0.9 }
+            end
+            ns.PaintRounded(button, { r * 0.22, g * 0.22, b * 0.22, 0.95 }, edge)
+            button.wwKeepVisible = (c.unread or 0) > 0
+            button:SetAlpha(1)
             if ns.ApplyClassIcon(button.icon, c.class) then
                 button.icon:SetSize(tile - 8, tile - 8)
                 button.initials:Hide()
@@ -367,7 +375,7 @@ function ns.Side.Open(key)
     local was = cardOpen
     cardOpen = true
     cardKey = key
-    card:Show()
+    ns.FadeShow(card)
     thread:SetKey(key)
     grip:Show()
     if not was then
@@ -384,11 +392,24 @@ function ns.Side.Close()
     cardOpen = false
     cardKey = nil
     grip:Hide()
-    animateWidth(1, function()
-        if not cardOpen then
-            card:Hide()
-        end
-    end)
+    if ns.Setting("fade") then
+        animateWidth(1, function()
+            if not cardOpen then
+                card:SetWidth(1)
+            end
+        end)
+        ns.FadeHide(card, function()
+            if not cardOpen then
+                card:SetWidth(1)
+            end
+        end)
+    else
+        animateWidth(1, function()
+            if not cardOpen then
+                card:Hide()
+            end
+        end)
+    end
     ns.Side.Refresh()
 end
 

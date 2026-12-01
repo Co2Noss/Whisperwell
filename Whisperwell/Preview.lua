@@ -257,7 +257,12 @@ function ns.RefreshSettingsPreview(box, width)
         if not separate then
             ns.ApplyFont(row.name, nameSize)
             ns.ApplyFont(row.sub, msgSize)
-            local cr, cg, cb = ns.ClassColor(classes[i])
+            local cr, cg, cb
+            if i == 2 then
+                cr, cg, cb = ns.Accent()
+            else
+                cr, cg, cb = ns.NameColor({ class = classes[i] }, false)
+            end
             row.name:SetTextColor(cr, cg, cb)
             row.sub:SetTextColor(muted[1], muted[2], muted[3])
             row.name:SetText(names[i])
@@ -292,7 +297,7 @@ function ns.RefreshSettingsPreview(box, width)
             end
         end
     end
-    local whoR, whoG, whoB = ns.ClassColor(other)
+    local whoR, whoG, whoB = ns.NameColor({ class = other }, false)
     box.line1:ClearAllPoints()
     box.line1:SetPoint("TOPLEFT", box.chat, "TOPLEFT", 2, -2)
     box.line1:SetPoint("TOPRIGHT", box.chat, "TOPRIGHT", -2, -2)

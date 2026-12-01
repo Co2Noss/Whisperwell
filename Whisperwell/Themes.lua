@@ -46,14 +46,22 @@ local function loaded(name)
     return C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded(name) and true or false
 end
 
-local function chatStyle()
+local function chatFolder()
     local db = _G.EllesmereUIDB
     if type(db) ~= "table" or type(db.profiles) ~= "table" then
-        return "eui"
+        return nil
     end
     local profile = db.profiles[db.activeProfile or "Default"]
     local addons = type(profile) == "table" and profile.addons
     local folder = type(addons) == "table" and addons.EllesmereUIChat
+    if type(folder) ~= "table" then
+        return nil
+    end
+    return folder
+end
+
+local function chatStyle()
+    local folder = chatFolder()
     local chat = type(folder) == "table" and folder.chat
     if type(chat) ~= "table" then
         return "eui"
@@ -70,6 +78,21 @@ local function chatStyle()
         return "blizzard"
     end
     return "eui"
+end
+
+-- Name of Chatter (classColorChatter) on the chat table Themes already reads.
+-- Absent keeps class colors. Only an explicit false turns sender colors off.
+-- Names inside a message are not read from classColorNames.
+function ns.ColorSenders()
+    local folder = chatFolder()
+    local chat = type(folder) == "table" and folder.chat
+    if type(chat) ~= "table" then
+        return true
+    end
+    if chat.classColorChatter == nil then
+        return true
+    end
+    return chat.classColorChatter ~= false
 end
 
 function ns.DetectTheme()

@@ -345,6 +345,11 @@ local function page(pageName, parent, y)
             { "match", "soft", "compact", "class", "inset" },
             L("How the conversation is drawn on top of your EllesmereUI theme."))
         y = y - h
+        _, h = W:Toggle(parent, L("Soft fade"), y,
+            function() return ns.Setting("fade") and true or false end,
+            function(v) set("fade", v and true or false) end,
+            L("The whisper window, separate windows, the card, and the emoji grid fade in and out. Starts off. Unread tiles on the strip stay visible."))
+        y = y - h
         _, h = W:SectionHeader(parent, L("TYPE"), y)
         y = y - h
         local values, order
@@ -380,6 +385,12 @@ local function page(pageName, parent, y)
             { "__global", "none", "outline", "thick" })
         y = y - h
     elseif pageName == "Changes" then
+        h = blurb(parent, y, L("Windows can fade in and out. Soft fade is on the Look page, and it starts off. Unread tiles on the strip stay visible."))
+        y = y - h
+        h = blurb(parent, y, L("The EllesmereUI theme rounds the whisper window, separate windows, the card, the strip tiles, and the emoji grid."))
+        y = y - h
+        h = blurb(parent, y, L("Sender names in a whisper follow Class Colored Names in chat. Names written inside a message stay as they were typed."))
+        y = y - h
         _, h = W:SectionHeader(parent, L("CURRENT"), y)
         y = y - h
         h = blurb(parent, y, L("The corner of a window resizes it. The divider in the one window can shrink the list until each person is only their class icon, and that icon fills the column. Window themes cover Blizzard, ElvUI, GW2 UI, W2UI, RealUI, and Minimal, or stay on EllesmereUI. The preview above this page follows those settings as you change them. A few emoticons, such as :), show as emoji in the conversation. A whisper can flash the game icon on the taskbar while WoW is in the background."))

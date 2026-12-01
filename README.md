@@ -6,7 +6,7 @@
 
 <p align="center"><strong>Whispers, next to the chat.</strong></p>
 
-<p align="center">Version 0.3</p>
+<p align="center">Version 0.4</p>
 
 <p align="center">
   A side strip and a whisper window for EllesmereUI on retail World of Warcraft and WoW Forever.<br>
@@ -16,7 +16,7 @@
 <p align="center">
   <a href="https://github.com/Co2Noss/Whisperwell"><img src="https://img.shields.io/github/stars/Co2Noss/Whisperwell?style=for-the-badge&label=GitHub%20Stars%20%E2%AD%90&logo=github&color=yellow" alt="GitHub Stars"></a>
   <a href="https://www.curseforge.com/wow/addons/whisperwell"><img src="https://cf.way2muchnoise.eu/full_1840958_Downloads.svg?badge_style=for_the_badge" alt="CurseForge Downloads"></a>
-  <a href="https://github.com/Co2Noss/Whisperwell/releases"><img src="https://img.shields.io/badge/version-0.3-0cd29f?style=for-the-badge" alt="Version 0.3"></a>
+  <a href="https://github.com/Co2Noss/Whisperwell/releases"><img src="https://img.shields.io/badge/version-0.4-0cd29f?style=for-the-badge" alt="Version 0.4"></a>
 </p>
 
 ## Download
@@ -89,7 +89,7 @@ The strip beside chat. Tiles use the class icon, and the count is unread whisper
 
 ## Looks and type
 
-The window theme can stay on EllesmereUI, or follow Blizzard, ElvUI, GW2 UI, W2UI, RealUI, or a minimal look. Auto uses Blizzard's panel when chat is set to Blizzard Style or Classic WoW UI. Whisperwell then has its own looks on top of that chrome: Match EllesmereUI, Soft, Compact, Class, and Inset. A preview of the window sits at the top of the settings and follows those choices. The Changes tab is the changelog.
+The window theme can stay on EllesmereUI, or follow Blizzard, ElvUI, GW2 UI, W2UI, RealUI, or a minimal look. Auto uses Blizzard's panel when chat is set to Blizzard Style or Classic WoW UI. Whisperwell then has its own looks on top of that chrome: Match EllesmereUI, Soft, Compact, Class, and Inset. On the Ellesmere theme the window, the card, the strip tiles, and the emoji grid use a small rounded corner. Soft fade, on the Look page, starts off and fades those windows in and out. Unread strip tiles stay visible. Sender names follow chat's class-color setting. A preview of the window sits at the top of the settings and follows those choices. The Changes tab is the changelog.
 
 Type is separate. The font list is the EllesmereUI font, Blizzard, Blizzard Chat, EllesmereUI's bundled fonts, and SharedMedia. Message size, name size, and outline can each be set. Match EllesmereUI outline follows the font setting you already chose.
 

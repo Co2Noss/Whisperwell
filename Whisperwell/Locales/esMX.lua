@@ -159,4 +159,10 @@ ns.RegisterLocale("esMX", {
     ["Open the whisper window."] = "Abre la ventana de susurros.",
     ["No conversation yet."] = "Todav\195\173a no hay conversaci\195\179n.",
     ["Whispers"] = "Susurros",
+    ["Soft fade"] = "Fundido suave",
+    ["The whisper window, separate windows, the card, and the emoji grid fade in and out. Starts off. Unread tiles on the strip stay visible."] = "La ventana de susurros, las ventanas separadas, la tarjeta y la cuadr\195\173cula de emoji aparecen y desaparecen con un fundido. Empieza apagado. Las fichas no le\195\173das de la barra siguen visibles.",
+    ["Windows can fade in and out. Soft fade is on the Look page, and it starts off. Unread tiles on the strip stay visible."] = "Las ventanas pueden fundirse al abrirse y al cerrarse. El fundido suave est\195\161 en la p\195\161gina Aspecto y empieza apagado. Las fichas no le\195\173das de la barra siguen visibles.",
+    ["The EllesmereUI theme rounds the whisper window, separate windows, the card, the strip tiles, and the emoji grid."] = "El tema de EllesmereUI redondea la ventana de susurros, las ventanas separadas, la tarjeta, las fichas de la barra y la cuadr\195\173cula de emoji.",
+    ["Sender names in a whisper follow Class Colored Names in chat. Names written inside a message stay as they were typed."] = "Los nombres de quien env\195\173a un susurro siguen los nombres con color de clase del chat. Los nombres escritos dentro de un mensaje se quedan como se escribieron.",
+
 })

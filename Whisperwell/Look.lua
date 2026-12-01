@@ -9,6 +9,7 @@ ns.closes = {}
 ns.windows = {}
 ns.insets = {}
 ns.plates = {}
+ns.rounders = {}
 
 function ns.Accent()
     if ns.UsePalette and ns.UsePalette() and ns.colors and ns.colors.accent then
@@ -163,10 +164,23 @@ function ns.EnsureFill(frame)
         return frame.wwFill
     end
     local fill = frame:CreateTexture(nil, "BACKGROUND")
+    fill.wwOwn = true
     fill:SetAllPoints()
     fill:SetColorTexture(0.05, 0.05, 0.06, 0.94)
     frame.wwFill = fill
     return fill
+end
+
+-- Owned radius for the Ellesmere theme. Other themes stay square.
+-- Not read from an Ellesmere profile.
+local ROUND = 6
+local ROUND_INSET = { 4, 3, 2, 1, 1, 1 }
+
+function ns.CornerRadius()
+    if ns.CurrentTheme and ns.CurrentTheme() == "ELLESMERE" then
+        return ROUND
+    end
+    return 0
 end
 
 function ns.SkinEnabled()
@@ -199,16 +213,173 @@ local function ensureEdges(frame)
     frame.wwEdge = { left, right, top, bottom }
 end
 
+local function hideList(list)
+    if not list then
+        return
+    end
+    for i = 1, #list do
+        list[i]:Hide()
+    end
+end
+
+local function arcSlot(frame, key, index, layer)
+    local list = frame[key]
+    if not list then
+        list = {}
+        frame[key] = list
+    end
+    local tex = list[index]
+    if tex then
+        return tex
+    end
+    tex = frame:CreateTexture(nil, layer)
+    tex.wwOwn = true
+    list[index] = tex
+    return tex
+end
+
+local function tint(tex, color)
+    tex:SetColorTexture(color[1], color[2], color[3], color[4] or 1)
+    tex:Show()
+end
+
+local function hideArcs(frame)
+    hideList(frame.wwArcEdge)
+    hideList(frame.wwArcFill)
+    if frame.wwBandTop then
+        frame.wwBandTop:Hide()
+    end
+    if frame.wwBandBot then
+        frame.wwBandBot:Hide()
+    end
+end
+
+local function squareEdges(frame)
+    local left, right, top, bottom = frame.wwEdge[1], frame.wwEdge[2], frame.wwEdge[3], frame.wwEdge[4]
+    left:ClearAllPoints()
+    left:SetPoint("TOPLEFT")
+    left:SetPoint("BOTTOMLEFT")
+    left:SetWidth(1)
+    right:ClearAllPoints()
+    right:SetPoint("TOPRIGHT")
+    right:SetPoint("BOTTOMRIGHT")
+    right:SetWidth(1)
+    top:ClearAllPoints()
+    top:SetPoint("TOPLEFT")
+    top:SetPoint("TOPRIGHT")
+    top:SetHeight(1)
+    bottom:ClearAllPoints()
+    bottom:SetPoint("BOTTOMLEFT")
+    bottom:SetPoint("BOTTOMRIGHT")
+    bottom:SetHeight(1)
+end
+
+local function roundEdges(frame)
+    local inset = ROUND_INSET[1]
+    local left, right, top, bottom = frame.wwEdge[1], frame.wwEdge[2], frame.wwEdge[3], frame.wwEdge[4]
+    left:ClearAllPoints()
+    left:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -ROUND)
+    left:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, ROUND)
+    left:SetWidth(1)
+    right:ClearAllPoints()
+    right:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, -ROUND)
+    right:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, ROUND)
+    right:SetWidth(1)
+    top:ClearAllPoints()
+    top:SetPoint("TOPLEFT", frame, "TOPLEFT", inset, 0)
+    top:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -inset, 0)
+    top:SetHeight(1)
+    bottom:ClearAllPoints()
+    bottom:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", inset, 0)
+    bottom:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -inset, 0)
+    bottom:SetHeight(1)
+    local n = 0
+    for row = 2, ROUND do
+        local y = row - 1
+        local cut = ROUND_INSET[row]
+        local span = ROUND - cut - 1
+        n = n + 1
+        local tl = arcSlot(frame, "wwArcEdge", n, "BORDER")
+        tl:ClearAllPoints()
+        tl:SetPoint("TOPLEFT", frame, "TOPLEFT", cut, -y)
+        tl:SetSize(1, 1)
+        n = n + 1
+        local tr = arcSlot(frame, "wwArcEdge", n, "BORDER")
+        tr:ClearAllPoints()
+        tr:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -cut, -y)
+        tr:SetSize(1, 1)
+        n = n + 1
+        local bl = arcSlot(frame, "wwArcEdge", n, "BORDER")
+        bl:ClearAllPoints()
+        bl:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", cut, y)
+        bl:SetSize(1, 1)
+        n = n + 1
+        local br = arcSlot(frame, "wwArcEdge", n, "BORDER")
+        br:ClearAllPoints()
+        br:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -cut, y)
+        br:SetSize(1, 1)
+        if span > 0 then
+            local fillN = n
+            local ftl = arcSlot(frame, "wwArcFill", fillN - 3, "BACKGROUND")
+            ftl:ClearAllPoints()
+            ftl:SetPoint("TOPLEFT", frame, "TOPLEFT", cut + 1, -y)
+            ftl:SetSize(span, 1)
+            local ftr = arcSlot(frame, "wwArcFill", fillN - 2, "BACKGROUND")
+            ftr:ClearAllPoints()
+            ftr:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -(cut + 1), -y)
+            ftr:SetSize(span, 1)
+            local fbl = arcSlot(frame, "wwArcFill", fillN - 1, "BACKGROUND")
+            fbl:ClearAllPoints()
+            fbl:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", cut + 1, y)
+            fbl:SetSize(span, 1)
+            local fbr = arcSlot(frame, "wwArcFill", fillN, "BACKGROUND")
+            fbr:ClearAllPoints()
+            fbr:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -(cut + 1), y)
+            fbr:SetSize(span, 1)
+        end
+    end
+end
+
+local function paintArcFill(frame, color)
+    local arcs = frame.wwArcFill
+    if not arcs then
+        return
+    end
+    for i = 1, #arcs do
+        tint(arcs[i], color)
+    end
+end
+
 local function paintEdges(frame, color)
     ensureEdges(frame)
+    local radius = ns.CornerRadius()
+    if radius > 0 then
+        roundEdges(frame)
+        if frame.wwFillColor then
+            paintArcFill(frame, frame.wwFillColor)
+        end
+    else
+        squareEdges(frame)
+        hideArcs(frame)
+    end
     for i = 1, 4 do
         local line = frame.wwEdge[i]
         line:SetColorTexture(color[1], color[2], color[3], color[4] or 1)
         line:Show()
     end
+    if radius <= 0 then
+        return
+    end
+    local arcs = frame.wwArcEdge
+    if arcs then
+        for i = 1, #arcs do
+            tint(arcs[i], color)
+        end
+    end
 end
 
 local function hideEdges(frame)
+    hideArcs(frame)
     if not frame.wwEdge then
         return
     end
@@ -217,11 +388,97 @@ local function hideEdges(frame)
     end
 end
 
+local function ensureBands(frame)
+    if frame.wwBandTop then
+        return
+    end
+    local top = frame:CreateTexture(nil, "BACKGROUND")
+    top.wwOwn = true
+    local bottom = frame:CreateTexture(nil, "BACKGROUND")
+    bottom.wwOwn = true
+    frame.wwBandTop = top
+    frame.wwBandBot = bottom
+end
+
 local function paintFill(frame, color)
     local fill = ns.EnsureFill(frame)
+    frame.wwFillColor = color
     fill:SetColorTexture(color[1], color[2], color[3], color[4] or 1)
+    local radius = ns.CornerRadius()
+    if radius <= 0 then
+        fill:ClearAllPoints()
+        fill:SetAllPoints()
+        hideArcs(frame)
+        fill:Show()
+        return fill
+    end
+    ensureBands(frame)
+    fill:ClearAllPoints()
+    fill:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -ROUND)
+    fill:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, ROUND)
     fill:Show()
+    local top = frame.wwBandTop
+    top:ClearAllPoints()
+    top:SetPoint("TOPLEFT", frame, "TOPLEFT", ROUND, -1)
+    top:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -ROUND, -1)
+    top:SetHeight(ROUND - 1)
+    tint(top, color)
+    local bottom = frame.wwBandBot
+    bottom:ClearAllPoints()
+    bottom:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", ROUND, 1)
+    bottom:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -ROUND, 1)
+    bottom:SetHeight(ROUND - 1)
+    tint(bottom, color)
+    paintArcFill(frame, color)
     return fill
+end
+
+local function quietForeignBackground(frame)
+    if not frame.GetRegions or not frame.GetObjectType then
+        return
+    end
+    local regions = { frame:GetRegions() }
+    for i = 1, #regions do
+        local region = regions[i]
+        if type(region) == "table" and region.GetObjectType and region.GetDrawLayer and region.wwOwn ~= true then
+            local kind = region:GetObjectType()
+            local layer = region:GetDrawLayer()
+            if kind == "Texture" and layer == "BACKGROUND" and region.Hide then
+                region:Hide()
+            end
+        end
+    end
+end
+
+local function watchQuiet(frame)
+    if frame.wwQuietHook or not frame.HookScript then
+        return
+    end
+    frame.wwQuietHook = true
+    frame:HookScript("OnSizeChanged", function(self)
+        if ns.CornerRadius() > 0 then
+            quietForeignBackground(self)
+        end
+    end)
+end
+
+function ns.PaintRounded(frame, fill, edge)
+    if not frame then
+        return
+    end
+    paintFill(frame, fill)
+    if ns.CornerRadius() > 0 then
+        paintEdges(frame, edge or fill)
+    else
+        hideEdges(frame)
+    end
+end
+
+function ns.RegisterRound(frame, fill, edge)
+    frame.wwRoundFill = fill
+    frame.wwRoundEdge = edge
+    ns.rounders[#ns.rounders + 1] = frame
+    ns.PaintRounded(frame, fill, edge)
 end
 
 local function liftTitle(frame, up)
@@ -310,7 +567,6 @@ function ns.PaintWindow(frame)
         paintPaletteWindow(frame, colors, name)
         return
     end
-    hideEdges(frame)
     if frame.wwChrome then
         frame.wwChrome:Hide()
     end
@@ -323,13 +579,12 @@ function ns.PaintWindow(frame)
     end
     local skin = ns.skin
     if ns.SkinEnabled() and skin.Shell then
-        skin.Shell(frame)
-        if frame.wwFill then
-            frame.wwFill:Hide()
-        end
-    else
-        ns.EnsureFill(frame):Show()
+        skin.Shell(frame, { noBorder = true })
     end
+    paintFill(frame, colors.bg)
+    paintEdges(frame, colors.border)
+    quietForeignBackground(frame)
+    watchQuiet(frame)
     if not frame.wwAccent then
         local holder = CreateFrame("Frame", nil, frame)
         holder:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -2)
@@ -475,6 +730,12 @@ function ns.Restyle()
     for i = 1, #ns.windows do
         ns.PaintWindow(ns.windows[i])
     end
+    for i = 1, #ns.rounders do
+        local owned = ns.rounders[i]
+        if owned and owned.wwRoundFill then
+            ns.PaintRounded(owned, owned.wwRoundFill, owned.wwRoundEdge)
+        end
+    end
     ns.PaintInsets()
     for i = 1, #ns.plates do
         ns.PaintPlate(ns.plates[i])
@@ -526,10 +787,201 @@ function ns.NameColor(c, mine)
     if mine then
         return ns.Accent()
     end
-    if c and c.class then
+    local senders = true
+    if ns.ColorSenders then
+        senders = ns.ColorSenders()
+    end
+    if senders and c and c.class then
         return ns.ClassColor(c.class)
     end
     return 1, 1, 1
+end
+
+local FADE = 0.2
+local fadeJobs = {}
+local fadeDriver
+
+local function fadeClock()
+    if type(GetTime) ~= "function" then
+        return 0
+    end
+    local t = GetTime()
+    if type(t) ~= "number" then
+        return 0
+    end
+    return t
+end
+
+local function dropFade(frame)
+    local i = 1
+    while i <= #fadeJobs do
+        if fadeJobs[i].frame == frame then
+            table.remove(fadeJobs, i)
+        else
+            i = i + 1
+        end
+    end
+    if #fadeJobs == 0 and fadeDriver then
+        fadeDriver:Hide()
+    end
+end
+
+local function runFades()
+    local now = fadeClock()
+    local i = 1
+    while i <= #fadeJobs do
+        local job = fadeJobs[i]
+        local p = (now - job.t0) / FADE
+        if p < 0 then
+            p = 0
+        end
+        if p > 1 then
+            p = 1
+        end
+        local alpha = job.from + (job.to - job.from) * p
+        job.frame:SetAlpha(alpha)
+        if p >= 1 then
+            if job.hide then
+                job.frame:Hide()
+                job.frame:SetAlpha(1)
+            else
+                job.frame:SetAlpha(1)
+            end
+            local done = job.done
+            table.remove(fadeJobs, i)
+            if done then
+                done()
+            end
+        else
+            i = i + 1
+        end
+    end
+    if #fadeJobs == 0 and fadeDriver then
+        fadeDriver:Hide()
+    end
+end
+
+local function pumpFades()
+    if fadeDriver then
+        return fadeDriver
+    end
+    fadeDriver = CreateFrame("Frame")
+    fadeDriver:Hide()
+    fadeDriver:SetScript("OnUpdate", function()
+        runFades()
+    end)
+    return fadeDriver
+end
+
+local function startFade(frame, from, to, hide, done)
+    dropFade(frame)
+    fadeJobs[#fadeJobs + 1] = {
+        frame = frame,
+        from = from,
+        to = to,
+        hide = hide,
+        done = done,
+        t0 = fadeClock(),
+    }
+    frame:SetAlpha(from)
+    local driver = pumpFades()
+    driver:Show()
+end
+
+local function shownFrame(frame)
+    if not frame.IsShown then
+        return true
+    end
+    if frame:IsShown() then
+        return true
+    end
+    return false
+end
+
+local function frameAlpha(frame)
+    if not frame.GetAlpha then
+        return 1
+    end
+    local alpha = frame:GetAlpha()
+    if type(alpha) ~= "number" then
+        return 1
+    end
+    return alpha
+end
+
+function ns.FadeStop(frame)
+    if not frame then
+        return
+    end
+    dropFade(frame)
+    frame:SetAlpha(1)
+end
+
+function ns.FadeShow(frame)
+    if not frame then
+        return
+    end
+    if frame.wwKeepVisible then
+        dropFade(frame)
+        frame:SetAlpha(1)
+        frame:Show()
+        return
+    end
+    if not ns.Setting("fade") then
+        dropFade(frame)
+        frame:SetAlpha(1)
+        frame:Show()
+        return
+    end
+    if shownFrame(frame) then
+        local alpha = frameAlpha(frame)
+        if alpha >= 1 then
+            dropFade(frame)
+            frame:SetAlpha(1)
+            frame:Show()
+            return
+        end
+        startFade(frame, alpha, 1, false, nil)
+        return
+    end
+    frame:Show()
+    startFade(frame, 0, 1, false, nil)
+end
+
+function ns.FadeHide(frame, done)
+    if not frame then
+        if done then
+            done()
+        end
+        return
+    end
+    if frame.wwKeepVisible then
+        dropFade(frame)
+        frame:SetAlpha(1)
+        frame:Show()
+        if done then
+            done()
+        end
+        return
+    end
+    if not ns.Setting("fade") then
+        dropFade(frame)
+        frame:Hide()
+        frame:SetAlpha(1)
+        if done then
+            done()
+        end
+        return
+    end
+    if not shownFrame(frame) then
+        dropFade(frame)
+        frame:SetAlpha(1)
+        if done then
+            done()
+        end
+        return
+    end
+    startFade(frame, frameAlpha(frame), 0, true, done)
 end
 
 function ns.Hex(r, g, b)

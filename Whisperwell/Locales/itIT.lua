@@ -159,4 +159,10 @@ ns.RegisterLocale("itIT", {
     ["Open the whisper window."] = "Apri la finestra dei sussurri.",
     ["No conversation yet."] = "Ancora nessuna conversazione.",
     ["Whispers"] = "Sussurri",
+    ["Soft fade"] = "Dissolvenza morbida",
+    ["The whisper window, separate windows, the card, and the emoji grid fade in and out. Starts off. Unread tiles on the strip stay visible."] = "La finestra dei sussurri, le finestre separate, la scheda e la griglia emoji compaiono e scompaiono in dissolvenza. Parte disattivata. Le tessere non lette sulla barra restano visibili.",
+    ["Windows can fade in and out. Soft fade is on the Look page, and it starts off. Unread tiles on the strip stay visible."] = "Le finestre possono comparire e scomparire in dissolvenza. La dissolvenza morbida \195\168 nella pagina Aspetto e parte disattivata. Le tessere non lette sulla barra restano visibili.",
+    ["The EllesmereUI theme rounds the whisper window, separate windows, the card, the strip tiles, and the emoji grid."] = "Il tema EllesmereUI arrotonda la finestra dei sussurri, le finestre separate, la scheda, le tessere della barra e la griglia emoji.",
+    ["Sender names in a whisper follow Class Colored Names in chat. Names written inside a message stay as they were typed."] = "I nomi di chi invia un sussurro seguono i nomi colorati per classe della chat. I nomi scritti dentro un messaggio restano come sono stati digitati.",
+
 })

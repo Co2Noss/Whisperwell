@@ -770,8 +770,9 @@ local function ensureSolo(key)
     close:SetSize(22, 22)
     close:SetPoint("TOPRIGHT", -6, -4)
     close:SetScript("OnClick", function()
-        win:Hide()
-        if ns.Side and ns.Side.Refresh then ns.Side.Refresh() end
+        ns.FadeHide(win, function()
+            if ns.Side and ns.Side.Refresh then ns.Side.Refresh() end
+        end)
     end)
     close:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -836,8 +837,9 @@ local function ensureSolo(key)
     win:SetScript("OnKeyDown", function(self, pressed)
         if pressed == "ESCAPE" then
             self:SetPropagateKeyboardInput(false)
-            self:Hide()
-            if ns.Side and ns.Side.Refresh then ns.Side.Refresh() end
+            ns.FadeHide(self, function()
+                if ns.Side and ns.Side.Refresh then ns.Side.Refresh() end
+            end)
         else
             self:SetPropagateKeyboardInput(true)
         end
@@ -913,14 +915,14 @@ end
 
 function ns.Hub.CloseSolos()
     for _, solo in pairs(solos) do
-        solo.frame:Hide()
+        ns.FadeHide(solo.frame)
     end
 end
 
 function ns.Hub.CloseOne(key)
     local solo = key and solos[key]
     if solo then
-        solo.frame:Hide()
+        ns.FadeHide(solo.frame)
     end
     if ns.Side and ns.Side.Refresh then
         ns.Side.Refresh()
@@ -936,7 +938,7 @@ function ns.Hub.OpenOne(key)
     if not frame then build() end
     ns.Hub.Apply()
     place()
-    frame:Show()
+    ns.FadeShow(frame)
     raiseWindow(frame)
     picked = key
     thread:SetKey(picked)
@@ -956,7 +958,7 @@ function ns.Hub.OpenSolo(key)
     if not solo.frame:IsShown() then
         placeSolo(solo)
     end
-    solo.frame:Show()
+    ns.FadeShow(solo.frame)
     raiseWindow(solo.frame)
     solo.thread:SetKey(key)
     titleSolo(solo)
@@ -1102,7 +1104,7 @@ function ns.Hub.Focus(key)
         if not solo.frame:IsShown() then
             placeSolo(solo)
         end
-        solo.frame:Show()
+        ns.FadeShow(solo.frame)
         raiseWindow(solo.frame)
         solo.thread:SetKey(key)
         titleSolo(solo)
@@ -1112,7 +1114,7 @@ function ns.Hub.Focus(key)
     if not frame then build() end
     ns.Hub.Apply()
     place()
-    frame:Show()
+    ns.FadeShow(frame)
     raiseWindow(frame)
     picked = key
     thread:SetKey(picked)
@@ -1127,7 +1129,7 @@ function ns.Hub.Open(key)
         local solo = ensureSolo(which)
         ns.Hub.Apply()
         placeSolo(solo)
-        solo.frame:Show()
+        ns.FadeShow(solo.frame)
         solo.thread:SetKey(which)
         titleSolo(solo)
         if ns.Side and ns.Side.Refresh then ns.Side.Refresh() end
@@ -1136,7 +1138,7 @@ function ns.Hub.Open(key)
     if not frame then build() end
     ns.Hub.Apply()
     place()
-    frame:Show()
+    ns.FadeShow(frame)
     local listNow = ns.List()
     picked = key or picked or (listNow[1] and listNow[1].key)
     thread:SetKey(picked)
@@ -1145,7 +1147,7 @@ end
 
 function ns.Hub.Close()
     if frame then
-        frame:Hide()
+        ns.FadeHide(frame)
     end
     if ns.Side and ns.Side.Refresh then
         ns.Side.Refresh()
@@ -1180,7 +1182,7 @@ ns.OnChange(function(key, what)
     if what == "settings" then
         if separate() then
             if frame and frame:IsShown() then
-                frame:Hide()
+                ns.FadeHide(frame)
             end
         else
             ns.Hub.CloseSolos()
@@ -1197,7 +1199,7 @@ ns.OnChange(function(key, what)
     local solo = key and solos[key]
     if solo and solo.frame:IsShown() then
         if not ns.Get(key) then
-            solo.frame:Hide()
+            ns.FadeHide(solo.frame)
         else
             solo.thread:Refresh(what == "heard" or what == "sent" or what == "settings")
             titleSolo(solo)

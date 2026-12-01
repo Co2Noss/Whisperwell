@@ -233,14 +233,34 @@ resetChat()
 chatTable().useBlizzardStyle = true
 chatTable().useForeverStyle = true
 check("forever style stays Ellesmere", ns.DetectTheme() == "ELLESMERE")
+check("ellesmere chrome has our radius", ns.CornerRadius() == 6)
 
 resetChat()
 chatTable().useBlizzardStyle = true
 check("blizzard style alone", ns.DetectTheme() == "BLIZZARD")
+check("blizzard theme stays square", ns.CornerRadius() == 0)
 
 resetChat()
 chatTable().useClassicStyle = true
 check("classic style alone", ns.DetectTheme() == "BLIZZARD")
+check("classic theme stays square", ns.CornerRadius() == 0)
+
+resetChat()
+check("fade defaults off", ns.Setting("fade") == false)
+local savedDb = WhisperwellDB
+WhisperwellDB = { settings = {} }
+check("missing fade key stays off", ns.Setting("fade") == false)
+WhisperwellDB = savedDb
+check("missing class color flag does not crash", ns.ColorSenders() == true)
+local nameR, nameG, nameB = ns.NameColor({ class = "MAGE" }, false)
+check("missing class color flag keeps a sender color", type(nameR) == "number" and type(nameG) == "number" and type(nameB) == "number" and not (nameR == 1 and nameG == 1 and nameB == 1))
+check("names inside a message stay written", ns.Emote("Hello Jaina") == "Hello Jaina")
+chatTable().classColorChatter = false
+local plainR, plainG, plainB = ns.NameColor({ class = "MAGE" }, false)
+check("chatter flag off is plain", plainR == 1 and plainG == 1 and plainB == 1)
+local youR, youG, youB = ns.NameColor({ class = "MAGE" }, true)
+check("your own name stays the accent", type(youR) == "number" and type(youG) == "number" and type(youB) == "number")
+chatTable().classColorChatter = nil
 
 locale = "deDE"
 check("deDE translates Pin", ns.L("Pin") == "Anheften")

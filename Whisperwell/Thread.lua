@@ -99,7 +99,11 @@ function ns.Thread.New(parent, underBar, bare)
     end)
     input:SetScript("OnEscapePressed", function(self)
         if thread.emojiCatch then
-            thread.emojiCatch:Hide()
+            if thread.emojiCatch.wwDismiss then
+                thread.emojiCatch.wwDismiss()
+            else
+                thread.emojiCatch:Hide()
+            end
         end
         self:ClearFocus()
     end)
@@ -132,14 +136,22 @@ function ns.Thread.New(parent, underBar, bare)
         shade:SetColorTexture(0, 0, 0, 0.2)
     end
     emojiCatch:SetScript("OnClick", function(self)
-        self:Hide()
+        if self.wwDismiss then
+            self.wwDismiss()
+        else
+            self:Hide()
+        end
     end)
     if emojiCatch.SetPropagateKeyboardInput then
         emojiCatch:EnableKeyboard(true)
         emojiCatch:SetScript("OnKeyDown", function(self, key)
             if key == "ESCAPE" then
-                self:Hide()
                 self:SetPropagateKeyboardInput(false)
+                if self.wwDismiss then
+                    self.wwDismiss()
+                else
+                    self:Hide()
+                end
             else
                 self:SetPropagateKeyboardInput(true)
             end
@@ -165,6 +177,30 @@ function ns.Thread.New(parent, underBar, bare)
     emojiPop:SetScript("OnShow", function(self)
         self:SetFrameLevel(emojiCatch:GetFrameLevel() + 10)
     end)
+    if emojiBg.Hide then
+        emojiBg:Hide()
+    end
+    ns.RegisterRound(emojiPop, { 0.09, 0.08, 0.07, 0.96 }, { 0.32, 0.28, 0.22, 1 })
+    local function dropEmoji()
+        if ns.FadeStop then
+            ns.FadeStop(emojiPop)
+        end
+        emojiPop:Hide()
+        emojiPop:SetAlpha(1)
+        emojiCatch:Hide()
+    end
+    local function dismissEmoji()
+        ns.FadeHide(emojiPop, function()
+            emojiCatch:Hide()
+        end)
+    end
+    local function showEmoji()
+        emojiCatch:SetAlpha(1)
+        emojiCatch:Show()
+        ns.FadeShow(emojiPop)
+    end
+    emojiCatch.wwDismiss = dismissEmoji
+    emojiCatch.wwDrop = dropEmoji
     for i = 1, #choices do
         local file = choices[i][1]
         local token = choices[i][2]
@@ -185,7 +221,7 @@ function ns.Thread.New(parent, underBar, bare)
                 insert = " " .. insert
             end
             edit:Insert(insert .. " ")
-            emojiCatch:Hide()
+            dismissEmoji()
         end)
         pick:SetScript("OnEnter", function(self)
             face:SetVertexColor(1, 1, 1)
@@ -201,15 +237,15 @@ function ns.Thread.New(parent, underBar, bare)
     end
     emojiBtn:SetScript("OnClick", function()
         if emojiCatch:IsShown() then
-            emojiCatch:Hide()
+            dismissEmoji()
             return
         end
         emojiPop:ClearAllPoints()
         emojiPop:SetPoint("BOTTOMRIGHT", emojiBtn, "TOPRIGHT", 0, 6)
-        emojiCatch:Show()
+        showEmoji()
     end)
     host:SetScript("OnHide", function()
-        emojiCatch:Hide()
+        dropEmoji()
     end)
     thread.emojiBtn = emojiBtn
     thread.emojiCatch = emojiCatch
@@ -300,7 +336,11 @@ function ns.Thread.New(parent, underBar, bare)
             self.empty:Show()
             self.input:Hide()
             self.emojiBtn:Hide()
-            self.emojiCatch:Hide()
+            if self.emojiCatch.wwDrop then
+                self.emojiCatch.wwDrop()
+            else
+                self.emojiCatch:Hide()
+            end
             return
         end
         self.input:Show()
