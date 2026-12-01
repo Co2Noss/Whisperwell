@@ -25,7 +25,7 @@
 [![GitHub](https://img.shields.io/badge/GitHub-121013?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Co2Noss/Whisperwell)
 [![GitHub Release](https://img.shields.io/badge/GitHub%20Release-121013?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Co2Noss/Whisperwell/releases)
 
-Install from CurseForge, from the GitHub release, or copy the `Whisperwell` folder into `World of Warcraft/_retail_/Interface/AddOns`.
+Install from CurseForge, from the GitHub release, or copy the `Whisperwell` folder into `World of Warcraft/_retail_/Interface/AddOns` on retail, or `World of Warcraft/_forever_/Interface/AddOns` on WoW Forever. The same folder runs on both.
 
 Features, screenshots and commands: **[co2noss.github.io/Whisperwell](https://co2noss.github.io/Whisperwell/)**.
 
