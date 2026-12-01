@@ -378,6 +378,63 @@ pre code { background: none; border: 0; padding: 0; color: var(--muted); white-s
   background: var(--bg);
 }
 
+/* ---------- looks ---------- */
+
+.lead-muted { color: var(--muted); max-width: 62ch; }
+
+.subhead {
+  margin-top: 40px;
+  font-size: 1.05rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--teal);
+}
+.subhead-note { margin: -0.2em 0 0; color: var(--muted); font-size: 0.9rem; }
+
+.looks-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(238px, 1fr));
+  gap: 18px;
+  margin: 20px 0 0;
+}
+
+.look { margin: 0; }
+
+/* Placeholder shown until a theme capture is added. */
+.look-shot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  aspect-ratio: 16 / 10;
+  padding: 16px;
+  text-align: center;
+  border: 1px dashed #2b3b46;
+  border-radius: var(--radius);
+  background:
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.02) 0 10px, transparent 10px 20px),
+    var(--panel-2);
+}
+.look-shot .look-name { font-weight: 600; font-size: 0.95rem; color: var(--gold-bright); }
+.look-shot .pending {
+  font-size: 0.64rem;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  color: #55656f;
+}
+.look-shot code {
+  font-size: 0.7rem;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: #55656f;
+  white-space: nowrap;
+}
+
+.look figcaption { margin-top: 10px; font-size: 0.86rem; color: var(--muted); }
+.look figcaption strong { color: var(--text); font-weight: 600; }
+
 /* ---------- commands ---------- */
 
 .commands { display: grid; gap: 6px; margin: 26px 0 20px; }
