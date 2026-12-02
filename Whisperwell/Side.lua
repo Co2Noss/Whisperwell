@@ -202,6 +202,10 @@ function ns.Side.Showing(key)
     return cardOpen and cardKey == key
 end
 
+function ns.Side.IsOpen()
+    return cardOpen and true or false
+end
+
 function ns.Side.Place()
     if not ready or not anchor or not bubble or not row or not ChatFrame1 then return end
     if sizing then return end
@@ -423,6 +427,7 @@ function ns.Side.Open(key)
         card:SetWidth(cardWidth())
     end
     ns.Side.Refresh()
+    if ns.Hub and ns.Hub.SyncEscape then ns.Hub.SyncEscape() end
 end
 
 function ns.Side.Close()
@@ -449,6 +454,7 @@ function ns.Side.Close()
         end)
     end
     ns.Side.Refresh()
+    if ns.Hub and ns.Hub.SyncEscape then ns.Hub.SyncEscape() end
 end
 
 function ns.Side.Toggle(key)

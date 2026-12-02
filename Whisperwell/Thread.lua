@@ -116,6 +116,15 @@ local function clock(stamp)
     return date("%H:%M", stamp)
 end
 
+local function paintGradient(tex, r, g, b, topA, botA)
+    if type(CreateColor) == "function" and type(tex.SetGradient) == "function" then
+        tex:SetColorTexture(1, 1, 1, 1)
+        tex:SetGradient("VERTICAL", CreateColor(r, g, b, botA), CreateColor(r, g, b, topA))
+    else
+        tex:SetColorTexture(r, g, b, (topA + botA) * 0.5)
+    end
+end
+
 function ns.Thread.New(parent, underBar, bare)
     local thread = {}
     thread.bare = bare and true or false
@@ -124,19 +133,77 @@ function ns.Thread.New(parent, underBar, bare)
     host:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", 0, 0)
     ns.RegisterInset(host)
 
-    local peerTint = host:CreateTexture(nil, "BACKGROUND")
+    local peerLayer = CreateFrame("Frame", nil, host)
+    peerLayer:SetAllPoints(host)
+    if peerLayer.EnableMouse then peerLayer:EnableMouse(false) end
+    peerLayer.wwNoClick = true
+    thread.peerLayer = peerLayer
+
+    local peerTint = peerLayer:CreateTexture(nil, "BACKGROUND")
     peerTint:SetAllPoints()
-    peerTint:SetColorTexture(1, 0.82, 0, 0.08)
+    peerTint:SetColorTexture(1, 0.82, 0, 0.24)
     peerTint:Hide()
     thread.peerTint = peerTint
 
-    local peerBar = host:CreateTexture(nil, "ARTWORK")
-    peerBar:SetHeight(2)
-    peerBar:SetPoint("TOPLEFT", host, "TOPLEFT", 2, -1)
-    peerBar:SetPoint("TOPRIGHT", host, "TOPRIGHT", -2, -1)
-    peerBar:SetColorTexture(1, 0.82, 0, 0.8)
+    local peerGlow = peerLayer:CreateTexture(nil, "BORDER")
+    peerGlow:SetHeight(42)
+    peerGlow:SetPoint("TOPLEFT", peerLayer, "TOPLEFT", 2, -2)
+    peerGlow:SetPoint("TOPRIGHT", peerLayer, "TOPRIGHT", -2, -2)
+    peerGlow:SetColorTexture(1, 0.82, 0, 0.35)
+    peerGlow:Hide()
+    thread.peerGlow = peerGlow
+
+    local peerBar = peerLayer:CreateTexture(nil, "OVERLAY")
+    peerBar:SetHeight(3)
+    peerBar:SetPoint("TOPLEFT", peerLayer, "TOPLEFT", 1, -1)
+    peerBar:SetPoint("TOPRIGHT", peerLayer, "TOPRIGHT", -1, -1)
+    peerBar:SetColorTexture(1, 0.82, 0, 1)
     peerBar:Hide()
     thread.peerBar = peerBar
+
+    local peerEdge = peerLayer:CreateTexture(nil, "OVERLAY")
+    peerEdge:SetHeight(2)
+    peerEdge:SetPoint("BOTTOMLEFT", peerLayer, "BOTTOMLEFT", 1, 1)
+    peerEdge:SetPoint("BOTTOMRIGHT", peerLayer, "BOTTOMRIGHT", -1, 1)
+    peerEdge:SetColorTexture(1, 0.82, 0, 0.75)
+    peerEdge:Hide()
+    thread.peerEdge = peerEdge
+
+    local peerLeft = peerLayer:CreateTexture(nil, "OVERLAY")
+    peerLeft:SetWidth(2)
+    peerLeft:SetPoint("TOPLEFT", peerLayer, "TOPLEFT", 1, -4)
+    peerLeft:SetPoint("BOTTOMLEFT", peerLayer, "BOTTOMLEFT", 1, 3)
+    peerLeft:SetColorTexture(1, 0.82, 0, 0.65)
+    peerLeft:Hide()
+    thread.peerLeft = peerLeft
+
+    local peerRight = peerLayer:CreateTexture(nil, "OVERLAY")
+    peerRight:SetWidth(2)
+    peerRight:SetPoint("TOPRIGHT", peerLayer, "TOPRIGHT", -1, -4)
+    peerRight:SetPoint("BOTTOMRIGHT", peerLayer, "BOTTOMRIGHT", -1, 3)
+    peerRight:SetColorTexture(1, 0.82, 0, 0.65)
+    peerRight:Hide()
+    thread.peerRight = peerRight
+
+    local peerDivider = peerLayer:CreateTexture(nil, "ARTWORK")
+    peerDivider:SetHeight(1)
+    peerDivider:SetPoint("TOPLEFT", peerLayer, "TOPLEFT", 6, -28)
+    peerDivider:SetPoint("TOPRIGHT", peerLayer, "TOPRIGHT", -6, -28)
+    peerDivider:SetColorTexture(1, 0.82, 0, 0.65)
+    peerDivider:Hide()
+    thread.peerDivider = peerDivider
+
+    local peerInputLine = peerLayer:CreateTexture(nil, "OVERLAY")
+    peerInputLine:SetHeight(2)
+    peerInputLine:SetPoint("BOTTOMLEFT", peerLayer, "BOTTOMLEFT", 8, 6)
+    peerInputLine:SetPoint("BOTTOMRIGHT", peerLayer, "BOTTOMRIGHT", -34, 6)
+    peerInputLine:SetColorTexture(1, 0.82, 0, 0.85)
+    peerInputLine:Hide()
+    thread.peerInputLine = peerInputLine
+
+    thread.peerTextures = {
+        peerTint, peerGlow, peerBar, peerEdge, peerLeft, peerRight, peerDivider, peerInputLine,
+    }
 
     local header = CreateFrame("Frame", nil, host)
     header:SetPoint("TOPLEFT", host, "TOPLEFT", 0, 0)
@@ -580,8 +647,26 @@ function ns.Thread.New(parent, underBar, bare)
         else
             self.log:SetPoint("TOPLEFT", self.header, "BOTTOMLEFT", pad, -4)
         end
-        self.log:SetFrameLevel(self.host:GetFrameLevel() + 4)
+        local baseLevel = self.host:GetFrameLevel()
+        if self.peerLayer then
+            self.peerLayer:SetFrameLevel(baseLevel + 2)
+        end
+        if self.header and self.header.SetFrameLevel then
+            self.header:SetFrameLevel(baseLevel + 3)
+        end
+        self.log:SetFrameLevel(baseLevel + 4)
+        if self.input and self.input.SetFrameLevel then
+            self.input:SetFrameLevel(baseLevel + 4)
+        end
+        if self.emojiBtn and self.emojiBtn.SetFrameLevel then
+            self.emojiBtn:SetFrameLevel(baseLevel + 4)
+        end
         if not c then
+            if self.peerTextures then
+                for i = 1, #self.peerTextures do
+                    self.peerTextures[i]:Hide()
+                end
+            end
             self.icon:Hide()
             self.name:ClearAllPoints()
             self.name:SetPoint("LEFT", self.header, "LEFT", 10, -2)
@@ -610,13 +695,40 @@ function ns.Thread.New(parent, underBar, bare)
             tr, tg, tb = ns.Peer.ThemeColor(c)
         end
         if tr and tg and tb then
-            self.peerTint:SetColorTexture(tr, tg, tb, 0.10)
+            paintGradient(self.peerTint, tr, tg, tb, 0.34, 0.14)
             self.peerTint:Show()
-            self.peerBar:SetColorTexture(tr, tg, tb, 0.85)
+            if self.peerGlow then
+                paintGradient(self.peerGlow, tr, tg, tb, 0.42, 0.0)
+                self.peerGlow:Show()
+            end
+            self.peerBar:SetColorTexture(tr, tg, tb, 1.0)
             self.peerBar:Show()
+            if self.peerEdge then
+                self.peerEdge:SetColorTexture(tr, tg, tb, 0.75)
+                self.peerEdge:Show()
+            end
+            if self.peerLeft then
+                self.peerLeft:SetColorTexture(tr, tg, tb, 0.65)
+                self.peerLeft:Show()
+            end
+            if self.peerRight then
+                self.peerRight:SetColorTexture(tr, tg, tb, 0.65)
+                self.peerRight:Show()
+            end
+            if self.peerDivider then
+                self.peerDivider:SetColorTexture(tr, tg, tb, 0.65)
+                self.peerDivider:SetShown(not self.bare)
+            end
+            if self.peerInputLine then
+                self.peerInputLine:SetColorTexture(tr, tg, tb, 0.85)
+                self.peerInputLine:Show()
+            end
         else
-            self.peerTint:Hide()
-            self.peerBar:Hide()
+            if self.peerTextures then
+                for i = 1, #self.peerTextures do
+                    self.peerTextures[i]:Hide()
+                end
+            end
         end
         self.name:ClearAllPoints()
         if linked and self.peerBadge then

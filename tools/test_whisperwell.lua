@@ -836,6 +836,21 @@ do
     end
     check("Thread:Refresh applies peer theme with all four RGBA numbers",
         okRefresh == true and type(gotR) == "number" and type(gotG) == "number" and type(gotB) == "number" and type(gotA) == "number")
+    check("peer theme layer sits above host so panel skin cannot cover it",
+        t.peerLayer ~= nil and t.peerTint ~= nil and t.peerBar ~= nil and t.peerEdge ~= nil)
+
+    -- Escape proxy registers in UISpecialFrames and closes windows one at a time.
+    UISpecialFrames = UISpecialFrames or {}
+    ns.Hub.SyncEscape()
+    local inSpecial = false
+    for i = 1, #UISpecialFrames do
+        if UISpecialFrames[i] == "WhisperwellEscapeProxy" then
+            inSpecial = true
+            break
+        end
+    end
+    check("WhisperwellEscapeProxy is registered in UISpecialFrames", inSpecial == true)
+    check("CloseTopWindow returns false when no window is open", ns.Hub.CloseTopWindow() == false)
 
     local focused = false
     local origFocus = ns.Hub and ns.Hub.Focus

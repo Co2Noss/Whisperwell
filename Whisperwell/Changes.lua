@@ -2,7 +2,7 @@ local addonName, ns = ...
 
 -- The version this build reports. A packaged build replaces the placeholder in
 -- the .toc, and that value wins when it is there.
-ns.VERSION = "1.2"
+ns.VERSION = "1.2.1"
 
 function ns.Version()
     local v = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(addonName, "Version")
@@ -16,8 +16,16 @@ end
 -- recent versions are kept. The first entry is the version this build reports.
 ns.CHANGES = {
     {
-        version = "1.2",
+        version = "1.2.1",
         current = true,
+        notes = {
+            "Escape now closes the one window, or closes separate windows one at a time (most recently focused first), using WoW's UISpecialFrames with no combat keyboard taint.",
+            "Fixed: Peer Link room themes now render above the window skin so they are clearly visible, with richer colors, a vertical gradient wash, header glow, 4-sided accent border, and input underline.",
+            "Fixed: clicking and typing in the reply box works cleanly in the one window and separate windows when a room theme is active.",
+        },
+    },
+    {
+        version = "1.2",
         notes = {
             "Early beta for user-to-user Peer Link and Whisperwell-only group chats. Testers and feedback are very much appreciated!",
             "Peer Link: when two Whisperwell users talk, the conversation links up. You get a Sunwell badge, a shared room theme, live typing, read receipts, inline emoji reactions, 40px emoji stamps, a personal font, color and mood, and a nudge. Each part can be turned off in Behavior.",
@@ -48,12 +56,6 @@ ns.CHANGES = {
         version = "1.0",
         notes = {
             "First release for live Midnight 12.1.7 and the 12.2 test realm.",
-        },
-    },
-    {
-        version = "0.71",
-        notes = {
-            "Invite, guild invite, and Who icons on the chat title bars.",
         },
     },
 }

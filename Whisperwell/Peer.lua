@@ -26,13 +26,13 @@ ns.Peer.THEME_ORDER = {
 
 ns.Peer.THEMES = {
     default = nil,
-    sunwell = "ffd86b",
-    arcane  = "b48eff",
-    fel     = "4ce86b",
-    frost   = "6bd4ff",
-    ember   = "ff784d",
-    void    = "9d6bff",
-    rose    = "ff85b3",
+    sunwell = "ffcf33",
+    arcane  = "c066ff",
+    fel     = "2eff5b",
+    frost   = "28d8ff",
+    ember   = "ff551a",
+    void    = "6e2bff",
+    rose    = "ff3d8b",
 }
 
 ns.Peer.FONTS = {

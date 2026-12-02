@@ -54,7 +54,11 @@ local function setTreeLevel(root, level, flat)
     end
 end
 
+local raiseSeq = 0
+
 local function raiseWindow(win)
+    raiseSeq = raiseSeq + 1
+    win.wwRaiseOrder = raiseSeq
     if topWin == win then return end
     topWin = win
     nextBand = nextBand + 20
@@ -70,7 +74,116 @@ local function raiseWindow(win)
     end
 end
 
+-- Single UISpecialFrames proxy so Escape closes the one window, or closes separate
+-- windows one at a time (most recently focused first), without combat keyboard taint.
+local escapeProxy
+local syncingEscape = false
+
+local function isWindowOpen(win)
+    return win and win:IsShown() and not win.wwClosing
+end
+
+local function topSoloWindow()
+    local best, bestOrder
+    for _, solo in pairs(solos) do
+        local win = solo and solo.frame
+        if isWindowOpen(win) then
+            local order = win.wwRaiseOrder or 0
+            if not best or order > bestOrder then
+                best = win
+                bestOrder = order
+            end
+        end
+    end
+    return best
+end
+
+local function hasAnyOpenWindow()
+    if isWindowOpen(frame) then
+        return true
+    end
+    if topSoloWindow() then
+        return true
+    end
+    if ns.Side and ns.Side.IsOpen and ns.Side.IsOpen() then
+        return true
+    end
+    return false
+end
+
+local function ensureEscapeProxy()
+    if escapeProxy then
+        return escapeProxy
+    end
+    escapeProxy = CreateFrame("Frame", "WhisperwellEscapeProxy", UIParent)
+    escapeProxy:SetSize(1, 1)
+    escapeProxy:SetPoint("TOPLEFT", UIParent, "TOPLEFT", -10, 10)
+    if escapeProxy.EnableMouse then escapeProxy:EnableMouse(false) end
+    escapeProxy:Hide()
+    escapeProxy:SetScript("OnHide", function()
+        if syncingEscape then return end
+        ns.Hub.CloseTopWindow()
+    end)
+    if type(UISpecialFrames) == "table" then
+        local present = false
+        for i = 1, #UISpecialFrames do
+            if UISpecialFrames[i] == "WhisperwellEscapeProxy" then
+                present = true
+                break
+            end
+        end
+        if not present then
+            table.insert(UISpecialFrames, "WhisperwellEscapeProxy")
+        end
+    end
+    return escapeProxy
+end
+
+function ns.Hub.SyncEscape()
+    local proxy = ensureEscapeProxy()
+    local want = hasAnyOpenWindow()
+    syncingEscape = true
+    if want then
+        if not proxy:IsShown() then
+            proxy:Show()
+        end
+    else
+        if proxy:IsShown() then
+            proxy:Hide()
+        end
+    end
+    syncingEscape = false
+end
+
+function ns.Hub.CloseTopWindow()
+    if isWindowOpen(frame) then
+        frame.wwClosing = true
+        ns.Hub.Close()
+        ns.Hub.SyncEscape()
+        return true
+    end
+    local best = topSoloWindow()
+    if best then
+        best.wwClosing = true
+        ns.FadeHide(best, function()
+            best.wwClosing = nil
+            if ns.Side and ns.Side.Refresh then ns.Side.Refresh() end
+            ns.Hub.SyncEscape()
+        end)
+        ns.Hub.SyncEscape()
+        return true
+    end
+    if ns.Side and ns.Side.IsOpen and ns.Side.IsOpen() then
+        ns.Side.Close()
+        ns.Hub.SyncEscape()
+        return true
+    end
+    ns.Hub.SyncEscape()
+    return false
+end
+
 local function watchClicks(win, node)
+    if node.wwNoClick then return end
     node:HookScript("OnMouseDown", function()
         if topWin == win then return end
         C_Timer.After(0, function()
@@ -383,16 +496,6 @@ local function build()
         saveSpot()
     end)
 
-    frame:EnableKeyboard(true)
-    frame:SetScript("OnKeyDown", function(self, key)
-        if key == "ESCAPE" then
-            self:SetPropagateKeyboardInput(false)
-            ns.Hub.Close()
-        else
-            self:SetPropagateKeyboardInput(true)
-        end
-    end)
-
     local left = CreateFrame("Frame", nil, frame)
     left:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -28)
     left:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 0)
@@ -623,10 +726,17 @@ local function build()
     end
     watchClicks(frame, frame)
     frame:HookScript("OnShow", function(self)
+        self.wwClosing = nil
         raiseWindow(self)
+        ns.Hub.SyncEscape()
+    end)
+    frame:HookScript("OnHide", function(self)
+        self.wwClosing = nil
+        ns.Hub.SyncEscape()
     end)
     raiseWindow(frame)
     ns.Hub.Apply()
+    ns.Hub.SyncEscape()
 end
 
 local function fitList()
@@ -901,17 +1011,6 @@ local function ensureSolo(key)
         spots[key] = { x = cx * s / u - ux, y = cy * s / u - uy }
     end)
     win.wwTitleButtons = { close, clearB, noteB, pinB, whoI, guildI, inviteI, copyI }
-    win:EnableKeyboard(true)
-    win:SetScript("OnKeyDown", function(self, pressed)
-        if pressed == "ESCAPE" then
-            self:SetPropagateKeyboardInput(false)
-            ns.FadeHide(self, function()
-                if ns.Side and ns.Side.Refresh then ns.Side.Refresh() end
-            end)
-        else
-            self:SetPropagateKeyboardInput(true)
-        end
-    end)
     local body = CreateFrame("Frame", nil, win)
     body:SetPoint("TOPLEFT", win, "TOPLEFT", 0, -28)
     body:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", 0, 0)
@@ -962,13 +1061,20 @@ local function ensureSolo(key)
     end
     watchClicks(win, win)
     win:HookScript("OnShow", function(self)
+        self.wwClosing = nil
         raiseWindow(self)
         local item = solos[key]
         if item and item.thread and item.thread.key then
             item.thread:Refresh(true)
         end
+        ns.Hub.SyncEscape()
+    end)
+    win:HookScript("OnHide", function(self)
+        self.wwClosing = nil
+        ns.Hub.SyncEscape()
     end)
     raiseWindow(win)
+    ns.Hub.SyncEscape()
     return solo
 end
 
