@@ -36,13 +36,14 @@
   <section class="hero">
     <div class="wrap hero-grid">
       <div class="hero-copy">
-        <p class="eyebrow"><span class="pill">Version 1.1</span> Retail Midnight &amp; WoW Forever</p>
+        <p class="eyebrow"><span class="pill">Version 1.2 Beta</span> Retail Midnight &amp; WoW Forever</p>
         <h1>Whispers,<br><em>next to the chat.</em></h1>
         <p class="lede">
           Whisperwell keeps a conversation beside EllesmereUI chat, instead of leaving it
           in the default whisper popups. A side strip of recent whispers, and a window
           that holds the whole thread.
         </p>
+        <p class="hero-note"><strong>v1.2 Beta:</strong> User-to-user Peer Link and Whisperwell-only group chats are brand new and in early beta — we need testers, and all feedback or bug reports are appreciated!</p>
         <div class="cta-row">
           <a class="btn btn-gold" href="https://www.curseforge.com/wow/addons/whisperwell" target="_blank" rel="noopener"><svg class="icon" width="1em" height="1em" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18.326 9.2145S23.2261 8.4418 24 6.1882h-7.5066V4.4H0l2.0318 2.3576V9.173s5.1267-.2665 7.1098 1.2372c2.7146 2.516-3.053 5.917-3.053 5.917L5.0995 19.6c1.5465-1.4726 4.494-3.3775 9.8983-3.2857-2.0565.65-4.1245 1.6651-5.7344 3.2857h10.9248l-1.0288-3.2726s-7.918-4.6688-.8336-7.1127z"/></svg>Get it on CurseForge</a>
           <a class="btn btn-ghost" href="https://github.com/Co2Noss/Whisperwell/releases" target="_blank" rel="noopener"><svg class="icon" width="1em" height="1em" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>GitHub release</a>
@@ -120,8 +121,28 @@
           <p><code>/ww away your message</code> sets a reply that sends only while you are flagged Away, and at most once every 15 minutes to the same person.</p>
         </article>
         <article class="card">
+          <h3>Whisperwell Peer Link (Beta)</h3>
+          <p>When both players use Whisperwell, conversations link automatically: Sunwell peer badge, shared room themes, live typing indicators, read receipts, clickable inline emoji reactions, 40px emoji stamps, personal font/color/mood, and a rate-limited nudge. Toggle any part in Behavior settings.</p>
+        </article>
+        <article class="card">
+          <h3>Whisperwell group chats (Beta)</h3>
+          <p>Start a Whisperwell-only group chat from a linked peer's menu or with <code>/ww group &lt;name&gt;</code>. Invites prompt to accept or decline, and online members relay messages so offline friends catch up when they log in (kept for 7 days, up to 200 messages per room).</p>
+        </article>
+        <article class="card">
+          <h3>Links and trusted contacts</h3>
+          <p>URLs in whispers open a copyable link dialog. Links from strangers are amber with a safety warning; friends and saved trusted contacts are blue with no warning. Right-click a contact to trust or stop trusting them.</p>
+        </article>
+        <article class="card">
+          <h3>History and export</h3>
+          <p><code>/ww history</code> opens a searchable history browser across your characters and exports conversations as plain text, Markdown, JSON, or CSV.</p>
+        </article>
+        <article class="card">
+          <h3>Compact icon header</h3>
+          <p>Copy, Invite, Guild Invite, Who, Pin, Note, and Clear sit as hover-tooltip icons right in the title bar, keeping both the one window and separate windows clean.</p>
+        </article>
+        <article class="card">
           <h3>Little things</h3>
-          <p>Emoticons like <code>:)</code> show as emoji. A new whisper can flash the game icon on the taskbar while WoW is in the background. A minimap Sunwell button is optional.</p>
+          <p>Emoticons like <code>:)</code> show as emoji. Both the side strip and the new-whisper notice can be moved in EllesmereUI unlock mode, and the strip starts above the chat tabs. A new whisper can flash the game icon on the taskbar while WoW is in the background.</p>
         </article>
       </div>
     </div>
@@ -142,7 +163,13 @@
           <button class="shot-btn" data-src="assets/separate-windows.png" data-alt="Two separate Whisperwell windows, one for each person, each with its own reply box">
             <img src="assets/separate-windows.png" alt="Two separate Whisperwell windows, one per person, each with its own reply box" width="1280" height="640" loading="lazy">
           </button>
-          <figcaption><strong>Separate windows.</strong> Each person has their own.</figcaption>
+          <figcaption><strong>Separate windows.</strong> Each person has their own compact title bar and reply box.</figcaption>
+        </figure>
+        <figure class="shot">
+          <button class="shot-btn" data-src="assets/peer-link.png" data-alt="Whisperwell Peer Link conversation with Sunwell peer badge, Arcane shared theme, inline emoji reactions, a 40px emoji stamp, and live typing and Seen status bar">
+            <img src="assets/peer-link.png" alt="Whisperwell Peer Link conversation with shared theme, reactions, stamp, typing indicator, and Seen receipt" width="1280" height="640" loading="lazy">
+          </button>
+          <figcaption><strong>Whisperwell Peer Link.</strong> Sunwell badge, shared room theme, inline reactions, 40px stamps, and live typing &amp; Seen receipts.</figcaption>
         </figure>
       </div>
       <p class="muted center">Click a screenshot to see it full size.</p>
@@ -258,6 +285,8 @@
       <div class="commands">
         <div class="cmd"><code>/ww</code> <span>or <code>/whisperwell</code> — open or close the whisper window</span></div>
         <div class="cmd"><code>/ww options</code> <span>open the Whisperwell settings</span></div>
+        <div class="cmd"><code>/ww history</code> <span>open the searchable history browser and exporter (TXT, Markdown, JSON, CSV)</span></div>
+        <div class="cmd"><code>/ww group &lt;name&gt;</code> <span>start a Whisperwell-only group chat (beta)</span></div>
         <div class="cmd"><code>/ww demo</code> <span>play a few fake whispers so you can see the strip and the preview</span></div>
         <div class="cmd"><code>/ww demo clear</code> <span>remove those fake conversations</span></div>
         <div class="cmd"><code>/ww away your message</code> <span>set an away reply and turn it on</span></div>
@@ -284,7 +313,7 @@
       <div class="debug-grid">
         <div class="debug-box">
           <label class="debug-label" for="debug-input">Paste your <code>/ww debug</code> output</label>
-          <textarea id="debug-input" class="debug-textarea" rows="7" spellcheck="false" placeholder="Whisperwell 1.1 | WoW 12.1.7 (120107) | Forever=false&#10;AddOns: EllesmereUI=true EllesmereUIChat=true EUIStandaloneChat=false&#10;Host=EllesmereUI ChatReady=true ChatFrame1=true&#10;..."></textarea>
+          <textarea id="debug-input" class="debug-textarea" rows="9" spellcheck="false" placeholder="Whisperwell 1.2 | WoW 12.1.7 (120107) | Forever=false&#10;AddOns: EllesmereUI=true EllesmereUIChat=true EUIStandaloneChat=false&#10;Host=EllesmereUI ChatReady=true ChatFrame1=true&#10;..."></textarea>
           <label class="debug-label" for="debug-note">What happened? <span class="muted">(optional, included in the GitHub issue)</span></label>
           <input id="debug-note" class="debug-note" type="text" placeholder="e.g. Strip didn't appear after reloading UI">
           <div class="debug-actions">
@@ -294,8 +323,8 @@
           <div id="debug-analysis" class="debug-findings" aria-live="polite"></div>
         </div>
         <figure class="shot">
-          <button class="shot-btn" data-src="assets/debug.png" data-alt="Sample Whisperwell Debug dialog showing version, addon state, and a captured RegisterSkin error">
-            <img src="assets/debug.png" alt="Sample Whisperwell Debug dialog with a captured error" width="760" height="360" loading="lazy">
+          <button class="shot-btn" data-src="assets/debug.png" data-alt="Sample Whisperwell Debug dialog showing version 1.2, addon state, Peer Link status, trusted contacts, and a captured RegisterSkin error">
+            <img src="assets/debug.png" alt="Sample Whisperwell Debug dialog with a captured error" width="760" height="440" loading="lazy">
           </button>
           <figcaption><strong>Sample <code>/ww debug</code> window.</strong> Captured host errors show up at the bottom so you can copy and paste the whole block.</figcaption>
         </figure>

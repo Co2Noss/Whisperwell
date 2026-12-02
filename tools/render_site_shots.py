@@ -82,17 +82,24 @@ def chip(draw, box, text, face):
     label(draw, (x, y), text, face, TEXT)
 
 
-def action_icons(image, draw, right, top, height):
-    """Invite, guild invite and Who, left of the Pin chip. right = the Pin chip's left edge."""
-    x = right - 8
-    for file in ("who.tga", "guild.tga", "invite.tga"):
-        box = (x - 30, top, x, top + height)
-        rr(draw, box, 6, FIELD, (48, 60, 68, 255), 1)
-        glyph = Image.open(MEDIA / "Actions" / file).convert("RGBA").resize((18, 18), Image.Resampling.LANCZOS)
-        gx = box[0] + (30 - 18) // 2
-        gy = box[1] + (height - 18) // 2
+def emoji_img(name, size):
+    image = Image.open(MEDIA / "Emoji" / ("%s.tga" % name)).convert("RGBA")
+    return image.resize((size, size), Image.Resampling.LANCZOS)
+
+
+def action_icons(image, draw, right, top, height, size=28, glyph_size=16, pinned=False):
+    """All 7 header action icons right-to-left: clear, note, pin, who, guild, invite, copy."""
+    x = right
+    for file in ("clear.tga", "note.tga", "pin.tga", "who.tga", "guild.tga", "invite.tga", "copy.tga"):
+        box = (x - size, top, x, top + height)
+        outline = GOLD if (pinned and file == "pin.tga") else (48, 60, 68, 255)
+        rr(draw, box, 6, FIELD, outline, 1)
+        glyph = Image.open(MEDIA / "Actions" / file).convert("RGBA").resize((glyph_size, glyph_size), Image.Resampling.LANCZOS)
+        gx = box[0] + (size - glyph_size) // 2
+        gy = box[1] + (height - glyph_size) // 2
         paste(image, glyph, (gx, gy))
         x = box[0] - 4
+    return x
 
 
 def window_chrome(image, draw, box, title):
@@ -112,13 +119,15 @@ def one_window():
     rr(draw, (0, 0, w - 1, h - 1), 16, PANEL, EDGE, 3)
     paste(image, logo(44), (16, 12))
     label(draw, (70, 20), "Whisperwell", font(22, True), TEXT)
+    label(draw, (70 + int(draw.textlength("Whisperwell", font=font(22, True))) + 8, 25), "v1.2", font(14), MUTED)
     label(draw, (w - 36, 16), "x", font(22), MUTED)
 
     left = 16
     top = 72
     list_w = 420
-    rr(draw, (left, top, left + list_w, top + 36), 8, FIELD, (40, 52, 60, 255), 1)
+    rr(draw, (left, top, left + list_w - 86, top + 36), 8, FIELD, (40, 52, 60, 255), 1)
     label(draw, (left + 12, top + 7), "Search", font(16), MUTED)
+    chip(draw, (left + list_w - 78, top, left + list_w, top + 36), "Unread", font(14))
 
     row_y = top + 52
     for i, (name, realm, klass, preview) in enumerate(PEOPLE):
@@ -142,27 +151,27 @@ def one_window():
     rx = div + 20
     paste(image, icon("mage", 32), (rx, top))
     label(draw, (rx + 42, top + 4), "Liriel", font(20, True), CLASS_RGB["mage"])
-    chip(draw, (w - 250, top, w - 176, top + 28), "Pin", font(14))
-    chip(draw, (w - 166, top, w - 86, top + 28), "Note", font(14))
-    chip(draw, (w - 76, top, w - 16, top + 28), "Clear", font(14))
-    action_icons(image, draw, w - 250, top, 28)
+    action_icons(image, draw, w - 16, top + 2, 28, pinned=True)
 
     lines = [
-        ("6:27 PM", "Liriel", CLASS_RGB["mage"], "got room for a +10? need lust :)"),
-        ("6:27 PM", "You", EDGE, "yep, one dps spot left"),
-        ("6:28 PM", "Liriel", CLASS_RGB["mage"], "nice, what key is it?"),
-        ("6:28 PM", "You", EDGE, "priory, sending inv now"),
-        ("6:29 PM", "Liriel", CLASS_RGB["mage"], "give me a sec, at the ah"),
-        ("6:31 PM", "Liriel", CLASS_RGB["mage"], "omw, just grabbing flasks"),
-        ("6:31 PM", "You", EDGE, "all good, we have a stone"),
+        ("6:27 PM", "Liriel", CLASS_RGB["mage"], "got room for a +10? need lust", None),
+        ("6:27 PM", "You", EDGE, "yep, one dps spot left", None),
+        ("6:28 PM", "Liriel", CLASS_RGB["mage"], "nice, what key is it?", None),
+        ("6:28 PM", "You", EDGE, "priory, route is ", "https://wago.io/priory-10"),
+        ("6:29 PM", "Liriel", CLASS_RGB["mage"], "give me a sec, at the ah", None),
+        ("6:31 PM", "Liriel", CLASS_RGB["mage"], "omw, just grabbing flasks", None),
+        ("6:31 PM", "You", EDGE, "all good, we have a stone", None),
     ]
     small = font(15)
     y = top + 64
-    for stamp, who, color, text in lines:
+    for stamp, who, color, text, url in lines:
         label(draw, (rx, y), stamp, small, MUTED)
         label(draw, (rx + 78, y), who, small, color)
         gap = draw.textlength(who + " ", font=small)
         label(draw, (rx + 78 + gap, y), text, small, TEXT)
+        if url:
+            ugap = draw.textlength(text, font=small)
+            label(draw, (rx + 78 + gap + ugap, y), url, small, (127, 191, 255, 255))
         y += 28
 
     rr(draw, (rx, h - 56, w - 16, h - 20), 8, FIELD, (40, 52, 60, 255), 1)
@@ -175,21 +184,18 @@ def separate_windows():
     image = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     draw = ImageDraw.Draw(image)
 
-    def whisper(box, name, realm, klass, lines):
+    def whisper(box, name, realm, klass, lines, pinned=False):
         x0, y0, x1, y1 = box
         rr(draw, box, 14, PANEL, EDGE, 3)
-        paste(image, logo(32), (x0 + 12, y0 + 8))
+        paste(image, logo(26), (x0 + 12, y0 + 11))
+        paste(image, icon(klass, 24), (x0 + 44, y0 + 12))
         title = "%s-%s" % (name, realm)
-        label(draw, (x0 + 52, y0 + 12), title, font(18, True), TEXT)
-        label(draw, (x1 - 28, y0 + 8), "x", font(18), MUTED)
-        paste(image, icon(klass, 28), (x0 + 16, y0 + 56))
-        label(draw, (x0 + 52, y0 + 58), title, font(16, True), CLASS_RGB[klass])
-        chip(draw, (x1 - 216, y0 + 54, x1 - 150, y0 + 82), "Pin", font(14))
-        chip(draw, (x1 - 142, y0 + 54, x1 - 70, y0 + 82), "Note", font(14))
-        chip(draw, (x1 - 62, y0 + 54, x1 - 14, y0 + 82), "Clear", font(14))
-        action_icons(image, draw, x1 - 216, y0 + 54, 28)
+        label(draw, (x0 + 76, y0 + 13), title, font(16, True), CLASS_RGB[klass])
+        label(draw, (x1 - 26, y0 + 10), "x", font(18), MUTED)
+        action_icons(image, draw, x1 - 36, y0 + 10, 26, size=26, glyph_size=15, pinned=pinned)
+        draw.rectangle((x0 + 12, y0 + 46, x1 - 12, y0 + 47), fill=(40, 52, 60, 255))
         small = font(14)
-        y = y0 + 104
+        y = y0 + 62
         for stamp, who, color, text in lines:
             label(draw, (x0 + 16, y), stamp, small, MUTED)
             label(draw, (x0 + 86, y), who, small, color)
@@ -334,6 +340,7 @@ def theme_window(key):
         draw.rectangle((16, 6, w - 16, 9), fill=accent)
     paste(image, logo(28), (14, 16))
     label(draw, (50, 18), "Whisperwell", font(18, True), title)
+    label(draw, (50 + int(draw.textlength("Whisperwell", font=font(18, True))) + 6, 22), "v1.2", font(12), muted)
     label(draw, (w - 28, 14), "x", font(18), muted)
 
     rr(draw, (14, 56, 250, 86), 6 if rounded else 2, panel, border, 1)
@@ -354,6 +361,7 @@ def theme_window(key):
     draw.rectangle((266, 56, 268, h - 18), fill=border)
     paste(image, icon("mage", 26), (284, 56))
     label(draw, (318, 58), "Liriel", font(16, True), CLASS_RGB["mage"])
+    action_icons(image, draw, w - 16, 56, 24, size=24, glyph_size=14, pinned=True)
     lines = [
         ("6:27 PM", "Liriel", CLASS_RGB["mage"], "got room for a +10? need lust"),
         ("6:28 PM", "You", accent, "yep, sending inv now"),
@@ -372,14 +380,131 @@ def theme_window(key):
     return image
 
 
+def peer_link():
+    """Showcase Whisperwell Peer Link: Sunwell badge, shared theme, reactions, stamp, typing & Seen."""
+    w, h = 1280, 640
+    image = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(image, "RGBA")
+
+    arcane = (180, 142, 255, 255)
+    sunwell = (255, 216, 107, 255)
+    tint_bg = (22, 18, 34, 255)
+
+    # Outer Ellesmere window with Arcane shared room theme accent
+    rr(draw, (0, 0, w - 1, h - 1), 16, PANEL, arcane, 3)
+    draw.rectangle((18, 4, w - 18, 8), fill=arcane)
+    paste(image, logo(44), (16, 14))
+    label(draw, (70, 22), "Whisperwell", font(22, True), TEXT)
+    label(draw, (70 + int(draw.textlength("Whisperwell", font=font(22, True))) + 8, 27), "v1.2", font(14), MUTED)
+    label(draw, (w - 36, 18), "x", font(22), MUTED)
+
+    left = 16
+    top = 72
+    list_w = 400
+    rr(draw, (left, top, left + list_w - 86, top + 36), 8, FIELD, (40, 52, 60, 255), 1)
+    label(draw, (left + 12, top + 7), "Search", font(16), MUTED)
+    chip(draw, (left + list_w - 78, top, left + list_w, top + 36), "Unread", font(14))
+
+    row_y = top + 52
+    for i, (name, realm, klass, preview) in enumerate(PEOPLE):
+        box = (left, row_y, left + list_w, row_y + 64)
+        if i == 0:
+            rr(draw, box, 8, (34, 28, 52, 255))
+            draw.rectangle((left, row_y + 8, left + 3, row_y + 56), fill=arcane)
+        paste(image, icon(klass, 36), (left + 12, row_y + 14))
+        color = CLASS_RGB[klass]
+        label(draw, (left + 58, row_y + 8), name, font(16, True), color)
+        if i in (0, 3):
+            # Sunwell peer badge on linked contacts
+            nw = draw.textlength(name, font=font(16, True))
+            paste(image, logo(16), (int(left + 64 + nw), row_y + 10))
+        label(draw, (left + 58, row_y + 32), preview, font(14), MUTED)
+        row_y += 72
+
+    rr(draw, (left, h - 56, left + 150, h - 20), 8, FIELD, (40, 52, 60, 255), 1)
+    label(draw, (left + 36, h - 50), "Clear all", font(15), TEXT)
+    cog(draw, left + list_w - 18, h - 38, 8, GOLD)
+
+    div = left + list_w + 18
+    draw.rectangle((div, top, div + 2, h - 20), fill=arcane)
+
+    # Right thread pane with subtle room theme tint
+    rx = div + 16
+    rr(draw, (rx, top, w - 16, h - 66), 10, tint_bg, (64, 52, 92, 255), 1)
+    draw.rectangle((rx + 12, top + 1, w - 28, top + 4), fill=arcane)
+
+    tx = rx + 16
+    paste(image, icon("mage", 32), (tx, top + 14))
+    label(draw, (tx + 42, top + 16), "Liriel", font(20, True), CLASS_RGB["mage"])
+    lw = draw.textlength("Liriel", font=font(20, True))
+    paste(image, logo(20), (int(tx + 50 + lw), top + 20))
+    label(draw, (int(tx + 76 + lw), top + 21), "in M+  |  Arcane theme", font(13), arcane)
+    action_icons(image, draw, w - 28, top + 16, 28, pinned=True)
+
+    small = font(15)
+    y = top + 68
+    messages = [
+        ("6:27 PM", "Liriel", CLASS_RGB["mage"], "got room for a +10? need lust", [("fire", 2), ("thumbsup", 1)]),
+        ("6:27 PM", "You", sunwell, "yep, one dps spot left", [("heart", 1)]),
+        ("6:28 PM", "Liriel", CLASS_RGB["mage"], "nice! on my way right now", []),
+        ("6:29 PM", "You", sunwell, "inv sent, grabbing summon stone", [("thumbsup", 1)]),
+    ]
+    for stamp, who, color, text, reacts in messages:
+        label(draw, (tx, y), stamp, small, MUTED)
+        label(draw, (tx + 78, y), who, small, color)
+        gap = draw.textlength(who + " ", font=small)
+        label(draw, (tx + 78 + gap, y), text, small, TEXT)
+        cx = tx + 78 + gap + draw.textlength(text + "  ", font=small)
+        label(draw, (cx, y), "[+]", font(13), MUTED)
+        cx += draw.textlength("[+] ", font=font(13)) + 4
+        for ename, count in reacts:
+            paste(image, emoji_img(ename, 16), (int(cx), y + 2))
+            cx += 18
+            if count > 1:
+                label(draw, (cx, y + 1), str(count), font(12), sunwell)
+                cx += draw.textlength(str(count), font=font(12)) + 6
+            else:
+                cx += 4
+        y += 32
+
+    # 40px emoji stamp line
+    y += 4
+    label(draw, (tx, y + 10), "6:30 PM", small, MUTED)
+    label(draw, (tx + 78, y + 10), "Liriel", small, CLASS_RGB["mage"])
+    sgap = draw.textlength("Liriel  ", font=small)
+    paste(image, emoji_img("partying", 40), (int(tx + 78 + sgap), y))
+    y += 56
+
+    # Reaction picker bar hint
+    rr(draw, (tx, y, tx + 240, y + 34), 8, PANEL_2, arcane, 1)
+    px = tx + 12
+    for ename in ("smile", "laugh", "heart", "thumbsup", "cry", "fire"):
+        paste(image, emoji_img(ename, 20), (px, y + 7))
+        px += 36
+    label(draw, (tx + 252, y + 8), "Click [+] to react  |  Shift-click emoji for a 40px stamp", font(13), MUTED)
+
+    # Footer status bar: live typing on left, Seen receipt on right
+    sy = h - 98
+    draw.rectangle((rx + 12, sy - 6, w - 28, sy - 5), fill=(54, 46, 78, 255))
+    label(draw, (tx, sy), "Liriel is typing...", font(13), arcane)
+    seen_txt = "Seen"
+    sw = draw.textlength(seen_txt, font=font(13))
+    label(draw, (w - 32 - sw, sy), seen_txt, font(13), MUTED)
+
+    # Reply box
+    rr(draw, (rx, h - 56, w - 16, h - 20), 8, FIELD, arcane, 1)
+    label(draw, (rx + 12, h - 48), "Reply to Liriel", font(15), MUTED)
+    return image
+
+
 def debug_window():
-    w, h = 760, 360
+    w, h = 760, 440
     image = Image.new("RGBA", (w, h), (10, 14, 21, 255))
     draw = ImageDraw.Draw(image, "RGBA")
     p = PALETTES["ELLESMERE"]
     bg, panel, border, text, muted, accent = solid(p["bg"]), solid(p["panel"]), solid(p["border"]), solid(p["text"]), solid(p["muted"]), solid(p["accent"])
     # Centered Ellesmere-styled WhisperwellDebug dialog
-    dx, dy, dw, dh = 46, 34, w - 92, h - 68
+    dx, dy, dw, dh = 40, 28, w - 80, h - 56
     rr(draw, (dx, dy, dx + dw, dy + dh), 8, bg, accent, 2)
     draw.rectangle((dx + 1, dy + 1, dx + dw - 1, dy + 3), fill=accent)
     label(draw, (dx + 18, dy + 16), "Whisperwell Debug", font(18, True), text)
@@ -388,20 +513,24 @@ def debug_window():
     ex, ey, ew, eh = dx + 16, dy + 50, dw - 32, dh - 104
     rr(draw, (ex, ey, ex + ew, ey + eh), 6, panel, border, 1)
     sample = [
-        ("Whisperwell 1.1 | WoW 12.1.7 (120107) | Forever=false", text),
+        ("Whisperwell 1.2 | WoW 12.1.7 (120107) | Forever=false", text),
         ("AddOns: EllesmereUI=true EllesmereUIChat=true EUIStandaloneChat=false", text),
         ("Host=EllesmereUI ChatReady=true ChatFrame1=true", text),
         ("Init: skin=true options=true unlock=true", text),
         ("Look: theme=ELLESMERE look=AUTO mode=one fade=false", text),
         ("Convos=4 Errors=1", (255, 196, 94)),
+        ("Chat queue: waiting=0 dropped=0 locked=false", text),
+        ("Peer Link: on=true linked=2 known=3 groups=1 prefix=true typing=true nudge=true applyFont=true font=off", text),
+        ("Trusted contacts: 4 | History: ready", text),
+        ("Notice: strip=default preview=saved", text),
         ("  RegisterSkin: attempt to call field 'OnLooksChanged' (a nil value)", (255, 118, 118)),
     ]
-    mono = font(13)
-    y = ey + 14
+    mono = font(12)
+    y = ey + 12
     for line, color in sample:
-        draw.rectangle((ex + 10, y - 2, ex + ew - 10, y + 18), fill=(12, 210, 159, 28))
+        draw.rectangle((ex + 10, y - 2, ex + ew - 10, y + 17), fill=(12, 210, 159, 28))
         label(draw, (ex + 14, y), line, mono, color)
-        y += 23
+        y += 22
     # Close button
     bx, by, bw, bh = dx + dw - 104, dy + dh - 40, 88, 28
     rr(draw, (bx, by, bx + bw, by + bh), 6, panel, accent, 1)
@@ -415,6 +544,7 @@ def main():
     images = {
         "one-window.png": one_window(),
         "separate-windows.png": separate_windows(),
+        "peer-link.png": peer_link(),
         "strip.png": strip(),
         "debug.png": debug_window(),
     }

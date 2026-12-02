@@ -235,14 +235,18 @@ end
 
 ns.debugErrors = {}
 
+function ns.RecordError(where, msg)
+    if #ns.debugErrors < 20 then
+        ns.debugErrors[#ns.debugErrors + 1] = tostring(where or "call") .. ": " .. tostring(msg)
+    end
+end
+
 function ns.SafeCall(where, fn, ...)
     local ok, a, b, c = pcall(fn, ...)
     if ok then
         return true, a, b, c
     end
-    if #ns.debugErrors < 20 then
-        ns.debugErrors[#ns.debugErrors + 1] = tostring(where or "call") .. ": " .. tostring(a)
-    end
+    ns.RecordError(where, a)
     return false, a
 end
 
@@ -257,8 +261,46 @@ local function hostName()
     return "none"
 end
 
+local function convoCount()
+    local n = 0
+    for _ in pairs(ns.convos or {}) do
+        n = n + 1
+    end
+    return n
+end
+
+local function trustedCount()
+    local n = 0
+    if WhisperwellDB and type(WhisperwellDB.trusted) == "table" then
+        for _, v in pairs(WhisperwellDB.trusted) do
+            if v then
+                n = n + 1
+            end
+        end
+    end
+    return n
+end
+
+local function peerLine()
+    local linked, known, prefix, groups = 0, 0, "?", 0
+    if ns.Peer and ns.Peer.Summary then
+        linked, known, prefix, groups = ns.Peer.Summary()
+    end
+    local font = ns.Setting("peerFont")
+    if font == nil or font == "" then
+        font = "off"
+    end
+    return "Peer Link: on=" .. tostring(ns.Peer and ns.Peer.Enabled and ns.Peer.Enabled() or false)
+        .. " linked=" .. tostring(linked) .. " known=" .. tostring(known)
+        .. " groups=" .. tostring(groups or 0) .. " prefix=" .. tostring(prefix)
+        .. " typing=" .. tostring(ns.Setting("peerTyping") ~= false)
+        .. " nudge=" .. tostring(ns.Setting("peerNudge") ~= false)
+        .. " applyFont=" .. tostring(ns.Setting("peerApplyFont") ~= false)
+        .. " font=" .. tostring(font)
+end
+
 function ns.DebugReport()
-    local version = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(addonName, "Version") or "dev"
+    local version = ns.Version()
     local build, _, _, iface = GetBuildInfo()
     local lines = {
         "Whisperwell " .. tostring(version) .. " | WoW " .. tostring(build or "?") .. " (" .. tostring(iface or "?") .. ") | Forever=" .. tostring(ns.IsForever and ns.IsForever() or false),
@@ -266,8 +308,11 @@ function ns.DebugReport()
         "Host=" .. hostName() .. " ChatReady=" .. tostring(ns.ChatReady()) .. " ChatFrame1=" .. tostring(ChatFrame1 ~= nil),
         "Init: skin=" .. tostring(ns.skinInstalled and true or false) .. " options=" .. tostring(ns.optionsInstalled and true or false) .. " unlock=" .. tostring(ns.stripUnlock and true or false),
         "Look: theme=" .. tostring(ns.CurrentTheme and ns.CurrentTheme() or "?") .. " look=" .. tostring(ns.Setting("look")) .. " mode=" .. tostring(ns.Setting("mode")) .. " fade=" .. tostring(ns.Setting("fade") and true or false),
-        "Convos=" .. tostring(ns.order and #ns.order or 0) .. " Errors=" .. tostring(#ns.debugErrors),
+        "Convos=" .. tostring(convoCount()) .. " Errors=" .. tostring(#ns.debugErrors),
         "Chat queue: waiting=" .. tostring(ns.pendingChat and #ns.pendingChat or 0) .. " dropped=" .. tostring(ns.pendingDropped or 0) .. " locked=" .. tostring(ns.Locked()),
+        peerLine(),
+        "Trusted contacts: " .. tostring(trustedCount()) .. " | History: " .. tostring(ns.History and ns.History.Open and "ready" or "missing"),
+        "Notice: strip=" .. (ns.Setting("stripPoint") and "saved" or "default") .. " preview=" .. (ns.Setting("previewPoint") and "saved" or "default"),
     }
     for i = 1, #ns.debugErrors do
         lines[#lines + 1] = "  " .. ns.debugErrors[i]
@@ -415,6 +460,111 @@ function ns.CopyConversation(c)
     return true
 end
 
+local linkFrame
+
+local function linkDialog()
+    if linkFrame then
+        return linkFrame
+    end
+    local frame = CreateFrame("Frame", "WhisperwellLink", UIParent)
+    frame:SetSize(420, 190)
+    frame:SetPoint("CENTER", UIParent, "CENTER", 0, 60)
+    frame:SetFrameStrata("DIALOG")
+    frame:EnableMouse(true)
+    if frame.SetClampedToScreen then
+        frame:SetClampedToScreen(true)
+    end
+    frame:Hide()
+
+    local title = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    title:SetPoint("TOPLEFT", 14, -12)
+    if ns.TrackFont then
+        ns.TrackFont(title, "name")
+    end
+    frame.title = title
+
+    -- Three lines of warning; the address box sits below them.
+    local warn = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    warn:SetPoint("TOPLEFT", 14, -40)
+    warn:SetPoint("RIGHT", frame, "RIGHT", -14, 0)
+    warn:SetHeight(52)
+    warn:SetJustifyH("LEFT")
+    warn:SetJustifyV("TOP")
+    warn:SetWordWrap(true)
+    if ns.TrackFont then
+        ns.TrackFont(warn, "message")
+    end
+    frame.warn = warn
+
+    local edit = CreateFrame("EditBox", nil, frame)
+    edit:SetFontObject("GameFontHighlight")
+    edit:SetAutoFocus(false)
+    edit:SetHeight(24)
+    edit:SetPoint("TOPLEFT", 14, -100)
+    edit:SetPoint("RIGHT", frame, "RIGHT", -14, 0)
+    edit:SetMaxLetters(512)
+    edit:SetScript("OnEscapePressed", function()
+        frame:Hide()
+    end)
+    if ns.TrackEdit then
+        ns.TrackEdit(edit)
+    end
+    frame.edit = edit
+
+    local close = CreateFrame("Button", nil, frame)
+    close:SetSize(72, 22)
+    close:SetPoint("BOTTOMRIGHT", -12, 10)
+    local closeLabel = close:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    closeLabel:SetPoint("CENTER")
+    close.label = closeLabel
+    if ns.TrackFont then
+        ns.TrackFont(closeLabel, "message")
+    end
+    close:SetScript("OnClick", function()
+        frame:Hide()
+    end)
+    frame.close = close
+
+    frame:EnableKeyboard(true)
+    frame:SetScript("OnKeyDown", function(self, key)
+        if key == "ESCAPE" then
+            self:SetPropagateKeyboardInput(false)
+            self:Hide()
+        else
+            self:SetPropagateKeyboardInput(true)
+        end
+    end)
+
+    linkFrame = frame
+    return frame
+end
+
+-- Opens a link in the copy dialog, with the address selected so Ctrl+C copies it.
+-- WoW cannot open a web page, so the player pastes the address into a browser.
+function ns.ShowLink(url, trusted)
+    if type(url) ~= "string" or url == "" then
+        return false
+    end
+    local frame = linkDialog()
+    frame.title:SetText(ns.L("Link"))
+    frame.close.label:SetText(ns.L("Close"))
+    local warning = ns.L("Ctrl+C copies this link. Links can lead to scam or phishing pages. Check the address before you open it in a browser.")
+    if not trusted then
+        warning = ns.L("This person is not on your friends list. Be extra careful with this link.") .. " " .. warning
+    end
+    frame.warn:SetText(warning)
+    tintNoticeText(frame)
+    if ns.PaintEllesmere then
+        ns.PaintEllesmere(frame)
+        ns.PaintEllesmere(frame.close)
+    end
+    frame.edit:SetText(url)
+    frame:Show()
+    frame.edit:SetFocus()
+    frame.edit:HighlightText()
+    return true
+end
+
 function ns.OnChange(fn)
     ns.listeners[#ns.listeners + 1] = fn
 end
@@ -437,6 +587,9 @@ function ns.InitDB()
     end
     if type(WhisperwellDB.notes) ~= "table" then
         WhisperwellDB.notes = {}
+    end
+    if type(WhisperwellDB.trusted) ~= "table" then
+        WhisperwellDB.trusted = {}
     end
     if type(WhisperwellDB.chars) ~= "table" then
         WhisperwellDB.chars = {}
@@ -739,7 +892,8 @@ local EMOTES = {
     { "xD", "laugh" },
     { "XD", "laugh" },
     { "<3", "heart" },
-    { ":|", "neutral" },
+    -- Text is escaped first, so a typed ":|" arrives as ":||".
+    { ":||", "neutral" },
 }
 
 local function emoticonEdge(text, index, length)
@@ -765,11 +919,17 @@ local function emojiTexture(name)
     return "|TInterface\\AddOns\\Whisperwell\\Media\\Emoji\\" .. name .. ".tga:" .. size .. "|t"
 end
 
+-- Doubles every pipe so text from other players cannot carry WoW codes
+-- (fake item links, textures, or colour codes). Emoticons and links add their own.
+function ns.EscapePipes(text)
+    return (string.gsub(text, "|", "||"))
+end
+
 function ns.Emote(text)
     if type(text) ~= "string" or text == "" then
         return text or ""
     end
-    local out = text
+    local out = ns.EscapePipes(text)
     for i = 1, #EMOTES do
         local token = EMOTES[i][1]
         local glyph = emojiTexture(EMOTES[i][2])
@@ -790,6 +950,112 @@ function ns.Emote(text)
         end
     end
     return out
+end
+
+-- Links. A web address in a whisper becomes a link that opens the copy dialog.
+-- Friends' links are blue, everyone else's are amber.
+local LINK_PREFIX = "whisperwell:url:"
+local LINK_MAX = 200
+
+-- The address behind one of our links, or nil for any other link.
+function ns.LinkUrl(link)
+    if type(link) ~= "string" or string.sub(link, 1, #LINK_PREFIX) ~= LINK_PREFIX then
+        return nil
+    end
+    local url = string.sub(link, #LINK_PREFIX + 1)
+    if url == "" then
+        return nil
+    end
+    return url
+end
+
+-- Trusted contacts are kept across characters, like notes. A character is keyed
+-- by Name-Realm; a Battle.net contact by its battle tag.
+function ns.TrustKey(c)
+    if not c or c.demo then
+        return nil
+    end
+    if c.bn then
+        return type(c.tag) == "string" and c.tag ~= "" and ("bn:" .. c.tag) or nil
+    end
+    return type(c.name) == "string" and c.name ~= "" and c.name or nil
+end
+
+function ns.IsTrusted(c)
+    local key = ns.TrustKey(c)
+    local list = WhisperwellDB and WhisperwellDB.trusted
+    return key ~= nil and type(list) == "table" and list[key] == true
+end
+
+function ns.SetTrusted(c, on)
+    local key = ns.TrustKey(c)
+    if not key then
+        return
+    end
+    ns.InitDB()
+    if on then
+        WhisperwellDB.trusted[key] = true
+    else
+        WhisperwellDB.trusted[key] = nil
+    end
+    ns.Fire(c.key, "trust")
+end
+
+-- True when links from this sender need no warning: a trusted contact, or a
+-- character on your friends list.
+function ns.IsTrustedPeer(c)
+    if not c or c.demo then
+        return false
+    end
+    if ns.IsTrusted(c) then
+        return true
+    end
+    return not c.bn and ns.IsFriend(c) == true
+end
+
+local function linkOne(raw, trusted)
+    -- Punctuation at the end of a sentence is not part of the address.
+    local core = string.gsub(raw, "[%.,;:!%?%)%]'\"]+$", "")
+    local tail = string.sub(raw, #core + 1)
+    if #core < 4 or #core > LINK_MAX then
+        return raw
+    end
+    local color = trusted and "ff7fbfff" or "ffffb347"
+    return "|H" .. LINK_PREFIX .. core .. "|h|c" .. color .. core .. "|r|h" .. tail
+end
+
+-- Wraps http(s):// and www. addresses in link codes. Input must not have pipes
+-- in it other than the ones ns.Emote added, so the address stops at any pipe.
+function ns.LinkifyText(text, trusted)
+    if type(text) ~= "string" then
+        return ""
+    end
+    local out, pos = {}, 1
+    while true do
+        local s1, e1 = string.find(text, "https?://[^%s|]+", pos)
+        local s2, e2 = string.find(text, "www%.[^%s|]+", pos)
+        local s, e
+        if s1 and (not s2 or s1 <= s2) then
+            s, e = s1, e1
+        elseif s2 then
+            s, e = s2, e2
+        else
+            break
+        end
+        out[#out + 1] = string.sub(text, pos, s - 1)
+        out[#out + 1] = linkOne(string.sub(text, s, e), trusted)
+        pos = e + 1
+    end
+    out[#out + 1] = string.sub(text, pos)
+    return table.concat(out)
+end
+
+-- What a chat line shows: emoticons first, then links.
+function ns.RenderLine(text, trusted)
+    if type(text) ~= "string" then
+        return ""
+    end
+    return ns.LinkifyText(ns.Emote(text), trusted)
 end
 
 function ns.DisplayName(c)
@@ -1043,6 +1309,9 @@ function ns.Read(c)
         ns.Save(c)
         ns.Fire(c.key, "read")
     end
+    if c and ns.Peer and ns.Peer.NotifyRead then
+        ns.Peer.NotifyRead(c)
+    end
 end
 
 local function learnClass(c, guid)
@@ -1086,7 +1355,15 @@ end
 function ns.Add(c, text, me)
     ns.seq = ns.seq + 1
     c.at = ns.seq
-    c.msgs[#c.msgs + 1] = { t = time(), me = me and true or nil, text = text }
+    c.msgs[#c.msgs + 1] = {
+        t = time(),
+        me = me and true or nil,
+        text = text,
+        seq = ns.Peer and ns.Peer.NextSeq() or nil,
+    }
+    if ns.Peer and ns.Peer.Greet then
+        ns.Peer.Greet(c)
+    end
     local cap = ns.Setting("maxLines") or 80
     while #c.msgs > cap do
         table.remove(c.msgs, 1)
@@ -1105,7 +1382,7 @@ function ns.Add(c, text, me)
         end
     end
     ns.Fire(c.key, me and "sent" or "heard")
-    if me and not c.demo and ns.Setting("popOnSend") ~= false and not InCombatLockdown() then
+    if me and not c.demo and ns.Setting("popOnSend") ~= false and not ns.IsOpen(c.key) and not InCombatLockdown() then
         if ns.Hub and ns.Hub.Focus then
             ns.Hub.Focus(c.key)
         end
@@ -1218,6 +1495,12 @@ function ns.Send(c, text)
         end
         return false
     end
+    if c.group then
+        if ns.Peer and ns.Peer.SendGroupMessage then
+            return ns.Peer.SendGroupMessage(c, text)
+        end
+        return false
+    end
     if c.bn then
         if not (C_BattleNet and C_BattleNet.SendWhisper) then
             return false
@@ -1230,7 +1513,6 @@ function ns.Send(c, text)
     else
         return false
     end
-    ns.awaySent[c.key] = GetTime()
     return true
 end
 
@@ -1255,7 +1537,10 @@ local function maybeAway(c)
     if type(text) ~= "string" or text == "" then
         text = ns.DEFAULTS.awayText
     end
-    ns.Send(c, text)
+    -- Only our own reply starts the 15-minute gate. Messages you type do not.
+    if ns.Send(c, text) then
+        ns.awaySent[c.key] = GetTime()
+    end
 end
 
 -- Returns "done" when the whisper was recorded, "ignored" when it is not one we keep,
@@ -1297,9 +1582,7 @@ local function heard(event, ...)
         learnClass(c, select(12, ...))
     end
     ns.Add(c, text, me)
-    if me then
-        ns.awaySent[c.key] = GetTime()
-    else
+    if not me then
         maybeAway(c)
     end
     return "done"
@@ -1371,11 +1654,74 @@ local function receive(event, ...)
     flushPending()
 end
 
-local function hideFromChat(_, _, text)
+local function chatEventKey(event, ...)
+    if event == "CHAT_MSG_BN_WHISPER" or event == "CHAT_MSG_BN_WHISPER_INFORM" then
+        local id = select(13, ...)
+        if ns.Plain(id) and type(id) == "number" then
+            return "bn:" .. id
+        end
+        return nil
+    end
+    local sender = select(2, ...)
+    if ns.Plain(sender) and type(sender) == "string" then
+        return ns.ToonKey(sender)
+    end
+    return nil
+end
+
+local function hideFromChat(_, event, ...)
+    local text = select(1, ...)
     if not ns.Plain(text) or type(text) ~= "string" or text == "" then
         return false
     end
+    if (event == "CHAT_MSG_WHISPER_INFORM" or event == "CHAT_MSG_BN_WHISPER_INFORM")
+        and ns.Setting("popOnSend") == false then
+        local key = chatEventKey(event, ...)
+        if not (key and ns.IsOpen(key)) then
+            return false
+        end
+    end
     return true
+end
+ns.HideFromChat = hideFromChat
+
+-- The game's own AFK and DND auto-replies. They are not ours, so we take one only when we
+-- already have a conversation with that person. Taken notices leave the default chat.
+local function noticeKey(sender)
+    if not ns.Plain(sender) or type(sender) ~= "string" or sender == "" then
+        return nil
+    end
+    local key = ns.ToonKey(sender)
+    if key and ns.convos[key] then
+        return key
+    end
+    return nil
+end
+
+function ns.NoticeCaptured(sender)
+    return noticeKey(sender) ~= nil
+end
+
+function ns.OnNotice(_, text, sender)
+    local key = noticeKey(sender)
+    if not key or not ns.Plain(text) or type(text) ~= "string" or text == "" then
+        return
+    end
+    local c = ns.convos[key]
+    c.msgs[#c.msgs + 1] = { t = time(), notice = true, text = text }
+    local cap = ns.Setting("maxLines") or 80
+    while #c.msgs > cap do
+        table.remove(c.msgs, 1)
+    end
+    ns.Save(c)
+    ns.Fire(c.key, "heard")
+end
+
+local function hideNotice(_, _, text, sender)
+    if not ns.Plain(text) or type(text) ~= "string" or text == "" then
+        return false
+    end
+    return ns.NoticeCaptured(sender)
 end
 
 local function addChatFilter(event, fn)
@@ -1399,6 +1745,10 @@ function ns.Listen()
     }) do
         frame:RegisterEvent(event)
         addChatFilter(event, hideFromChat)
+    end
+    for _, event in ipairs({ "CHAT_MSG_AFK", "CHAT_MSG_DND" }) do
+        frame:RegisterEvent(event)
+        addChatFilter(event, hideNotice)
     end
     ns.OnChatEvent = receive
 end
@@ -1509,10 +1859,7 @@ function ns.AddFriend(c)
 end
 
 function ns.ShowGuildInvite(c)
-    if not c or c.bn or c.demo or ns.IsForever() then
-        return false
-    end
-    if InCombatLockdown() then
+    if not c or c.bn or c.demo then
         return false
     end
     if type(IsInGuild) ~= "function" or not IsInGuild() then
@@ -1524,17 +1871,19 @@ function ns.ShowGuildInvite(c)
     return true
 end
 
+-- Blizzard locked C_GuildInfo.Invite and GuildInvite to Blizzard UI only on retail
+-- and WoW Forever, so open a pre-selected /ginvite command to copy into chat.
 function ns.GuildInvite(c)
-    if not ns.ShowGuildInvite(c) or type(c.name) ~= "string" then
-        return
+    if not ns.ShowGuildInvite(c) then
+        return false
     end
-    if C_GuildInfo and type(C_GuildInfo.Invite) == "function" then
-        C_GuildInfo.Invite(c.name)
-        return
+    local target = ns.FriendName(c) or c.name
+    if type(target) ~= "string" or target == "" then
+        return false
     end
-    if type(GuildInvite) == "function" then
-        GuildInvite(c.name)
-    end
+    showText("/ginvite " .. target, ns.L("Invite to guild"),
+        ns.L("Press Ctrl+C, then paste in chat to invite."))
+    return true
 end
 
 function ns.ShowTip(owner, c)
@@ -1949,6 +2298,82 @@ function ns.Who(owner, c)
     end
 end
 
+local groupInvFrame
+
+local function groupInviteDialog()
+    if groupInvFrame then
+        return groupInvFrame
+    end
+    local frame = CreateFrame("Frame", "WhisperwellGroupInvite", UIParent)
+    frame:SetSize(360, 148)
+    frame:SetPoint("CENTER", UIParent, "CENTER", 0, 80)
+    frame:SetFrameStrata("DIALOG")
+    frame:EnableMouse(true)
+    if frame.SetClampedToScreen then
+        frame:SetClampedToScreen(true)
+    end
+    frame:Hide()
+
+    local title = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    title:SetPoint("TOPLEFT", 14, -12)
+    title:SetText(ns.L("Whisperwell Group Invite"))
+    frame.title = title
+
+    local body = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    body:SetPoint("TOPLEFT", 14, -40)
+    body:SetPoint("RIGHT", -14, 0)
+    body:SetJustifyH("LEFT")
+    frame.body = body
+
+    local accept = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+    accept:SetSize(100, 24)
+    accept:SetPoint("BOTTOMLEFT", 14, 12)
+    accept:SetText(ns.L("Accept"))
+    accept:SetScript("OnClick", function()
+        local inv = frame.inv
+        frame.inv = nil
+        frame:Hide()
+        if inv and ns.Peer and ns.Peer.AcceptGroupInvite then
+            local c = ns.Peer.AcceptGroupInvite(inv)
+            if c and ns.OpenConversation then
+                ns.OpenConversation(c)
+            end
+        end
+    end)
+
+    local decline = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+    decline:SetSize(100, 24)
+    decline:SetPoint("BOTTOMRIGHT", -14, 12)
+    decline:SetText(ns.L("Decline"))
+    decline:SetScript("OnClick", function()
+        local inv = frame.inv
+        frame.inv = nil
+        frame:Hide()
+        if inv and ns.Peer and ns.Peer.DeclineGroupInvite then
+            ns.Peer.DeclineGroupInvite(inv)
+        end
+    end)
+
+    if ns.RegisterWindow then
+        ns.RegisterWindow(frame)
+    end
+    groupInvFrame = frame
+    return frame
+end
+
+function ns.ShowGroupInvite(inv)
+    if type(inv) ~= "table" then
+        return false
+    end
+    local frame = groupInviteDialog()
+    frame.inv = inv
+    local from = inv.from and inv.from ~= "" and inv.from or "?"
+    local room = inv.roomName and inv.roomName ~= "" and inv.roomName or "Whisperwell Group"
+    frame.body:SetText(from .. " " .. ns.L("invited you to") .. " " .. room)
+    frame:Show()
+    return true
+end
+
 function ns.OpenMenu(owner, c)
     if not c or not MenuUtil or not MenuUtil.CreateContextMenu then
         if c then
@@ -1957,6 +2382,44 @@ function ns.OpenMenu(owner, c)
         return
     end
     MenuUtil.CreateContextMenu(owner, function(_, root)
+        if c.group then
+            root:CreateButton(c.pinned and ns.L("Unpin") or ns.L("Pin"), function()
+                ns.Pin(c, not c.pinned)
+            end)
+            if ns.Peer and ns.Peer.LinkedPeers then
+                local peersList = ns.Peer.LinkedPeers()
+                if #peersList > 0 then
+                    local invSub = root:CreateButton(ns.L("Invite peer"))
+                    for i = 1, #peersList do
+                        local peer = peersList[i]
+                        invSub:CreateButton(ns.DisplayName(peer), function()
+                            ns.Peer.InviteToGroup(c, peer)
+                        end)
+                    end
+                end
+            end
+            if ns.Peer then
+                local sub = root:CreateButton(ns.L("Room theme"))
+                for i = 1, #ns.Peer.THEME_ORDER do
+                    local id = ns.Peer.THEME_ORDER[i]
+                    local label = string.upper(string.sub(id, 1, 1)) .. string.sub(id, 2)
+                    sub:CreateButton(ns.L(label), function()
+                        ns.Peer.SetTheme(c, id)
+                    end)
+                end
+            end
+            if ns.CanCopy(c) then
+                root:CreateButton(ns.L("Copy conversation"), function()
+                    ns.CopyConversation(c)
+                end)
+            end
+            root:CreateButton(ns.L("Leave group"), function()
+                if ns.Peer and ns.Peer.LeaveGroup then
+                    ns.Peer.LeaveGroup(c)
+                end
+            end)
+            return
+        end
         root:CreateButton(c.pinned and ns.L("Unpin") or ns.L("Pin"), function()
             ns.Pin(c, not c.pinned)
         end)
@@ -2000,6 +2463,41 @@ function ns.OpenMenu(owner, c)
                 ns.CopyConversation(c)
             end)
         end
+        if ns.Peer and ns.Peer.IsLinked(c) then
+            local sub = root:CreateButton(ns.L("Room theme"))
+            for i = 1, #ns.Peer.THEME_ORDER do
+                local id = ns.Peer.THEME_ORDER[i]
+                local label = string.upper(string.sub(id, 1, 1)) .. string.sub(id, 2)
+                sub:CreateButton(ns.L(label), function()
+                    ns.Peer.SetTheme(c, id)
+                end)
+            end
+            root:CreateButton(ns.L("Nudge"), function()
+                ns.Peer.Nudge(c)
+            end)
+            root:CreateButton(ns.L("Start group chat"), function()
+                local g = ns.Peer.CreateGroup(ns.DisplayName(c) .. " Group", c)
+                if g and ns.OpenConversation then
+                    ns.OpenConversation(g)
+                end
+            end)
+            local groups = ns.Peer.Groups and ns.Peer.Groups() or {}
+            if #groups > 0 then
+                local gSub = root:CreateButton(ns.L("Add to group"))
+                for i = 1, #groups do
+                    local g = groups[i]
+                    gSub:CreateButton(g.name or g.key, function()
+                        ns.Peer.InviteToGroup(g, c)
+                    end)
+                end
+            end
+        end
+        if ns.TrustKey(c) then
+            local trusting = ns.IsTrusted(c)
+            root:CreateButton(trusting and ns.L("Stop trusting") or ns.L("Trust this contact"), function()
+                ns.SetTrusted(c, not trusting)
+            end)
+        end
         root:CreateButton(ns.L("Forget"), function()
             ns.Forget(c)
         end)
@@ -2010,7 +2508,34 @@ ns.eventFrame = CreateFrame("Frame")
 ns.eventFrame:RegisterEvent("ADDON_LOADED")
 ns.eventFrame:RegisterEvent("PLAYER_LOGIN")
 ns.eventFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
+ns.eventFrame:RegisterEvent("ADDON_ACTION_FORBIDDEN")
+ns.eventFrame:RegisterEvent("ADDON_ACTION_BLOCKED")
 ns.eventFrame:SetScript("OnEvent", function(_, event, ...)
+    if event == "ADDON_ACTION_FORBIDDEN" or event == "ADDON_ACTION_BLOCKED" then
+        local who, func = ...
+        if who == addonName then
+            ns.RecordError(event, func or "?")
+        end
+        return
+    end
+    if event == "CHAT_MSG_AFK" or event == "CHAT_MSG_DND" then
+        ns.SafeCall("game notice", ns.OnNotice, event, ...)
+        return
+    end
+    if event == "CHAT_MSG_ADDON" then
+        local prefix, payload, channel, sender = ...
+        if ns.Peer and prefix == ns.Peer.PREFIX then
+            ns.Peer.OnMessage(channel, sender, payload, nil)
+        end
+        return
+    end
+    if event == "BN_CHAT_MSG_ADDON" then
+        local prefix, payload, channel, bnGameId = ...
+        if ns.Peer and prefix == ns.Peer.PREFIX then
+            ns.Peer.OnMessage(channel, nil, payload, bnGameId)
+        end
+        return
+    end
     if event == "ADDON_LOADED" then
         if ... == addonName then
             ns.InitDB()
@@ -2032,6 +2557,9 @@ ns.eventFrame:SetScript("OnEvent", function(_, event, ...)
         ns.Load()
         ns.AdoptLibrarySounds()
         ns.Listen()
+        if ns.Peer and ns.Peer.Init then
+            ns.Peer.Init()
+        end
         if ns.Side and ns.Side.Init then
             ns.Side.Init()
         end

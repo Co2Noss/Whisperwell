@@ -351,6 +351,11 @@ local function build()
     title:SetText("Whisperwell")
     frame.title = title
 
+    local versionTag = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    versionTag:SetPoint("LEFT", title, "RIGHT", 6, 0)
+    versionTag:SetText("v" .. ns.Version())
+    frame.versionTag = versionTag
+
     local close = CreateFrame("Button", nil, frame)
     close:SetSize(22, 22)
     close:SetPoint("TOPRIGHT", -6, -4)
@@ -674,7 +679,7 @@ local function fitList()
     else
         if searchOn then
             frame.scroll:SetPoint("TOPLEFT", search, "BOTTOMLEFT", 0, -6)
-            frame.scroll:SetPoint("TOPRIGHT", search, "BOTTOMRIGHT", 0, -6)
+            frame.scroll:SetPoint("TOPRIGHT", unreadBtn, "BOTTOMRIGHT", 0, -6)
         else
             frame.scroll:SetPoint("TOPLEFT", left, "TOPLEFT", 8, -8)
             frame.scroll:SetPoint("TOPRIGHT", left, "TOPRIGHT", -8, -8)
@@ -683,7 +688,7 @@ local function fitList()
         if clearOn or gearOn then
             bottom = 36
         end
-        frame.scroll:SetPoint("BOTTOMRIGHT", left, "BOTTOMRIGHT", -8, bottom)
+        frame.scroll:SetPoint("BOTTOMRIGHT", left, "BOTTOMRIGHT", searchOn and -10 or -8, bottom)
     end
 end
 
@@ -749,16 +754,15 @@ titleSolo = function(solo)
     local logoOn = ns.Setting("showLogo") ~= false
     solo.plate:SetShown(logoOn)
     solo.noteBtn:SetShown(c and not c.bn and not c.demo)
-    solo.pinBtn.label:SetText(c and c.pinned and ns.L("Unpin") or ns.L("Pin"))
     solo.clearBtn:ClearAllPoints()
     solo.noteBtn:ClearAllPoints()
     solo.pinBtn:ClearAllPoints()
-    solo.clearBtn:SetPoint("RIGHT", solo.close, "LEFT", -4, 0)
+    solo.clearBtn:SetPoint("RIGHT", solo.close, "LEFT", -6, 0)
     if solo.noteBtn:IsShown() then
-        solo.noteBtn:SetPoint("RIGHT", solo.clearBtn, "LEFT", -2, 0)
-        solo.pinBtn:SetPoint("RIGHT", solo.noteBtn, "LEFT", -2, 0)
+        solo.noteBtn:SetPoint("RIGHT", solo.clearBtn, "LEFT", -4, 0)
+        solo.pinBtn:SetPoint("RIGHT", solo.noteBtn, "LEFT", -4, 0)
     else
-        solo.pinBtn:SetPoint("RIGHT", solo.clearBtn, "LEFT", -2, 0)
+        solo.pinBtn:SetPoint("RIGHT", solo.clearBtn, "LEFT", -4, 0)
     end
     solo.head:ClearAllPoints()
     solo.head:SetHeight(20)
@@ -834,17 +838,22 @@ local function ensureSolo(key)
     close.label = closeLabel
     ns.TrackFont(closeLabel, "name")
     closeLabel:SetText("x")
-    local clearB = tipButton(win, ns.L("Clear"), 40, ns.L("Deletes this conversation."), function()
-        local c = ns.Get(key)
-        if c then ns.Forget(c) end
+    local function soloIcon(file, tip, fn)
+        return ns.ActionIcon(win, file, tip, function(button)
+            local c = ns.Get(key)
+            if c then
+                fn(c, button)
+            end
+        end)
+    end
+    local clearB = soloIcon("clear.tga", "Deletes this conversation.", function(c)
+        ns.Forget(c)
     end)
-    local noteB = tipButton(win, ns.L("Note"), 36, ns.L("A private reminder. Only you see it."), function()
-        local c = ns.Get(key)
-        if c then ns.PromptNote(c) end
+    local noteB = soloIcon("note.tga", "A private reminder. Only you see it.", function(c)
+        ns.PromptNote(c)
     end)
-    local pinB = tipButton(win, ns.L("Pin"), 44, ns.L("Keeps this conversation when older ones are removed."), function()
-        local c = ns.Get(key)
-        if c then ns.Pin(c, not c.pinned) end
+    local pinB = soloIcon("pin.tga", "Keeps this conversation when older ones are removed.", function(c)
+        ns.Pin(c, not c.pinned)
     end)
     local head = CreateFrame("Frame", nil, win)
     head:SetHeight(20)
@@ -860,9 +869,22 @@ local function ensureSolo(key)
     name:SetJustifyH("LEFT")
     name:SetWordWrap(false)
     ns.TrackFont(name, "name")
+    local whoI = soloIcon("who.tga", "Who", function(c, button)
+        ns.Who(button, c)
+    end)
+    local guildI = soloIcon("guild.tga", "Invite to guild", function(c)
+        ns.GuildInvite(c)
+    end)
+    local inviteI = soloIcon("invite.tga", "Invite to group", function(c)
+        ns.Invite(c)
+    end)
+    local copyI = soloIcon("copy.tga", "Copy conversation", function(c)
+        ns.CopyConversation(c)
+    end)
+    -- Stop left of the action icons so dragging never steals their hovers or clicks.
     local drag = CreateFrame("Button", nil, win)
     drag:SetPoint("TOPLEFT", 0, 0)
-    drag:SetPoint("TOPRIGHT", pinB, "TOPLEFT", 0, 0)
+    drag:SetPoint("TOPRIGHT", copyI, "TOPLEFT", -2, 0)
     drag:SetHeight(28)
     drag:RegisterForDrag("LeftButton")
     drag:SetScript("OnDragStart", function()
@@ -878,27 +900,7 @@ local function ensureSolo(key)
         local spots = soloPosTable()
         spots[key] = { x = cx * s / u - ux, y = cy * s / u - uy }
     end)
-    -- Made after the drag handle so these icons take the clicks.
-    local function soloIcon(file, tip, fn)
-        return ns.ActionIcon(win, file, tip, function(button)
-            local c = ns.Get(key)
-            if c then
-                fn(c, button)
-            end
-        end)
-    end
-    local whoI = soloIcon("who.tga", "Who", function(c, button)
-        ns.Who(button, c)
-    end)
-    local guildI = soloIcon("guild.tga", "Invite to guild", function(c)
-        ns.GuildInvite(c)
-    end)
-    local inviteI = soloIcon("invite.tga", "Invite to group", function(c)
-        ns.Invite(c)
-    end)
-    local copyI = soloIcon("copy.tga", "Copy conversation", function(c)
-        ns.CopyConversation(c)
-    end)
+    win.wwTitleButtons = { close, clearB, noteB, pinB, whoI, guildI, inviteI, copyI }
     win:EnableKeyboard(true)
     win:SetScript("OnKeyDown", function(self, pressed)
         if pressed == "ESCAPE" then
@@ -937,7 +939,15 @@ local function ensureSolo(key)
         pinBtn = pinB,
         noteBtn = noteB,
         clearBtn = clearB,
-        icons = { copy = copyI, invite = inviteI, guild = guildI, who = whoI },
+        icons = {
+            copy = copyI,
+            invite = inviteI,
+            guild = guildI,
+            who = whoI,
+            pin = pinB,
+            note = noteB,
+            clear = clearB,
+        },
         key = key,
         thread = ns.Thread.New(body, false, true),
     }
@@ -1308,6 +1318,21 @@ SlashCmdList.WHISPERWELL = function(msg)
     end
     if cmd == "debug" then
         ns.ShowDebug()
+        return
+    end
+    if cmd == "history" then
+        if ns.History and ns.History.Open then
+            ns.History.Open()
+        end
+        return
+    end
+    if cmd == "group" then
+        if ns.Peer and ns.Peer.CreateGroup then
+            local g = ns.Peer.CreateGroup(rest and rest ~= "" and rest or "Whisperwell Group")
+            if g and ns.OpenConversation then
+                ns.OpenConversation(g)
+            end
+        end
         return
     end
     if not ns.RequireChat() then

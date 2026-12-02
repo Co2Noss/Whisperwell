@@ -158,12 +158,16 @@
   if (!input || !out || !issueBtn) return;
 
   var SAMPLE = [
-    'Whisperwell 1.1 | WoW 12.1.7 (120107) | Forever=false',
+    'Whisperwell 1.2 | WoW 12.1.7 (120107) | Forever=false',
     'AddOns: EllesmereUI=true EllesmereUIChat=true EUIStandaloneChat=false',
     'Host=EllesmereUI ChatReady=true ChatFrame1=true',
     'Init: skin=true options=true unlock=true',
     'Look: theme=ELLESMERE look=AUTO mode=one fade=false',
     'Convos=4 Errors=1',
+    'Chat queue: waiting=0 dropped=0 locked=false',
+    'Peer Link: on=true linked=2 known=3 groups=1 prefix=true typing=true nudge=true applyFont=true font=off',
+    'Trusted contacts: 4 | History: ready',
+    'Notice: strip=default preview=saved',
     "  RegisterSkin: attempt to call field 'OnLooksChanged' (a nil value)"
   ].join('\n');
 
@@ -218,6 +222,22 @@
       addFinding('finding-err', 'Captured ' + Math.max(errs, errLines.length) + ' error(s): ' + (errLines.map(function (l) { return l.trim(); }).join(' | ') || 'see log'));
     } else if (ready === 'true') {
       addFinding('finding-ok', 'No host call errors were recorded in this session.');
+    }
+
+    var peerOn = kv(raw, 'on');
+    var peerPrefix = kv(raw, 'prefix');
+    var peerLinked = kv(raw, 'linked');
+    var peerGroups = kv(raw, 'groups');
+    if (peerOn === 'true' && peerPrefix && peerPrefix !== 'true') {
+      addFinding('finding-warn', 'Peer Link is enabled, but the WHISPERWELL addon prefix did not register (prefix=' + peerPrefix + ').');
+    } else if (peerOn === 'true' && peerPrefix === 'true') {
+      var groupText = peerGroups ? (', ' + peerGroups + ' group(s)') : '';
+      addFinding('finding-ok', 'Peer Link is active (' + (peerLinked || '0') + ' linked conversation(s)' + groupText + ').');
+    }
+
+    var historyState = raw.match(/History:\s*(\S+)/);
+    if (historyState && historyState[1] !== 'ready') {
+      addFinding('finding-warn', 'History module status: ' + historyState[1] + '.');
     }
 
     var title = summary

@@ -24,10 +24,13 @@ Locales/ruRU.lua
 Locales/zhCN.lua
 Locales/zhTW.lua
 Core.lua
+Peer.lua
 Themes.lua
 Look.lua
 Thread.lua
 Side.lua
 Hub.lua
+History.lua
 Preview.lua
+Changes.lua
 Options.lua

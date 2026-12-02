@@ -24,35 +24,62 @@ ns.ActionsFor = actionsFor
 function ns.ActionIcon(parent, file, tip, onClick)
     local button = CreateFrame("Button", nil, parent)
     button:SetSize(16, 16)
+    button:EnableMouse(true)
     local tex = button:CreateTexture(nil, "ARTWORK")
     tex:SetAllPoints()
     tex:SetTexture(ACTIONS .. file)
     tex:SetVertexColor(0.92, 0.92, 0.92)
     button.tex = tex
+    button.wwTip = tip
     button:SetScript("OnClick", function(self)
         if self.wwEnabled and onClick then
-            onClick(self)
+            if ns.SafeCall then
+                ns.SafeCall("ActionIcon:" .. tostring(self.wwTip or tip), onClick, self)
+            else
+                onClick(self)
+            end
         end
     end)
     button:SetScript("OnEnter", function(self)
+        if self.wwEnabled then
+            tex:SetVertexColor(1, 1, 1)
+        end
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetText(ns.L(tip), 1, 1, 1, 1, true)
+        GameTooltip:SetText(ns.L(self.wwTip or tip), 1, 1, 1, 1, true)
         GameTooltip:SetFrameStrata("TOOLTIP")
         GameTooltip:Show()
     end)
-    button:SetScript("OnLeave", function()
+    button:SetScript("OnLeave", function(self)
+        local t = self.wwTint
+        if t then
+            tex:SetVertexColor(t[1], t[2], t[3])
+        else
+            tex:SetVertexColor(0.92, 0.92, 0.92)
+        end
         GameTooltip:Hide()
     end)
     return button
 end
 
--- Dims the icons that do not apply to conversation c (or nil). icons = { copy, invite, guild, who }.
+-- Dims the icons that do not apply to conversation c (or nil).
+-- icons = { copy, invite, guild, who, pin, note, clear }.
 function ns.SetActionIcons(icons, c)
     if not icons then return end
     local group, guild, who = actionsFor(c)
-    local function apply(button, on)
+    local function apply(button, on, tint, tip)
         if button then
             button.wwEnabled = on
+            button.wwTint = tint
+            if tip then
+                button.wwTip = tip
+            end
+            if button.tex then
+                if tint then
+                    button.tex:SetVertexColor(tint[1], tint[2], tint[3])
+                else
+                    button.tex:SetVertexColor(0.92, 0.92, 0.92)
+                end
+            end
             button:SetAlpha(on and 1 or 0.3)
         end
     end
@@ -60,6 +87,11 @@ function ns.SetActionIcons(icons, c)
     apply(icons.guild, guild)
     apply(icons.who, who)
     apply(icons.copy, ns.CanCopy(c))
+    local pinned = c ~= nil and c.pinned and true or false
+    apply(icons.pin, c ~= nil, pinned and { 1, 0.82, 0 } or nil,
+        pinned and "Unpin" or "Keeps this conversation when older ones are removed.")
+    apply(icons.note, c ~= nil and not c.bn and not c.demo)
+    apply(icons.clear, c ~= nil)
 end
 
 -- True when conversation c has lines that Copy conversation can put on the clipboard.
@@ -92,6 +124,20 @@ function ns.Thread.New(parent, underBar, bare)
     host:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", 0, 0)
     ns.RegisterInset(host)
 
+    local peerTint = host:CreateTexture(nil, "BACKGROUND")
+    peerTint:SetAllPoints()
+    peerTint:SetColorTexture(1, 0.82, 0, 0.08)
+    peerTint:Hide()
+    thread.peerTint = peerTint
+
+    local peerBar = host:CreateTexture(nil, "ARTWORK")
+    peerBar:SetHeight(2)
+    peerBar:SetPoint("TOPLEFT", host, "TOPLEFT", 2, -1)
+    peerBar:SetPoint("TOPRIGHT", host, "TOPRIGHT", -2, -1)
+    peerBar:SetColorTexture(1, 0.82, 0, 0.8)
+    peerBar:Hide()
+    thread.peerBar = peerBar
+
     local header = CreateFrame("Frame", nil, host)
     header:SetPoint("TOPLEFT", host, "TOPLEFT", 0, 0)
     header:SetPoint("TOPRIGHT", host, "TOPRIGHT", 0, 0)
@@ -102,53 +148,43 @@ function ns.Thread.New(parent, underBar, bare)
     icon:SetPoint("LEFT", header, "LEFT", 8, -2)
     icon:Hide()
 
+    local peerBadge = CreateFrame("Button", nil, header)
+    peerBadge:SetSize(14, 14)
+    peerBadge:EnableMouse(true)
+    peerBadge:Hide()
+    local badgeTex = peerBadge:CreateTexture(nil, "ARTWORK")
+    badgeTex:SetAllPoints()
+    badgeTex:SetTexture("Interface\\AddOns\\Whisperwell\\Media\\logo-ui.tga")
+    peerBadge:SetScript("OnClick", function(self)
+        local c = thread.key and ns.Get(thread.key)
+        if c and ns.OpenMenu then
+            ns.OpenMenu(self, c)
+        end
+    end)
+    peerBadge:SetScript("OnEnter", function(self)
+        local c = thread.key and ns.Get(thread.key)
+        local info = c and ns.Peer and ns.Peer.Info(c)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(ns.L("Whisperwell Link"), 1, 0.82, 0, 1, true)
+        if info and type(info.mood) == "string" and info.mood ~= "" then
+            GameTooltip:AddLine(info.mood, 0.9, 0.9, 0.9, true)
+        end
+        GameTooltip:AddLine(ns.L("Click for room theme and nudge."), 0.65, 0.65, 0.65, true)
+        GameTooltip:SetFrameStrata("TOOLTIP")
+        GameTooltip:Show()
+    end)
+    peerBadge:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
+    thread.peerBadge = peerBadge
+
     local name = header:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     name:SetPoint("LEFT", header, "LEFT", 10, -2)
     name:SetJustifyH("LEFT")
     name:SetWordWrap(false)
     ns.TrackFont(name, "name")
 
-    local function link(text, handler, tip)
-        local button = CreateFrame("Button", nil, header)
-        button:SetSize(44, 18)
-        local label = button:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        label:SetAllPoints()
-        label:SetJustifyH("CENTER")
-        button.label = label
-        ns.TrackFont(label, "message")
-        label:SetText(ns.L(text))
-        ns.TrackButton(button)
-        button:SetScript("OnClick", function()
-            if thread.key and handler then
-                handler(ns.Get(thread.key))
-            end
-        end)
-        button:SetScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            GameTooltip:SetText(ns.L(tip), 1, 1, 1, 1, true)
-            GameTooltip:SetFrameStrata("TOOLTIP")
-            GameTooltip:Show()
-        end)
-        button:SetScript("OnLeave", function()
-            GameTooltip:Hide()
-        end)
-        return button
-    end
-
-    local clearBtn = link("Clear", function(c)
-        if c then ns.Forget(c) end
-    end, "Deletes this conversation.")
-    clearBtn:SetPoint("RIGHT", header, "RIGHT", -8, -2)
-    local noteBtn = link("Note", function(c)
-        if c then ns.PromptNote(c) end
-    end, "A private reminder. Only you see it.")
-    noteBtn:SetPoint("RIGHT", clearBtn, "LEFT", -4, 0)
-    local pinBtn = link("Pin", function(c)
-        if c then ns.Pin(c, not c.pinned) end
-    end, "Keeps this conversation when older ones are removed.")
-    pinBtn:SetPoint("RIGHT", noteBtn, "LEFT", -4, 0)
-
-    -- Icon actions sit left of Pin. They dim when they do not apply to this conversation.
+    -- Header action icons. They dim when they do not apply to this conversation.
     local function keyed(fn)
         return function(button)
             local c = thread.key and ns.Get(thread.key)
@@ -157,6 +193,19 @@ function ns.Thread.New(parent, underBar, bare)
             end
         end
     end
+    local clearBtn = ns.ActionIcon(header, "clear.tga", "Deletes this conversation.", keyed(function(c)
+        ns.Forget(c)
+    end))
+    clearBtn:SetPoint("RIGHT", header, "RIGHT", -8, -2)
+    local noteBtn = ns.ActionIcon(header, "note.tga", "A private reminder. Only you see it.", keyed(function(c)
+        ns.PromptNote(c)
+    end))
+    noteBtn:SetPoint("RIGHT", clearBtn, "LEFT", -4, 0)
+    local pinBtn = ns.ActionIcon(header, "pin.tga", "Keeps this conversation when older ones are removed.", keyed(function(c)
+        ns.Pin(c, not c.pinned)
+    end))
+    pinBtn:SetPoint("RIGHT", noteBtn, "LEFT", -4, 0)
+
     local whoBtn = ns.ActionIcon(header, "who.tga", "Who", keyed(function(c, button)
         ns.Who(button, c)
     end))
@@ -173,7 +222,15 @@ function ns.Thread.New(parent, underBar, bare)
         ns.CopyConversation(c)
     end))
     copyBtn:SetPoint("RIGHT", inviteBtn, "LEFT", -4, 0)
-    thread.icons = { copy = copyBtn, invite = inviteBtn, guild = guildBtn, who = whoBtn }
+    thread.icons = {
+        copy = copyBtn,
+        invite = inviteBtn,
+        guild = guildBtn,
+        who = whoBtn,
+        pin = pinBtn,
+        note = noteBtn,
+        clear = clearBtn,
+    }
     name:SetPoint("RIGHT", copyBtn, "LEFT", -8, 0)
 
     local input = CreateFrame("EditBox", nil, host)
@@ -186,7 +243,18 @@ function ns.Thread.New(parent, underBar, bare)
     input:SetScript("OnEnterPressed", function(self)
         local c = thread.key and ns.Get(thread.key)
         if c and ns.Send(c, self:GetText() or "") then
+            if ns.Peer and ns.Peer.NotifyTyping then
+                ns.Peer.NotifyTyping(c, false)
+            end
             self:SetText("")
+        end
+    end)
+    input:SetScript("OnTextChanged", function(self, userInput)
+        if not userInput then return end
+        local c = thread.key and ns.Get(thread.key)
+        if c and ns.Peer and ns.Peer.NotifyTyping then
+            local txt = self:GetText()
+            ns.Peer.NotifyTyping(c, type(txt) == "string" and txt ~= "")
         end
     end)
     input:SetScript("OnEscapePressed", function(self)
@@ -305,6 +373,12 @@ function ns.Thread.New(parent, underBar, bare)
         face:SetAllPoints()
         face:SetTexture("Interface\\AddOns\\Whisperwell\\Media\\Emoji\\" .. file .. ".tga")
         pick:SetScript("OnClick", function()
+            local c = thread.key and ns.Get(thread.key)
+            if type(IsShiftKeyDown) == "function" and IsShiftKeyDown() and c and ns.Peer and ns.Peer.IsLinked(c) then
+                ns.Peer.SendStamp(c, file)
+                dismissEmoji()
+                return
+            end
             local edit = thread.input
             edit:SetFocus()
             local current = edit:GetText() or ""
@@ -369,8 +443,99 @@ function ns.Thread.New(parent, underBar, bare)
             self:ScrollDown()
         end
     end)
-    log:SetScript("OnHyperlinkClick", function(_, link, text, button)
-        SetItemRef(link, text, button)
+    local statusLeft = host:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    statusLeft:SetJustifyH("LEFT")
+    statusLeft:SetWordWrap(false)
+    statusLeft:SetTextColor(0.7, 0.85, 0.9)
+    statusLeft:Hide()
+    ns.TrackFont(statusLeft, "message")
+    thread.statusLeft = statusLeft
+
+    local statusRight = host:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    statusRight:SetJustifyH("RIGHT")
+    statusRight:SetWordWrap(false)
+    statusRight:SetTextColor(0.65, 0.65, 0.7)
+    statusRight:Hide()
+    ns.TrackFont(statusRight, "message")
+    thread.statusRight = statusRight
+
+    -- Compact 6-emoji quick-reaction popup for linked peers.
+    local reactPop = CreateFrame("Frame", nil, UIParent)
+    reactPop:SetSize(6 * 24 + 8, 28)
+    reactPop:SetFrameStrata("TOOLTIP")
+    reactPop:EnableMouse(true)
+    reactPop:Hide()
+    if ns.RegisterPlate then ns.RegisterPlate(reactPop) end
+    local reactSeq = nil
+    local quickList = (ns.Peer and ns.Peer.QUICK_REACTIONS) or { "smile", "laugh", "heart", "thumbsup", "cry", "fire" }
+    for i = 1, #quickList do
+        local emojiKey = quickList[i]
+        local rb = CreateFrame("Button", nil, reactPop)
+        rb:SetSize(20, 20)
+        rb:SetPoint("LEFT", reactPop, "LEFT", 4 + (i - 1) * 24, 0)
+        local rtex = rb:CreateTexture(nil, "ARTWORK")
+        rtex:SetAllPoints()
+        rtex:SetTexture("Interface\\AddOns\\Whisperwell\\Media\\Emoji\\" .. emojiKey .. ".tga")
+        rb:SetScript("OnClick", function()
+            local c = thread.key and ns.Get(thread.key)
+            if c and reactSeq and ns.Peer and ns.Peer.ToggleReaction then
+                ns.Peer.ToggleReaction(c, reactSeq, emojiKey)
+            end
+            reactPop:Hide()
+        end)
+    end
+    thread.reactPop = reactPop
+
+    -- Only our own web-address and peer-reaction links exist in this log (incoming pipes are escaped),
+    -- so nothing else is passed to SetItemRef.
+    log:SetScript("OnHyperlinkEnter", function(self, link)
+        if type(link) == "string" and string.sub(link, 1, 18) == "whisperwell:react:" then
+            GameTooltip:SetOwner(self, "ANCHOR_CURSOR")
+            GameTooltip:SetText(ns.L("Click to react."), 1, 1, 1, 1, true)
+            GameTooltip:SetFrameStrata("TOOLTIP")
+            GameTooltip:Show()
+            return
+        end
+        if not ns.LinkUrl(link) then
+            return
+        end
+        local trusted = ns.IsTrustedPeer(thread.key and ns.Get(thread.key))
+        GameTooltip:SetOwner(self, "ANCHOR_CURSOR")
+        if not trusted then
+            GameTooltip:SetText(ns.L("Link from someone not on your friends list. Check it first."), 1, 0.7, 0.3, 1, true)
+            GameTooltip:AddLine(ns.L("Click to copy this link."), 0.6, 0.6, 0.6, true)
+        else
+            GameTooltip:SetText(ns.L("Click to copy this link."), 1, 1, 1, 1, true)
+        end
+        GameTooltip:SetFrameStrata("TOOLTIP")
+        GameTooltip:Show()
+    end)
+    log:SetScript("OnHyperlinkLeave", function()
+        GameTooltip:Hide()
+    end)
+    log:SetScript("OnHyperlinkClick", function(_, link)
+        if type(link) == "string" and string.sub(link, 1, 18) == "whisperwell:react:" then
+            local seq = tonumber(string.sub(link, 19))
+            if seq then
+                reactSeq = seq
+                if ns.PaintPlate then ns.PaintPlate(reactPop) end
+                reactPop:ClearAllPoints()
+                local x, y = GetCursorPosition()
+                local s = UIParent:GetEffectiveScale()
+                if type(x) == "number" and type(y) == "number" and type(s) == "number" and s > 0 then
+                    reactPop:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", x / s, y / s + 6)
+                else
+                    reactPop:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+                end
+                reactPop:Show()
+            end
+            return
+        end
+        local url = ns.LinkUrl(link)
+        if not url then
+            return
+        end
+        ns.ShowLink(url, ns.IsTrustedPeer(thread.key and ns.Get(thread.key)))
     end)
     ns.TrackFont(log, "message")
 
@@ -423,7 +588,6 @@ function ns.Thread.New(parent, underBar, bare)
             self.name:SetPoint("RIGHT", self.icons.copy, "LEFT", -8, 0)
             self.name:SetText(ns.L("Whispers"))
             self.name:SetTextColor(ns.NameColor(nil, false))
-            self.pinBtn.label:SetText(ns.L("Pin"))
             ns.SetActionIcons(self.icons, nil)
             self.log:Clear()
             self.empty:Show()
@@ -439,8 +603,31 @@ function ns.Thread.New(parent, underBar, bare)
         self.input:Show()
         self.emojiBtn:Show()
         self.empty:Hide()
+        local linked = ns.Peer and ns.Peer.IsLinked(c) and true or false
+        local peerInfo = linked and ns.Peer.Info(c) or nil
+        local tr, tg, tb
+        if ns.Peer and ns.Peer.ThemeColor then
+            tr, tg, tb = ns.Peer.ThemeColor(c)
+        end
+        if tr and tg and tb then
+            self.peerTint:SetColorTexture(tr, tg, tb, 0.10)
+            self.peerTint:Show()
+            self.peerBar:SetColorTexture(tr, tg, tb, 0.85)
+            self.peerBar:Show()
+        else
+            self.peerTint:Hide()
+            self.peerBar:Hide()
+        end
         self.name:ClearAllPoints()
-        self.name:SetPoint("RIGHT", self.icons.copy, "LEFT", -8, 0)
+        if linked and self.peerBadge then
+            self.peerBadge:ClearAllPoints()
+            self.peerBadge:SetPoint("RIGHT", self.icons.copy, "LEFT", -6, 0)
+            self.peerBadge:Show()
+            self.name:SetPoint("RIGHT", self.peerBadge, "LEFT", -4, 0)
+        else
+            if self.peerBadge then self.peerBadge:Hide() end
+            self.name:SetPoint("RIGHT", self.icons.copy, "LEFT", -8, 0)
+        end
         if ns.ApplyClassIcon(self.icon, c.class) then
             self.icon:SetSize(18, 18)
             self.name:SetPoint("LEFT", self.icon, "RIGHT", 6, 0)
@@ -449,14 +636,52 @@ function ns.Thread.New(parent, underBar, bare)
         end
         self.name:SetText(ns.DisplayName(c))
         self.name:SetTextColor(ns.NameColor(c, false))
-        self.pinBtn.label:SetText(c.pinned and ns.L("Unpin") or ns.L("Pin"))
         ns.SetActionIcons(self.icons, c)
         self.noteBtn:SetShown(not c.bn)
+
+        -- Slim 14px status bar between log and input for linked peers.
+        if linked then
+            self.log:SetPoint("BOTTOMRIGHT", self.input, "TOPRIGHT", 0, 20)
+            self.statusLeft:ClearAllPoints()
+            self.statusLeft:SetPoint("BOTTOMLEFT", self.input, "TOPLEFT", 2, 3)
+            self.statusLeft:SetPoint("BOTTOMRIGHT", self.input, "TOPRIGHT", -70, 3)
+            self.statusRight:ClearAllPoints()
+            self.statusRight:SetPoint("BOTTOMRIGHT", self.input, "TOPRIGHT", -2, 3)
+            local typing = ns.Peer.IsTyping(c)
+            if typing then
+                self.statusLeft:SetText(ns.Lf("%1$s is typing...", ns.DisplayName(c)))
+            else
+                self.statusLeft:SetText("")
+            end
+            self.statusLeft:SetShown(typing)
+            local rightText = ""
+            if peerInfo and type(peerInfo.seenSeq) == "number" and peerInfo.seenSeq > 0 then
+                rightText = ns.L("Seen")
+            elseif peerInfo and type(peerInfo.mood) == "string" and peerInfo.mood ~= "" then
+                rightText = peerInfo.mood
+            end
+            self.statusRight:SetText(rightText)
+            self.statusRight:SetShown(rightText ~= "")
+        else
+            self.log:SetPoint("BOTTOMRIGHT", self.input, "TOPRIGHT", 0, 6)
+            self.statusLeft:Hide()
+            self.statusRight:Hide()
+        end
+
         local br, bg, bb = ns.BodyColor()
         self.log:Clear()
         local cap = ns.Setting("maxLines") or 80
         self.log:SetMaxLines(cap)
         ns.ApplyFont(self.log, ns.Setting("messageSize"))
+        if peerInfo and peerInfo.font and peerInfo.font ~= "" and ns.Setting("peerApplyFont") ~= false then
+            local fpath = ns.Peer.FONTS[peerInfo.font]
+            if fpath and self.log.SetFont then
+                pcall(self.log.SetFont, self.log, fpath, ns.Setting("messageSize") or 13, "")
+            end
+        end
+        local myHex = ns.Peer and ns.Peer.CleanHex(ns.Setting("peerColor") or "") or ""
+        local peerHex = peerInfo and peerInfo.color or ""
+        local trusted = ns.IsTrustedPeer(c)
         local startAt = 1
         if #c.msgs > cap then
             startAt = #c.msgs - cap + 1
@@ -465,19 +690,53 @@ function ns.Thread.New(parent, underBar, bare)
             local line = c.msgs[i]
             local nr, ng, nb
             local lr, lg, lb
-            if line.hist then
+            if line.hist or line.notice then
                 nr, ng, nb = 0.54, 0.54, 0.54
                 lr, lg, lb = 0.42, 0.42, 0.42
             else
                 nr, ng, nb = ns.NameColor(c, line.me)
                 lr, lg, lb = br, bg, bb
             end
-            local who = line.me and ns.L("You") or ns.DisplayName(c)
+            local who
+            if line.notice then
+                who = ""
+            elseif line.me then
+                who = ns.L("You")
+            elseif c.group and line.sender and line.sender ~= "" then
+                who = line.sender
+            else
+                who = ns.DisplayName(c)
+            end
             local stamp = clock(line.t)
             local when = stamp ~= "" and ("|cff8a8a8a" .. stamp .. "|r ") or ""
+            local bodyHex = ns.Hex(lr, lg, lb)
+            if not line.hist and not line.notice then
+                if line.me and myHex ~= "" then
+                    bodyHex = myHex
+                elseif not line.me and peerHex ~= "" then
+                    bodyHex = peerHex
+                end
+            end
+            local body
+            if line.stamp then
+                body = "|TInterface\\AddOns\\Whisperwell\\Media\\Emoji\\" .. line.stamp .. ".tga:40:40|t"
+            else
+                body = ns.RenderLine(line.text or "", line.me or trusted)
+            end
+            local tail = ""
+            if linked and not line.hist and type(line.seq) == "number" then
+                tail = " |Hwhisperwell:react:" .. tostring(line.seq) .. "|h|cff888888[+]|r|h"
+                if type(line.reactions) == "table" then
+                    for emojiKey, whoReacted in pairs(line.reactions) do
+                        if type(whoReacted) == "table" and (whoReacted.me or whoReacted.peer) then
+                            tail = tail .. " |TInterface\\AddOns\\Whisperwell\\Media\\Emoji\\" .. emojiKey .. ".tga:14:14|t"
+                        end
+                    end
+                end
+            end
             self.log:AddMessage(when .. string.format(
-                "|cff%s%s|r |cff%s%s|r",
-                ns.Hex(nr, ng, nb), who, ns.Hex(lr, lg, lb), ns.Emote(line.text or "")
+                "|cff%s%s|r |cff%s%s|r%s",
+                ns.Hex(nr, ng, nb), who, bodyHex, body, tail
             ))
         end
         if scroll then

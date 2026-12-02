@@ -1,0 +1,59 @@
+local addonName, ns = ...
+
+-- The version this build reports. A packaged build replaces the placeholder in
+-- the .toc, and that value wins when it is there.
+ns.VERSION = "1.2"
+
+function ns.Version()
+    local v = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(addonName, "Version")
+    if type(v) == "string" and v ~= "" and not string.find(v, "@", 1, true) then
+        return (string.gsub(v, "^v", ""))
+    end
+    return ns.VERSION
+end
+
+-- Release notes for the Changes page. Newest first, and only the four most
+-- recent versions are kept. The first entry is the version this build reports.
+ns.CHANGES = {
+    {
+        version = "1.2",
+        current = true,
+        notes = {
+            "Early beta for user-to-user Peer Link and Whisperwell-only group chats. Testers and feedback are very much appreciated!",
+            "Peer Link: when two Whisperwell users talk, the conversation links up. You get a Sunwell badge, a shared room theme, live typing, read receipts, inline emoji reactions, 40px emoji stamps, a personal font, color and mood, and a nudge. Each part can be turned off in Behavior.",
+            "Group chats for Whisperwell users only. Start one from a linked peer's menu, or with /ww group <name>. An invite asks you to accept or decline.",
+            "Group messages reach people who were offline. Members pass messages along, and each member catches up when they log in. Messages are kept for 7 days, up to 200 per room.",
+            "Links in whispers are clickable and open a copy box. Links from strangers are amber with a warning. Trusted contacts skip the warning.",
+            "/ww history opens a browser that searches all your characters. Export a conversation as TXT, Markdown, JSON, or CSV.",
+            "The title bar shows the current version and uses icons with hover tooltips: Copy, Invite, Guild Invite, Who, Pin, Note, and Clear.",
+            "The strip starts above the chat tabs. The strip and the new-whisper notice can each be moved in unlock mode.",
+            "The mini card flies out beside the tiles without covering them. Sending from the mini card or an individual window stays in that window and does not leak into General chat.",
+            "Game AFK and DND notices for people you have a conversation with now show in Whisperwell instead of default chat, and messages you type no longer block your own away reply.",
+            "On WoW Forever, guild invites show a /ginvite line to copy, because the game blocks the invite call from addons.",
+            "/ww debug reports Peer Link state, groups, trusted contacts, and the notice positions.",
+            "Fixed: peer room themes apply cleanly without color errors, title bar buttons respond to hover and clicks, and the list no longer leaves a gap.",
+        },
+    },
+    {
+        version = "1.1",
+        notes = {
+            "Copy a whole conversation from its title bar icon, or drag over one line to copy just that line.",
+            "Add friend is in the conversation menu, and it is hidden when the person is already a friend. On WoW Forever it adds the first name and surname.",
+            "The one window has an Unread filter that shows only conversations with unread messages.",
+            "Whispers hidden during chat lockdown wait and join their conversation once WoW can read them. They are kept in memory for an hour and not through /reload.",
+            "The window stays solid on the Auto and EllesmereUI themes when EllesmereUI skins it.",
+        },
+    },
+    {
+        version = "1.0",
+        notes = {
+            "First release for live Midnight 12.1.7 and the 12.2 test realm.",
+        },
+    },
+    {
+        version = "0.71",
+        notes = {
+            "Invite, guild invite, and Who icons on the chat title bars.",
+        },
+    },
+}

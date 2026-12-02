@@ -6,6 +6,9 @@
 
 Whisperwell keeps your whispers beside EllesmereUI chat, instead of leaving them in the default whisper popups. A side strip shows your recent conversations, and a whisper window holds the whole thread.
 
+> **Version 1.2 Beta — Testers & Feedback Wanted!**
+> This is an early beta build introducing user-to-user **Peer Link** and **Whisperwell-only group chats** (with offline relay sync). We need testers — if you run into anything or have ideas, please grab `/ww debug` and share feedback on [GitHub Issues](https://github.com/Co2Noss/Whisperwell/issues) or Discord!
+
 ## Requirements
 
 - Retail Midnight 12.1.7, the 12.2 public test realm, and WoW Forever (interface 16001)
@@ -45,9 +48,13 @@ Auto follows your chat. You can also pick a fixed look: Blizzard, ElvUI, Ellesme
 
 ## Features
 
+- **Whisperwell Peer Link:** when both players use Whisperwell, conversations automatically unlock a Sunwell badge, shared room themes, live typing indicators, read receipts, clickable inline emoji reactions, 40px emoji stamps (Shift-click an emoji), personal whisper font/color/mood, and a rate-limited nudge. Every peer feature can be toggled in Behavior settings.
+- **Clickable links & trusted contacts:** URLs in whispers open a copyable link dialog. Links from strangers are amber with a safety warning; friends and saved trusted contacts are blue with no warning.
+- **History browser & export:** `/ww history` (or the History button in Behavior settings) lets you search saved conversations across characters and export them as plain text, Markdown, JSON, or CSV.
+- **Compact icon header:** Copy, Invite, Guild Invite, Who, Pin, Note, and Clear sit as hover-tooltip icons right in the title bar.
+- **Unlockable notice & chat-tab clearance:** the strip starts above the chat tabs, and both the strip and the new-whisper notice can be moved in EllesmereUI unlock mode.
 - Search that finds names and words
 - Saved whispers, stored as Name-Realm, that come back after a reload
-- Pins, notes, and conversation history
 - Copy a whole conversation from its title bar, or drag over one line to copy just that line
 - Add friend from the conversation menu, hidden when they already are one
 - Unread filter on the one window
@@ -60,10 +67,24 @@ Auto follows your chat. You can also pick a fixed look: Blizzard, ElvUI, Ellesme
 - Optional minimap button
 - Settings live in the Whisperwell section of the EllesmereUI options
 
+## Whisperwell Peer Link & Group Chats (Beta)
+
+![Whisperwell Peer Link](https://raw.githubusercontent.com/Co2Noss/Whisperwell/main/screenshots/peer-link.png)
+
+When two Whisperwell users whisper each other, the conversation links automatically over the `WHISPERWELL` addon channel:
+
+- **Sunwell peer badge & shared room theme** (Sunwell, Arcane, Fel, Frost, Ember, Void, Rose)
+- **Live typing indicator & read receipts** (`Seen`) in the thread footer
+- **Inline emoji reactions** via `[+]` and **40px emoji stamps** via Shift-click in the emoji picker
+- **Personal style** (font, color, mood tag) and a **Nudge** action in the conversation menu
+- **Whisperwell-only group chats:** start one from a linked peer's menu or with `/ww group <name>`. Invites prompt to accept or decline, and online members relay messages so offline friends catch up when they log in (7 days / 200 messages per room).
+
 ## Commands
 
 - `/ww` or `/whisperwell`: open or close the whisper window
 - `/ww options`: open settings
+- `/ww history`: open the history browser and exporter
+- `/ww group <name>`: start a Whisperwell-only group chat (beta)
 - `/ww demo`: show a few fake whispers so you can see the strip and window
 - `/ww demo clear`: remove the fake whispers
 - `/ww away your message`: set an away reply and turn it on

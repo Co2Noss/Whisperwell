@@ -245,6 +245,48 @@ check("shortcode becomes a texture", type(up) == "string"
     and string.find(up, "thumbsup.tga", 1, true) ~= nil
     and string.find(up, ":thumbsup:", 1, true) == nil)
 check("shortcode glued to a word stays put", ns.Emote(":thumbsup:now") == ":thumbsup:now")
+
+-- Incoming text cannot carry WoW codes; web addresses become copyable links.
+check("pipes are escaped", ns.EscapePipes("a|b") == "a||b")
+check("fake item link is escaped, not linked", ns.Emote("|Hitem:1|h[x]|h") == "||Hitem:1||h[x]||h")
+check("neutral emoticon still works after escaping", string.find(ns.Emote("a :| b"), "neutral", 1, true) ~= nil)
+local strangerLine = ns.RenderLine("see https://example.com/page now", false)
+check("stranger address is a whisperwell link", string.find(strangerLine, "|Hwhisperwell:url:https://example.com/page|h", 1, true) ~= nil)
+check("stranger link is amber", string.find(strangerLine, "|cffffb347", 1, true) ~= nil)
+check("friend link is blue", string.find(ns.RenderLine("https://example.com/page", true), "|cff7fbfff", 1, true) ~= nil)
+local trailLine = ns.RenderLine("go to https://example.com.", true)
+check("trailing period stays outside the link", string.find(trailLine, "|Hwhisperwell:url:https://example.com|h", 1, true) ~= nil and string.find(trailLine, "|r|h.", 1, true) ~= nil)
+check("www address is linked", string.find(ns.RenderLine("www.example.com", false), "|Hwhisperwell:url:www.example.com|h", 1, true) ~= nil)
+check("plain text is not linked", string.find(ns.RenderLine("hello there", false), "|H", 1, true) == nil)
+check("LinkUrl reads our links", ns.LinkUrl("whisperwell:url:https://a.bc") == "https://a.bc")
+check("LinkUrl ignores item links", ns.LinkUrl("item:1234") == nil)
+check("LinkUrl ignores nil", ns.LinkUrl(nil) == nil)
+check("link dialog opens for a stranger", pcall(ns.ShowLink, "https://example.com", false) and true or false)
+check("link dialog opens for a friend", pcall(ns.ShowLink, "https://example.com", true) and true or false)
+check("IsTrustedPeer refuses nil", ns.IsTrustedPeer(nil) == false)
+check("IsTrustedPeer refuses Battle.net", ns.IsTrustedPeer({ bn = 7, name = "Ada" }) == false)
+
+-- Trusted contacts: saved across characters, so links from them need no warning.
+check("trust key for a character", ns.TrustKey({ name = "Ada-Area52" }) == "Ada-Area52")
+check("trust key for Battle.net uses the tag", ns.TrustKey({ bn = 7, tag = "Ada#1234" }) == "bn:Ada#1234")
+check("trust key refuses demo", ns.TrustKey({ name = "Ada-Area52", demo = true }) == nil)
+local trustee = { name = "Trusty-Area52", msgs = {} }
+check("stranger is not trusted", ns.IsTrusted(trustee) == false)
+ns.SetTrusted(trustee, true)
+check("trusted contact is trusted", ns.IsTrusted(trustee) == true)
+check("trusted contact needs no link warning", ns.IsTrustedPeer(trustee) == true)
+check("trusted contact link is blue", string.find(ns.RenderLine("https://example.com", ns.IsTrustedPeer(trustee)), "|cff7fbfff", 1, true) ~= nil)
+check("trust is saved to the account", WhisperwellDB.trusted["Trusty-Area52"] == true)
+ns.SetTrusted(trustee, false)
+check("stop trusting removes it", ns.IsTrusted(trustee) == false and WhisperwellDB.trusted["Trusty-Area52"] == nil)
+local pal = { bn = 7, tag = "Pal#1234", name = "Pal" }
+ns.SetTrusted(pal, true)
+check("battle.net contact can be trusted", ns.IsTrustedPeer(pal) == true)
+ns.SetTrusted(pal, false)
+check("battle.net contact can be untrusted", ns.IsTrustedPeer(pal) == false)
+local demoTrust = { name = "Demo-Area52", demo = true }
+ns.SetTrusted(demoTrust, true)
+check("demo cannot be trusted", ns.IsTrusted(demoTrust) == false)
 check("emoji picker has the noto set", type(ns.Emoji) == "table" and #ns.Emoji >= 30)
 
 forever()
@@ -299,6 +341,11 @@ local okSafe = ns.SafeCall("probe", function() error("boom") end)
 check("SafeCall catches errors", okSafe == false and #ns.debugErrors == 1)
 local report = ns.DebugReport()
 check("DebugReport includes addon and error", string.find(report, "Whisperwell", 1, true) ~= nil and string.find(report, "probe: ", 1, true) ~= nil)
+check("DebugReport includes peer link state", string.find(report, "Peer Link: on=", 1, true) ~= nil and string.find(report, "prefix=", 1, true) ~= nil)
+check("changelog puts the current version first", ns.CHANGES[1].version == ns.VERSION and ns.CHANGES[1].current == true)
+check("changelog keeps at most four versions", #ns.CHANGES <= 4)
+check("version falls back to the build constant without a toc value", ns.Version() == ns.VERSION)
+check("DebugReport includes trusted, history, and notice", string.find(report, "Trusted contacts: ", 1, true) ~= nil and string.find(report, "History: ready", 1, true) ~= nil and string.find(report, "Notice: strip=", 1, true) ~= nil)
 local debugOk, debugErr = pcall(SlashCmdList.WHISPERWELL, "debug")
 check("debug slash works without chat", debugOk == true)
 if not debugOk then
@@ -335,7 +382,7 @@ check("enUS stays English", ns.L("Pin") == "Pin")
 locale = "enGB"
 check("enGB stays English", ns.L("Pin") == "Pin")
 
-for _, file in ipairs({ "invite.tga", "guild.tga", "who.tga", "copy.tga" }) do
+for _, file in ipairs({ "invite.tga", "guild.tga", "who.tga", "copy.tga", "pin.tga", "note.tga", "clear.tga" }) do
     local handle = io.open(addon .. "/Media/Actions/" .. file, "rb")
     check("header icon " .. file .. " exists", handle ~= nil)
     if handle then
@@ -437,6 +484,166 @@ local adaConvo = ns.Get("Ada-Area52")
 check("queued whisper lands in its conversation", adaConvo ~= nil and adaConvo.msgs[#adaConvo.msgs].text == "Readable after lockdown")
 check("queue empties once the text is readable", #ns.pendingChat == 0)
 
+-- Away reply: our own reply starts the 15-minute gate. Messages you type do not.
+do
+    local sentAway = {}
+    local origChat = C_ChatInfo
+    local origAFK = UnitIsAFK
+    local origGetTime = GetTime
+    local clock = 1000
+    C_ChatInfo = {
+        SendChatMessage = function(text, _, _, target)
+            if text == "Away now" then
+                sentAway[#sentAway + 1] = target
+            end
+            return true
+        end,
+    }
+    UnitIsAFK = function() return true end
+    GetTime = function() return clock end
+    ns.SetSetting("awayText", "Away now", true)
+    ns.SetSetting("awayOn", true, true)
+    ns.awaySent = {}
+
+    ns.OnChatEvent("CHAT_MSG_WHISPER", "Hi", "Cy-Area52")
+    check("away reply goes out on the first whisper", #sentAway == 1)
+    clock = 1100
+    ns.OnChatEvent("CHAT_MSG_WHISPER", "Again", "Cy-Area52")
+    check("away reply waits 15 minutes", #sentAway == 1)
+    clock = 1950
+    ns.OnChatEvent("CHAT_MSG_WHISPER", "Back?", "Cy-Area52")
+    check("away reply returns after 15 minutes", #sentAway == 2)
+
+    local fay = { key = ns.ToonKey("Fay-Area52"), name = "Fay-Area52", msgs = {}, unread = 0 }
+    ns.convos[fay.key] = fay
+    clock = 2000
+    ns.Send(fay, "hello")
+    ns.OnChatEvent("CHAT_MSG_WHISPER", "Hey", "Fay-Area52")
+    check("messages you type do not block the away reply", #sentAway == 3 and sentAway[3] == "Fay-Area52")
+
+    ns.SetSetting("awayOn", false, true)
+    C_ChatInfo = origChat
+    UnitIsAFK = origAFK
+    GetTime = origGetTime
+    ns.convos[fay.key] = nil
+end
+
+-- Game AFK notice: taken into a conversation we already have, and kept out of default chat.
+do
+    local cy = ns.convos[ns.ToonKey("Cy-Area52")]
+    local before = #cy.msgs
+    ns.OnNotice("CHAT_MSG_AFK", "Cy is Away: AFK", "Cy-Area52")
+    local last = cy.msgs[#cy.msgs]
+    check("game notice lands in an existing conversation", #cy.msgs == before + 1 and last.notice == true and last.me == nil)
+    ns.OnNotice("CHAT_MSG_DND", "__secret__", "Cy-Area52")
+    check("hidden game notice is not recorded", #cy.msgs == before + 1)
+    check("notice for a known contact is taken from default chat", ns.NoticeCaptured("Cy-Area52") == true)
+    check("notice for a stranger stays in default chat", ns.NoticeCaptured("Stranger-Area52") == false)
+    ns.OnNotice("CHAT_MSG_DND", "Stranger is Do Not Disturb", "Stranger-Area52")
+    check("notice without a conversation creates none", ns.convos[ns.ToonKey("Stranger-Area52")] == nil)
+end
+
+-- Guild invite: opens a copyable /ginvite command instead of calling protected C_GuildInfo.Invite.
+local protectedCalled = false
+C_GuildInfo = { Invite = function() protectedCalled = true end }
+GuildInvite = function() protectedCalled = true end
+IsInGuild = function() return true end
+CanGuildInvite = function() return true end
+retail()
+check("guild invite allowed on retail", ns.ShowGuildInvite({ name = "Ada-Area52" }) == true)
+check("guild invite returns true without calling protected API", ns.GuildInvite({ name = "Ada-Area52" }) == true and protectedCalled == false)
+forever()
+check("guild invite allowed on Forever", ns.ShowGuildInvite({ name = "Ada-Area52" }) == true)
+check("guild invite works on Forever without calling protected API", ns.GuildInvite({ name = "Ada-Area52" }) == true and protectedCalled == false)
+retail()
+
+-- Debug log catches ADDON_ACTION_FORBIDDEN and ADDON_ACTION_BLOCKED for Whisperwell only.
+ns.debugErrors = {}
+local evHandler = ns.eventFrame and ns.eventFrame.GetScript and ns.eventFrame:GetScript("OnEvent")
+if type(evHandler) == "function" then
+    evHandler(ns.eventFrame, "ADDON_ACTION_FORBIDDEN", "OtherAddon", "Invite()")
+    check("debug ignores other addon forbidden events", #ns.debugErrors == 0)
+    evHandler(ns.eventFrame, "ADDON_ACTION_FORBIDDEN", "Whisperwell", "Invite()")
+    check("debug records Whisperwell ADDON_ACTION_FORBIDDEN", #ns.debugErrors == 1 and string.find(ns.debugErrors[1], "Invite()", 1, true) ~= nil)
+    evHandler(ns.eventFrame, "ADDON_ACTION_BLOCKED", "Whisperwell", "CastSpell()")
+    check("debug records Whisperwell ADDON_ACTION_BLOCKED", #ns.debugErrors == 2 and string.find(ns.debugErrors[2], "ADDON_ACTION_BLOCKED", 1, true) ~= nil)
+end
+ns.debugErrors = {}
+
+-- StackChrome raises solo title buttons above wwHead so they stay clickable.
+local fakeHeadLvl, fakeBtnLvl = 0, 0
+local fakeChromeWin = {
+    GetFrameLevel = function() return 10 end,
+    wwHead = { SetFrameLevel = function(_, n) fakeHeadLvl = n end },
+    wwTitleButtons = { { SetFrameLevel = function(_, n) fakeBtnLvl = n end } },
+}
+ns.StackChrome(fakeChromeWin)
+check("StackChrome raises title buttons above wwHead", fakeBtnLvl > fakeHeadLvl)
+
+-- History browser & export formats (txt, md, json, csv).
+local histConvo = {
+    key = "char:ada-area52",
+    name = "Ada-Area52",
+    msgs = {
+        { me = false, text = "hello, \"friend\"!", t = 1700000000 },
+        { me = true, text = "back\\slash", t = 1700000060 },
+    },
+}
+local hTxt = ns.History.Format(histConvo, "txt")
+check("history txt formats messages", string.find(hTxt, "Ada: hello, \"friend\"!", 1, true) ~= nil)
+local hMd = ns.History.Format(histConvo, "md")
+check("history md uses bold sender", string.find(hMd, "**Ada**", 1, true) ~= nil)
+local hJson = ns.History.Format(histConvo, "json")
+check("history json escapes quotes and backslashes",
+    string.find(hJson, "\\\"friend\\\"", 1, true) ~= nil and string.find(hJson, "back\\\\slash", 1, true) ~= nil)
+local hCsv = ns.History.Format(histConvo, "csv")
+check("history csv has header and quotes commas",
+    string.find(hCsv, "timestamp,sender,direction,text", 1, true) ~= nil and string.find(hCsv, "\"hello, \"\"friend\"\"!\"", 1, true) ~= nil)
+local histOk, histErr = pcall(ns.History.Open)
+check("history window opens cleanly", histOk == true)
+if not histOk then
+    say(tostring(histErr))
+end
+
+-- Peer Link: encode/decode, handshake, master toggle, theme, typing, reactions, stamps, nudge.
+ns.Peer.ResetForTest()
+local enc = ns.Peer.Encode("HELLO", "1", "ffaa00", "blizzard", "In keys")
+local decKind, decParts = ns.Peer.Decode(enc)
+check("peer encode/decode round-trip", decKind == "HELLO" and decParts[4] == "ffaa00" and decParts[6] == "In keys")
+check("peer decode rejects secret payload", ns.Peer.Decode("__secret__") == nil)
+check("peer decode rejects bad version", ns.Peer.Decode("9|HELLO") == nil)
+
+local peerSent = {}
+C_ChatInfo = {
+    RegisterAddonMessagePrefix = function() return true end,
+    SendAddonMessage = function(prefix, payload, ch, target)
+        peerSent[#peerSent + 1] = { prefix = prefix, payload = payload, ch = ch, target = target }
+        return true
+    end,
+}
+local peerConvo = {
+    key = "char:peerpal-area52",
+    name = "Peerpal-Area52",
+    msgs = { { me = false, text = "hey", t = 1700000000, seq = 42 } },
+}
+ns.convos[peerConvo.key] = peerConvo
+ns.SetSetting("peerLink", true, true)
+check("peer HELLO links conversation and replies HELLO_ACK",
+    ns.Peer.OnMessage("WHISPER", "Peerpal-Area52", "1|HELLO|1|6bd4ff|blizzard|In keys") == true
+    and ns.Peer.IsLinked(peerConvo) == true
+    and #peerSent == 1 and string.find(peerSent[1].payload, "1|HELLO_ACK|", 1, true) == 1)
+check("peer style parsed", ns.Peer.Info(peerConvo).color == "6bd4ff" and ns.Peer.Info(peerConvo).mood == "In keys")
+check("peer THEME sets conversation theme", ns.Peer.SetTheme(peerConvo, "arcane") == true and peerConvo.peerTheme == "arcane" and ns.Peer.ThemeColor(peerConvo) ~= nil)
+check("peer REACT toggles reaction", ns.Peer.ToggleReaction(peerConvo, 42, "smile") == true and peerConvo.msgs[1].reactions.smile.me == true)
+check("peer STAMP appends synthetic stamp", ns.Peer.SendStamp(peerConvo, "fire") == true and peerConvo.msgs[#peerConvo.msgs].stamp == "fire")
+check("peer NUDGE sends once then enforces cooldown", ns.Peer.Nudge(peerConvo) == true and ns.Peer.Nudge(peerConvo) == false)
+ns.SetSetting("peerLink", false, true)
+check("peerLink off disables linked state and ignores incoming",
+    ns.Peer.IsLinked(peerConvo) == false and ns.Peer.OnMessage("WHISPER", "Peerpal-Area52", "1|THEME|fel") == false)
+ns.SetSetting("peerLink", true, true)
+ns.convos[peerConvo.key] = nil
+ns.Peer.ResetForTest()
+
 local function collectKeys(path)
     local handle = io.open(path, "r")
     if not handle then
@@ -472,6 +679,194 @@ for i = 1, #files do
             end
         end
     end
+end
+
+-- Whisperwell-only Group Chats
+do
+    ns.Peer.ResetForTest()
+    ns.SetSetting("peerLink", true, true)
+    local sentAddon = {}
+    local origSendAddon = C_ChatInfo.SendAddonMessage
+    C_ChatInfo.SendAddonMessage = function(prefix, msg, chan, target)
+        sentAddon[#sentAddon + 1] = { prefix = prefix, msg = msg, chan = chan, target = target }
+        return true
+    end
+
+    local peerConvo = { key = "char:zara-area52", name = "Zara-Area52", msgs = {} }
+    ns.convos[peerConvo.key] = peerConvo
+    ns.Peer.OnMessage("WHISPER", "Zara-Area52", ns.Peer.Encode("HELLO", "1.2", "", "", ""))
+    check("group chat prerequisite: peer is linked", ns.Peer.IsLinked(peerConvo) == true)
+
+    sentAddon = {}
+    local grp = ns.Peer.CreateGroup("M+ Squad", peerConvo)
+    check("CreateGroup creates a group conversation", grp ~= nil and grp.group == true and grp.name == "M+ Squad")
+    check("CreateGroup sends GRP_INV to initial peer", #sentAddon == 1 and string.find(sentAddon[1].msg, "GRP_INV", 1, true) ~= nil)
+
+    -- Zara accepts and says hello with the room secret
+    ns.Peer.OnMessage("WHISPER", "Zara-Area52", ns.Peer.Encode("GRP_HELLO", grp.groupId, grp.secret))
+    check("GRP_HELLO with the secret adds member to group", ns.Peer.MemberCount(grp) == 2)
+
+    -- Send a group message via ns.Send
+    sentAddon = {}
+    local okSend = ns.Send(grp, "ready for key?")
+    check("ns.Send routes group conversation to SendGroupMessage", okSend == true and #grp.msgs == 1 and grp.msgs[1].text == "ready for key?")
+    check("SendGroupMessage fans out GRP_MSG to other members", #sentAddon == 1 and sentAddon[1].target == "Zara-Area52" and string.find(sentAddon[1].msg, "GRP_MSG", 1, true) ~= nil)
+
+    -- Receive a GRP_MSG from peer
+    ns.Peer.OnMessage("WHISPER", "Zara-Area52", ns.Peer.Encode("GRP_MSG", grp.groupId, "Zara-Area52", 99, "omw!"))
+    check("incoming GRP_MSG appends with sender name", #grp.msgs == 2 and grp.msgs[2].sender == "Zara-Area52" and grp.msgs[2].text == "omw!")
+
+    -- Receive GRP_THEME
+    ns.Peer.OnMessage("WHISPER", "Zara-Area52", ns.Peer.Encode("GRP_THEME", grp.groupId, "arcane"))
+    check("incoming GRP_THEME sets group theme", grp.peerTheme == "arcane")
+
+    -- Incoming GRP_INV triggers Accept/Decline prompt, AcceptGroupInvite joins
+    local gotInv = nil
+    local origShowInv = ns.ShowGroupInvite
+    ns.ShowGroupInvite = function(inv) gotInv = inv; return true end
+    ns.Peer.OnMessage("WHISPER", "Zara-Area52", ns.Peer.Encode("GRP_INV", "room42", "Raid Team", "sec123", "Zara-Area52"))
+    check("incoming GRP_INV triggers prompt", gotInv ~= nil and gotInv.roomId == "room42" and gotInv.roomName == "Raid Team")
+    ns.ShowGroupInvite = origShowInv
+
+    local joined = ns.Peer.AcceptGroupInvite(gotInv)
+    check("AcceptGroupInvite creates and joins room", joined ~= nil and joined.group == true and ns.Peer.MemberCount(joined) == 2)
+
+    -- Leave group
+    ns.Peer.LeaveGroup(joined)
+    check("LeaveGroup removes room locally", ns.convos[joined.key] == nil)
+
+    -- Offline relay. A fresh room, with only me in it at first.
+    local room = ns.Peer.CreateGroup("Relay Test", nil)
+    local myKey = next(room.members)
+    ns.Send(room, "one")
+    ns.Send(room, "two")
+    check("own messages are numbered in order", room.prefix[myKey] == 2 and #room.msgs == 2)
+
+    -- Kai was offline. Kai's hello gets our vector back, marked as the last chunk.
+    sentAddon = {}
+    ns.Peer.OnMessage("WHISPER", "Kai-Area52", ns.Peer.Encode("GRP_HELLO", room.groupId, room.secret))
+    local helloReply = sentAddon[1]
+    check("hello from a member is answered with a vector",
+        #sentAddon == 1 and helloReply.target == "Kai-Area52" and string.find(helloReply.msg, "|GRP_HAVE|", 1, true) ~= nil
+        and string.find(helloReply.msg, "|1|l|", 1, true) ~= nil and string.find(helloReply.msg, "=2", 1, true) ~= nil)
+
+    -- Kai's vector says nothing held. We push both of our messages to Kai.
+    sentAddon = {}
+    ns.Peer.OnMessage("WHISPER", "Kai-Area52", ns.Peer.Encode("GRP_HAVE", room.groupId, room.secret, "0", "l", "Kai-Area52=0"))
+    local toKai = 0
+    for i = 1, #sentAddon do
+        if sentAddon[i].target == "Kai-Area52" and string.find(sentAddon[i].msg, "|GRP_MSG|", 1, true) then
+            toKai = toKai + 1
+        end
+    end
+    check("catch-up pushes every stored message to a member who was offline", toKai == 2)
+
+    -- Zara's message reaches us through Kai, then goes on to Newbie who was also offline.
+    ns.Peer.OnMessage("WHISPER", "Kai-Area52", ns.Peer.Encode("GRP_MSG", room.groupId, "Zara-Area52", 1, "zara first"))
+    check("message from an origin is stored when a member passes it on", room.prefix["zara-area52"] == 1)
+    sentAddon = {}
+    ns.Peer.OnMessage("WHISPER", "Newbie-Area52", ns.Peer.Encode("GRP_HAVE", room.groupId, room.secret, "0", "l", "Newbie-Area52=0"))
+    local relayed = false
+    for i = 1, #sentAddon do
+        if sentAddon[i].target == "Newbie-Area52" and string.find(sentAddon[i].msg, "Zara-Area52|1|zara first", 1, true) then
+            relayed = true
+        end
+    end
+    check("relayed message is passed on to a member who is behind", relayed)
+
+    -- The same message again changes nothing.
+    local before = #room.msgs
+    ns.Peer.OnMessage("WHISPER", "Kai-Area52", ns.Peer.Encode("GRP_MSG", room.groupId, "Zara-Area52", 1, "zara first"))
+    check("duplicate relayed message is ignored", #room.msgs == before)
+
+    -- Out-of-order arrival: seq 3 before seq 2 still ends with a full prefix.
+    ns.Peer.OnMessage("WHISPER", "Kai-Area52", ns.Peer.Encode("GRP_MSG", room.groupId, "Zara-Area52", 3, "third"))
+    check("a gap is held until it fills", room.prefix["zara-area52"] == 1)
+    ns.Peer.OnMessage("WHISPER", "Kai-Area52", ns.Peer.Encode("GRP_MSG", room.groupId, "Zara-Area52", 2, "second"))
+    check("the gap fills and the prefix catches up", room.prefix["zara-area52"] == 3)
+
+    -- Outsiders get nothing. Wrong secret means no vector, and a stranger's message is dropped.
+    sentAddon = {}
+    ns.Peer.OnMessage("WHISPER", "Mallory-Evil", ns.Peer.Encode("GRP_HELLO", room.groupId, "wrongsecret"))
+    check("hello with the wrong secret gets no reply", #sentAddon == 0)
+    before = #room.msgs
+    ns.Peer.OnMessage("WHISPER", "Mallory-Evil", ns.Peer.Encode("GRP_MSG", room.groupId, "Mallory-Evil", 1, "spam"))
+    check("message from a non-member is dropped", #room.msgs == before)
+
+    -- Retention cap: a flood of new messages keeps only the newest 200.
+    for seq = 4, 208 do
+        ns.Peer.OnMessage("WHISPER", "Kai-Area52", ns.Peer.Encode("GRP_MSG", room.groupId, "Zara-Area52", seq, "m" .. seq))
+    end
+    check("room keeps at most 200 messages", #room.msgs == 200)
+
+    -- Login sync says hello to every member we know.
+    sentAddon = {}
+    ns.Peer.SyncGroups()
+    local helloed = 0
+    for i = 1, #sentAddon do
+        if string.find(sentAddon[i].msg, "|GRP_HELLO|", 1, true) then
+            helloed = helloed + 1
+        end
+    end
+    check("login sync says hello to each member", helloed >= 2)
+
+    ns.Peer.LeaveGroup(room)
+    ns.Peer.LeaveGroup(grp)
+    C_ChatInfo.SendAddonMessage = origSendAddon
+end
+
+-- Regression tests: peer theme color RGB, mini/solo send does not open hub, outgoing filter when open.
+do
+    local tc = { key = "Theme-Area52", name = "Theme-Area52", peerTheme = "ember", msgs = {}, unread = 0 }
+    ns.convos[tc.key] = tc
+    local r, g, b = ns.Peer.ThemeColor(tc)
+    check("peer theme returns all three RGB numbers", type(r) == "number" and type(g) == "number" and type(b) == "number")
+    local t = ns.Thread.New(UIParent, false, false)
+    t.host.GetFrameLevel = function() return 1 end
+    local gotR, gotG, gotB, gotA
+    t.peerTint.SetColorTexture = function(_, rr, gg, bb, aa)
+        gotR, gotG, gotB, gotA = rr, gg, bb, aa
+    end
+    local okRefresh, refreshErr = pcall(function()
+        t:SetKey(tc.key)
+        t:Refresh(false)
+    end)
+    if not okRefresh then
+        say("  refresh error: " .. tostring(refreshErr))
+    end
+    check("Thread:Refresh applies peer theme with all four RGBA numbers",
+        okRefresh == true and type(gotR) == "number" and type(gotG) == "number" and type(gotB) == "number" and type(gotA) == "number")
+
+    local focused = false
+    local origFocus = ns.Hub and ns.Hub.Focus
+    local origIsOpen = ns.IsOpen
+    local origCombat = InCombatLockdown
+    InCombatLockdown = function() return false end
+    ns.Hub = ns.Hub or {}
+    ns.Hub.Focus = function() focused = true end
+    ns.SetSetting("popOnSend", true, true)
+    ns.IsOpen = function(k) return k == tc.key end
+    ns.Add(tc, "from mini", true)
+    check("sending while conversation is already open does not pop hub", focused == false)
+    ns.IsOpen = function() return false end
+    ns.Add(tc, "from slash", true)
+    check("sending while conversation is closed still pops hub when popOnSend is on", focused == true)
+
+    ns.SetSetting("popOnSend", false, true)
+    ns.IsOpen = function(k) return k == tc.key end
+    check("outgoing whisper stays hidden from general chat when conversation is open",
+        ns.HideFromChat(nil, "CHAT_MSG_WHISPER_INFORM", "hi", "Theme-Area52") == true)
+    ns.IsOpen = function() return false end
+    check("outgoing whisper shows in general chat when popOnSend is off and conversation is closed",
+        ns.HideFromChat(nil, "CHAT_MSG_WHISPER_INFORM", "hi", "Theme-Area52") == false)
+    ns.SetSetting("popOnSend", true, true)
+    check("outgoing whisper is hidden from general chat when popOnSend is on",
+        ns.HideFromChat(nil, "CHAT_MSG_WHISPER_INFORM", "hi", "Theme-Area52") == true)
+
+    ns.Hub.Focus = origFocus
+    ns.IsOpen = origIsOpen
+    InCombatLockdown = origCombat
+    ns.convos[tc.key] = nil
 end
 
 local catalogs = { "deDE", "esES", "esMX", "frFR", "itIT", "koKR", "ptBR", "ruRU", "zhCN", "zhTW" }

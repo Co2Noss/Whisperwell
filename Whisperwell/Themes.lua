@@ -440,6 +440,9 @@ function ns.StackChrome(frame)
         return
     end
     local base = frame:GetFrameLevel()
+    if type(base) ~= "number" then
+        return
+    end
     if frame.wwChrome then
         lowerTree(frame.wwChrome, base, 0)
         local container = frame.wwChrome.TitleContainer
@@ -455,6 +458,14 @@ function ns.StackChrome(frame)
     end
     if frame.wwTitleHold and frame.wwTitleHold.SetFrameLevel then
         frame.wwTitleHold:SetFrameLevel(base + 8)
+    end
+    if type(frame.wwTitleButtons) == "table" then
+        for i = 1, #frame.wwTitleButtons do
+            local btn = frame.wwTitleButtons[i]
+            if btn and btn.SetFrameLevel then
+                btn:SetFrameLevel(base + 12)
+            end
+        end
     end
     if frame.wwGrip and frame.wwGrip.SetFrameLevel then
         frame.wwGrip:SetFrameLevel(base + 15)

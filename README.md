@@ -6,7 +6,10 @@
 
 <p align="center"><strong>Whispers, next to the chat.</strong></p>
 
-<p align="center">Version 1.1</p>
+<p align="center">Version 1.2 (Beta)</p>
+
+> **v1.2 Beta — Testers & Feedback Wanted!**
+> User-to-user **Peer Link** and **Whisperwell-only group chats** (with offline message relay) are brand new and in early beta. If you and a friend try them out, feedback and bug reports are very much appreciated — use `/ww debug` and open a [GitHub issue](https://github.com/Co2Noss/Whisperwell/issues) or message Co2Noss on Discord!
 
 <p align="center">
   A side strip and a whisper window for EllesmereUI on retail World of Warcraft and WoW Forever.<br>
@@ -16,7 +19,7 @@
 <p align="center">
   <a href="https://github.com/Co2Noss/Whisperwell"><img src="https://img.shields.io/github/stars/Co2Noss/Whisperwell?style=for-the-badge&label=GitHub%20Stars%20%E2%AD%90&logo=github&color=yellow" alt="GitHub Stars"></a>
   <a href="https://www.curseforge.com/wow/addons/whisperwell"><img src="https://cf.way2muchnoise.eu/full_1840958_Downloads.svg?badge_style=for_the_badge" alt="CurseForge Downloads"></a>
-  <a href="https://github.com/Co2Noss/Whisperwell/releases"><img src="https://img.shields.io/badge/version-1.1-0cd29f?style=for-the-badge" alt="Version 1.1"></a>
+  <a href="https://github.com/Co2Noss/Whisperwell/releases"><img src="https://img.shields.io/badge/version-1.2-0cd29f?style=for-the-badge" alt="Version 1.2"></a>
 </p>
 
 ## Download
@@ -61,7 +64,7 @@ Left-click a tile to open that conversation. Behavior settings choose what opens
 
 The strip starts on a corner of chat. The Sunwell logo opens the window, and a count sits on it when something is unread. Tiles extend right, left, down, or up from that logo. The conversation card opens to the right, left, up, or down. Up to twelve tiles can sit on the strip.
 
-Drag the strip in EllesmereUI unlock mode. Reset position in the Whisperwell display settings puts it back on the chat frame. Drag the outer edge of the card to change its size.
+The strip starts above the chat tabs on a corner of chat. Drag the strip or the new-whisper notice in EllesmereUI unlock mode. Reset position in the Whisperwell display settings puts both back on the chat frame. Drag the outer edge of the card to change its size.
 
 A Sunwell button can sit on the minimap. Left-click opens the whisper windows, right-click opens settings, and dragging it around the minimap saves the spot. Display settings can hide that button, the chat icon, or the settings gear.
 
@@ -69,7 +72,20 @@ A Sunwell button can sit on the minimap. Left-click opens the whisper windows, r
 
 `/ww` or `/whisperwell` opens the whisper window. The Sunwell sits in the title bar. Pinned conversations are first, with a small pin on the row. Search sits over the list. A name finds that person and any conversation that mentions them. A word finds every conversation whose messages contain it. The selected thread and the reply box are on the right. Clear all drops the unpinned conversations. A gear beside it opens Whisperwell settings. Escape closes the window. Drag the title to move it, and drag the bottom-right corner to resize it. Drag the gold divider to give the chat more room. The one window has an Unread filter that shows only conversations with unread messages.
 
-The copy icon in a conversation's title bar copies the whole conversation. Ctrl+A copies all of it in the thread, and dragging over one line copies just that line. The conversation menu has Add friend, which is hidden when that person is already on your friends list. A narrow list drops the name and fills that column with the class icon. A few emoticons, such as :), show as emoji. A new whisper can flash the game icon on the taskbar while WoW is in the background.
+The title bar holds hover-tooltip icons for Copy, Invite, Guild Invite, Who, Pin, Note, and Clear. Copy copies the whole conversation. Ctrl+A copies all of it in the thread, and dragging over one line copies just that line. URLs in whispers are clickable and open a copyable link dialog: links from strangers are amber with a safety warning, while friends and saved trusted contacts are blue with no warning. Right-click a contact to trust or stop trusting them, or to add them as a friend (hidden when they already are one). A narrow list drops the name and fills that column with the class icon. A few emoticons, such as :), show as emoji. A new whisper can flash the game icon on the taskbar while WoW is in the background.
+
+## Whisperwell Peer Link & Group Chats (Beta)
+
+When both players use Whisperwell, conversations link automatically over the `WHISPERWELL` addon channel:
+
+- **Sunwell peer badge & shared room theme** (Sunwell, Arcane, Fel, Frost, Ember, Void, Rose)
+- **Live typing indicator & read receipts** (`Seen`) in the thread footer
+- **Inline emoji reactions** via `[+]` and **40px emoji stamps** via Shift-click in the emoji picker
+- **Personal style** (font, color, mood tag) and a **Nudge** action in the conversation menu
+- **Whisperwell-only group chats:** start one from a linked peer's menu or with `/ww group <name>`. Invites ask you to accept or decline, and online members relay messages so offline friends catch up when they log in (kept for 7 days, up to 200 messages per room).
+- Every peer feature can be toggled in Behavior settings.
+
+![Whisperwell Peer Link](screenshots/peer-link.png)
 
 Window settings can switch that to a separate window per person. Each one has the logo, that person's class icon and name, and its own reply box. Clicking a window brings that whole window forward.
 
@@ -103,10 +119,12 @@ Settings are the Whisperwell section of the EllesmereUI options. `/ww options` o
 
 - `/ww` or `/whisperwell` — open or close the whisper window
 - `/ww options` — open the Whisperwell settings
+- `/ww history` — open the searchable history browser and exporter (TXT, Markdown, JSON, CSV)
 - `/ww demo` — play a few fake whispers so you can see the strip and the preview
 - `/ww demo clear` — remove those fake conversations
 - `/ww away your message` — set an away reply and turn it on
 - `/ww away` — turn that reply on or off
+- `/ww debug` — open a copyable diagnostic summary for troubleshooting or bug reports
 
 The away reply sends only while you are flagged Away, and at most once every 15 minutes to the same person.
 

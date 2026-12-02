@@ -95,6 +95,50 @@ def copy_icon():
     return finish(img)
 
 
+def pin_icon():
+    img = Image.new("RGBA", (SIZE * SCALE, SIZE * SCALE), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
+    s = SCALE
+    # top cap
+    draw.rounded_rectangle((9 * s, 3 * s, 23 * s, 7.5 * s), radius=2 * s, fill=WHITE)
+    # body
+    draw.rectangle((11.5 * s, 7 * s, 20.5 * s, 15.5 * s), fill=WHITE)
+    # collar
+    draw.rounded_rectangle((7 * s, 15 * s, 25 * s, 19.5 * s), radius=2 * s, fill=WHITE)
+    # needle
+    draw.polygon([(14 * s, 19.5 * s), (18 * s, 19.5 * s), (16 * s, 29.5 * s)], fill=WHITE)
+    return finish(img)
+
+
+def note_icon():
+    img = Image.new("RGBA", (SIZE * SCALE, SIZE * SCALE), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
+    s = SCALE
+    w = int(2.4 * s)
+    draw.rounded_rectangle((5 * s, 3 * s, 27 * s, 29 * s), radius=2.5 * s, outline=WHITE, width=w)
+    # three short text lines
+    draw.rectangle((10 * s, 10 * s, 22 * s, 12.2 * s), fill=WHITE)
+    draw.rectangle((10 * s, 15 * s, 22 * s, 17.2 * s), fill=WHITE)
+    draw.rectangle((10 * s, 20 * s, 18 * s, 22.2 * s), fill=WHITE)
+    return finish(img)
+
+
+def clear_icon():
+    img = Image.new("RGBA", (SIZE * SCALE, SIZE * SCALE), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
+    s = SCALE
+    # lid handle
+    draw.rounded_rectangle((12 * s, 3 * s, 20 * s, 6.5 * s), radius=1.5 * s, fill=WHITE)
+    # lid bar
+    draw.rounded_rectangle((5 * s, 6.5 * s, 27 * s, 9.8 * s), radius=1.5 * s, fill=WHITE)
+    # bin
+    draw.polygon([(7.5 * s, 11.5 * s), (24.5 * s, 11.5 * s), (22.5 * s, 29 * s), (9.5 * s, 29 * s)], fill=WHITE)
+    # cut-out slats
+    draw.rectangle((12.5 * s, 14.5 * s, 14.5 * s, 26 * s), fill=(0, 0, 0, 0))
+    draw.rectangle((17.5 * s, 14.5 * s, 19.5 * s, 26 * s), fill=(0, 0, 0, 0))
+    return finish(img)
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     icons = {
@@ -102,6 +146,9 @@ def main():
         "guild": guild_icon(),
         "who": who_icon(),
         "copy": copy_icon(),
+        "pin": pin_icon(),
+        "note": note_icon(),
+        "clear": clear_icon(),
     }
     for name, image in icons.items():
         path = OUT / (name + ".tga")

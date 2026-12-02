@@ -69,6 +69,88 @@ local function soundChoices(which)
     return values, order
 end
 
+-- Changes page. Each version is a header that folds its notes open or shut.
+-- The newest version starts open. Fold state is kept while the settings are open.
+local HEAD_H = 28
+local changesOpen = {}
+
+local function layoutChanges(parent, sections, startY)
+    local y = startY
+    for i = 1, #sections do
+        local s = sections[i]
+        local h = HEAD_H
+        if s.open then
+            h = HEAD_H + s.bodyH
+        end
+        s.frame:ClearAllPoints()
+        s.frame:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, y)
+        s.frame:SetPoint("RIGHT", parent, "RIGHT", 0, 0)
+        s.frame:SetHeight(h)
+        s.body:SetShown(s.open)
+        s.label:SetText((s.open and "- " or "+ ") .. s.version .. (s.current and "  (current)" or ""))
+        y = y - h - 8
+    end
+    if parent.SetHeight then
+        parent:SetHeight(math.abs(y))
+    end
+    return y
+end
+
+local function changesPage(parent, y)
+    local intro = blurb(parent, y, "Installed: Whisperwell " .. ns.Version() .. ". The newest changes are first. Older releases fold away, and only the four most recent are kept.")
+    y = y - intro
+    local startY = y
+    local sections = {}
+    local list = ns.CHANGES or {}
+    local width = parent:GetWidth()
+    for i = 1, #list do
+        local entry = list[i]
+        local frame = CreateFrame("Frame", nil, parent)
+        if type(width) == "number" and width > 0 then
+            frame:SetWidth(width)
+        end
+        local header = CreateFrame("Button", nil, frame)
+        header:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+        header:SetPoint("RIGHT", frame, "RIGHT", 0, 0)
+        header:SetHeight(HEAD_H)
+        header:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+        local label = header:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+        label:SetPoint("LEFT", header, "LEFT", 18, 0)
+
+        local body = CreateFrame("Frame", nil, frame)
+        body:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -HEAD_H)
+        body:SetPoint("RIGHT", frame, "RIGHT", 0, 0)
+        if type(width) == "number" and width > 0 then
+            body:SetWidth(width)
+        end
+        local by = 0
+        for j = 1, #entry.notes do
+            by = by - blurb(body, by, entry.notes[j])
+        end
+
+        local open = changesOpen[entry.version]
+        if open == nil then
+            open = entry.current == true
+        end
+        local s = {
+            frame = frame,
+            body = body,
+            label = label,
+            version = entry.version,
+            current = entry.current == true,
+            bodyH = math.abs(by),
+            open = open,
+        }
+        header:SetScript("OnClick", function()
+            s.open = not s.open
+            changesOpen[s.version] = s.open
+            layoutChanges(parent, sections, startY)
+        end)
+        sections[#sections + 1] = s
+    end
+    return layoutChanges(parent, sections, startY)
+end
+
 local function page(pageName, parent, y)
     local host = ns.Host()
     local W = host and host.Widgets
@@ -138,6 +220,7 @@ local function page(pageName, parent, y)
                 return
             end
             ns.SetSetting("stripPoint", nil)
+            ns.SetSetting("previewPoint", nil)
         end)
         y = y - h
         _, h = W:SectionHeader(parent, L("CARD"), y)
@@ -247,6 +330,15 @@ local function page(pageName, parent, y)
         y = y - h
         _, h = W:SectionHeader(parent, L("HISTORY"), y)
         y = y - h
+        _, h = W:Button(parent, L("History"), y, function()
+            if host.IsSearchPrebuild and host.IsSearchPrebuild() then
+                return
+            end
+            if ns.History and ns.History.Open then
+                ns.History.Open()
+            end
+        end, L("Browse and export saved whisper history as text, Markdown, JSON, or CSV."))
+        y = y - h
         _, h = W:Slider(parent, L("Conversations kept"), y, 10, 30, 1,
             function() return ns.Setting("maxConvos") end,
             function(v) set("maxConvos", v) end,
@@ -312,6 +404,45 @@ local function page(pageName, parent, y)
             function() return ns.Setting("awayOn") and true or false end,
             function(v) set("awayOn", v and true or false) end,
             L("While you are flagged Away, reply once every 15 minutes. Set the text with /ww away your message."))
+        y = y - h
+        _, h = W:SectionHeader(parent, L("WHISPERWELL LINK"), y)
+        y = y - h
+        _, h = W:Toggle(parent, L("Whisperwell Link"), y,
+            function() return ns.Setting("peerLink") ~= false end,
+            function(v) set("peerLink", v and true or false) end,
+            L("Silently detect other Whisperwell users to unlock shared room themes, typing indicators, reactions, and stamps."))
+        y = y - h
+        _, h = W:Toggle(parent, L("Typing and read receipts"), y,
+            function() return ns.Setting("peerTyping") ~= false end,
+            function(v) set("peerTyping", v and true or false) end,
+            L("Show when a linked peer is typing and when your last message was seen."))
+        y = y - h
+        _, h = W:Toggle(parent, L("Allow nudges"), y,
+            function() return ns.Setting("peerNudge") ~= false end,
+            function(v) set("peerNudge", v and true or false) end,
+            L("Let linked peers send a rate-limited chime to get your attention."))
+        y = y - h
+        _, h = W:Toggle(parent, L("Use peer's font"), y,
+            function() return ns.Setting("peerApplyFont") ~= false end,
+            function(v) set("peerApplyFont", v and true or false) end,
+            L("Show a linked peer's chosen bundled font in their conversation."))
+        y = y - h
+        _, h = W:Dropdown(parent, L("Your whisper font"), y,
+            {
+                [""] = L("Default"),
+                blizzard = L("Blizzard"),
+                chat = "Blizzard Chat",
+                skurri = "Skurri",
+                morpheus = "Morpheus",
+            },
+            function() return ns.Setting("peerFont") or "" end,
+            function(v)
+                set("peerFont", v)
+                if ns.Peer and ns.Peer.BroadcastStyle then
+                    ns.Peer.BroadcastStyle()
+                end
+            end,
+            { "", "blizzard", "chat", "skurri", "morpheus" })
         y = y - h
     elseif pageName == "Look" then
         _, h = W:SectionHeader(parent, L("LOOK"), y)
@@ -385,32 +516,7 @@ local function page(pageName, parent, y)
             { "__global", "none", "outline", "thick" })
         y = y - h
     elseif pageName == "Changes" then
-        h = blurb(parent, y, L("Windows can fade in and out. Soft fade is on the Look page, and it starts off. Unread tiles on the strip stay visible."))
-        y = y - h
-        h = blurb(parent, y, L("The EllesmereUI theme rounds the whisper window, separate windows, the card, the strip tiles, and the emoji grid."))
-        y = y - h
-        h = blurb(parent, y, L("Sender names in a whisper follow Class Colored Names in chat. Names written inside a message stay as they were typed."))
-        y = y - h
-        _, h = W:SectionHeader(parent, "1.1", y)
-        y = y - h
-        h = blurb(parent, y, L("Copy a conversation with the copy icon in its title bar. Ctrl+A copies all of it, and dragging over one line copies just that line."))
-        y = y - h
-        h = blurb(parent, y, L("The conversation menu has Add friend, which is hidden when that person is already on your friends list. The one window has an Unread filter that shows only conversations with unread messages."))
-        y = y - h
-        h = blurb(parent, y, L("A whisper whose text is hidden during chat lockdown, such as in combat, waits and joins its conversation once WoW can read it. The wait lasts an hour and is not kept through a /reload."))
-        y = y - h
-        h = blurb(parent, y, L("The window stays solid on the Auto and EllesmereUI themes when EllesmereUI skins it."))
-        y = y - h
-        _, h = W:SectionHeader(parent, L("CURRENT"), y)
-        y = y - h
-        h = blurb(parent, y, L("The corner of a window resizes it. The divider in the one window can shrink the list until each person is only their class icon, and that icon fills the column. Window themes cover Blizzard, ElvUI, GW2 UI, W2UI, RealUI, and Minimal, or stay on EllesmereUI. The preview above this page follows those settings as you change them. A few emoticons, such as :), show as emoji in the conversation. A whisper can flash the game icon on the taskbar while WoW is in the background."))
-        y = y - h
-        h = blurb(parent, y, L("On WoW Forever a character shows as a first name and a surname. On retail a name stays Name-Realm. The conversation menu can invite someone to your group, invite a character to your guild, and look up who they are."))
-        y = y - h
-        _, h = W:SectionHeader(parent, "0.1", y)
-        y = y - h
-        h = blurb(parent, y, L("Whispers Whisperwell can read stay here instead of in the default chat window. One shared window, or a window per person. The strip can be placed in unlock mode, and a tile can open the card, the one window, or that person's window. Sounds come from LibSharedMedia. Search, pin, notes, history, and a minimap button."))
-        y = y - h
+        y = changesPage(parent, y)
     end
     return math.abs(y)
 end

@@ -29,6 +29,19 @@ local function flyDir()
     return "right"
 end
 
+-- Keep the mini window off the tiles when Grow and Flyout point the same way.
+local function cardFlyDir(grow)
+    local fly = flyDir()
+    grow = grow or growDir()
+    if fly == grow then
+        if grow == "down" or grow == "up" then
+            return "right"
+        end
+        return "down"
+    end
+    return fly
+end
+
 local function unlockActive()
     local host = ns.Host()
     if not (host and host.IsUnlockModeActive) then
@@ -49,6 +62,14 @@ end
 
 local function savedPoint()
     local pos = ns.Setting("stripPoint")
+    if type(pos) ~= "table" or type(pos.point) ~= "string" then
+        return nil
+    end
+    return pos
+end
+
+local function savedPreviewPoint()
+    local pos = ns.Setting("previewPoint")
     if type(pos) ~= "table" or type(pos.point) ~= "string" then
         return nil
     end
@@ -186,7 +207,7 @@ function ns.Side.Place()
     if sizing then return end
     local tile = ns.TileSize()
     local grow = growDir()
-    local fly = flyDir()
+    local fly = cardFlyDir(grow)
     local moved = savedPoint() or unlockAnchored()
     -- The anchor is only the logo. Tiles hang off it, so a new one cannot shove the logo.
     anchor:SetSize(tile, tile)
@@ -194,16 +215,20 @@ function ns.Side.Place()
     if not unlockActive() and not unlockAnchored() then
         anchor:ClearAllPoints()
         local pos = savedPoint()
+        local tabH = ChatFrame1Tab and ChatFrame1Tab.GetHeight and ChatFrame1Tab:GetHeight()
+        if type(tabH) ~= "number" or tabH < 24 then
+            tabH = 26
+        end
         if pos then
             anchor:SetPoint(pos.point, UIParent, pos.relPoint or pos.point, pos.x or 0, pos.y or 0)
         elseif grow == "down" and ns.Setting("side") == "left" then
-            anchor:SetPoint("TOPLEFT", ChatFrame1, "TOPLEFT", 0, -6)
+            anchor:SetPoint("TOPRIGHT", ChatFrame1, "TOPLEFT", -4, 0)
         elseif grow == "down" then
-            anchor:SetPoint("TOPRIGHT", ChatFrame1, "TOPRIGHT", 0, -6)
+            anchor:SetPoint("TOPLEFT", ChatFrame1, "TOPRIGHT", 4, 0)
         elseif ns.Setting("side") == "left" then
-            anchor:SetPoint("BOTTOMLEFT", ChatFrame1, "TOPLEFT", 0, -6)
+            anchor:SetPoint("BOTTOMLEFT", ChatFrame1, "TOPLEFT", 0, tabH + 4)
         else
-            anchor:SetPoint("BOTTOMRIGHT", ChatFrame1, "TOPRIGHT", 0, -6)
+            anchor:SetPoint("BOTTOMRIGHT", ChatFrame1, "TOPRIGHT", 0, tabH + 4)
         end
     end
     bubble:ClearAllPoints()
@@ -226,7 +251,15 @@ function ns.Side.Place()
         card:ClearAllPoints()
         local width = cardOpen and cardWidth() or 1
         local besideChat = not moved and (fly == "left" or fly == "right") and ns.Setting("look") ~= "compact"
-        if besideChat and fly == "left" then
+        local verticalStrip = grow == "down" or grow == "up"
+        if besideChat and verticalStrip then
+            card:SetHeight(ChatFrame1:GetHeight() or cardHeight())
+            if fly == "left" then
+                card:SetPoint("TOPRIGHT", anchor, "TOPLEFT", -GAP, 0)
+            else
+                card:SetPoint("TOPLEFT", anchor, "TOPRIGHT", GAP, 0)
+            end
+        elseif besideChat and fly == "left" then
             card:SetPoint("TOPRIGHT", ChatFrame1, "TOPLEFT", -2, 0)
             card:SetPoint("BOTTOMRIGHT", ChatFrame1, "BOTTOMLEFT", -2, 0)
         elseif besideChat then
@@ -240,6 +273,8 @@ function ns.Side.Place()
                 card:SetPoint("BOTTOMLEFT", anchor, "TOPLEFT", 0, GAP)
             elseif fly == "down" then
                 card:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -GAP)
+            elseif grow == "up" then
+                card:SetPoint("BOTTOMLEFT", anchor, "BOTTOMRIGHT", GAP, 0)
             else
                 card:SetPoint("TOPLEFT", anchor, "TOPRIGHT", GAP, 0)
             end
@@ -266,9 +301,12 @@ function ns.Side.Place()
             grip:SetWidth(8)
         end
     end
-    if preview then
+    if preview and not unlockActive() then
         preview:ClearAllPoints()
-        if fly == "up" or grow == "up" then
+        local ppos = savedPreviewPoint()
+        if ppos then
+            preview:SetPoint(ppos.point, UIParent, ppos.relPoint or ppos.point, ppos.x or 0, ppos.y or 0)
+        elseif fly == "up" or grow == "up" then
             preview:SetPoint("TOP", anchor, "BOTTOM", 0, -4)
         else
             preview:SetPoint("BOTTOM", anchor, "TOP", 0, 4)
@@ -606,7 +644,7 @@ function ns.Side.Init()
     card:EnableMouse(true)
     card:Hide()
     ns.RegisterWindow(card)
-    thread = ns.Thread.New(card, true)
+    thread = ns.Thread.New(card, false)
 
     grip = CreateFrame("Button", nil, card)
     grip:SetWidth(8)
@@ -620,7 +658,7 @@ function ns.Side.Init()
             local x, y = GetCursorPosition()
             x = x / scale
             y = y / scale
-            local fly = flyDir()
+            local fly = cardFlyDir()
             if fly == "up" or fly == "down" then
                 local h
                 if fly == "up" then
@@ -647,7 +685,7 @@ function ns.Side.Init()
     grip:SetScript("OnMouseUp", function(self)
         self:SetScript("OnUpdate", nil)
         sizing = false
-        local fly = flyDir()
+        local fly = cardFlyDir()
         if fly == "up" or fly == "down" then
             ns.SetSetting("cardHeight", math.floor((card:GetHeight() or cardHeight()) + 0.5))
         else
@@ -748,6 +786,39 @@ function ns.Side.Init()
                             end
                         end,
                     }),
+                    host.MakeUnlockElement({
+                        key = "WhisperwellPreview",
+                        label = "Whisperwell Notice",
+                        group = "Whisperwell",
+                        order = 51,
+                        noResize = true,
+                        getFrame = function() return preview end,
+                        getSize = function() return preview:GetWidth(), preview:GetHeight() end,
+                        isHidden = function() return not ns.Setting("preview") end,
+                        savePos = function(_, point, relPoint, x, y)
+                            ns.SetSetting("previewPoint", {
+                                point = point,
+                                relPoint = relPoint or point,
+                                x = x,
+                                y = y,
+                            }, true)
+                            if not unlockActive() then
+                                ns.Side.Place()
+                            end
+                        end,
+                        loadPos = function()
+                            return savedPreviewPoint()
+                        end,
+                        clearPos = function()
+                            ns.SetSetting("previewPoint", nil, true)
+                            ns.Side.Place()
+                        end,
+                        applyPos = function()
+                            if not unlockActive() then
+                                ns.Side.Place()
+                            end
+                        end,
+                    }),
                 }, "Whisperwell")
             end)
             if host.RegisterUnlockModeListener then
@@ -755,8 +826,15 @@ function ns.Side.Init()
                     host:RegisterUnlockModeListener("Whisperwell", function(active)
                         if active then
                             awakeUntil = GetTime() + 3600
+                            if preview and ns.Setting("preview") then
+                                preview.text:SetText("Whisperwell: " .. ns.L("Preview new whispers"))
+                                preview:Show()
+                            end
                         else
                             awakeUntil = GetTime() + AWAKE
+                            if preview and not preview.timer then
+                                preview:Hide()
+                            end
                         end
                         ns.Side.Refresh()
                     end)

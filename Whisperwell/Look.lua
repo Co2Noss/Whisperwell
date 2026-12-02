@@ -581,7 +581,10 @@ local function paintPaletteWindow(frame, colors, name)
         holder:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -2)
         holder:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -8, -2)
         holder:SetHeight(2)
-        holder:SetFrameLevel(frame:GetFrameLevel() + 8)
+        local lvl = frame:GetFrameLevel()
+        if type(lvl) == "number" then
+            holder:SetFrameLevel(lvl + 8)
+        end
         holder.wwKeep = true
         local line = holder:CreateTexture(nil, "OVERLAY")
         line:SetAllPoints()
@@ -638,7 +641,10 @@ function ns.PaintWindow(frame)
         holder:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -2)
         holder:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -8, -2)
         holder:SetHeight(2)
-        holder:SetFrameLevel(frame:GetFrameLevel() + 8)
+        local lvl = frame:GetFrameLevel()
+        if type(lvl) == "number" then
+            holder:SetFrameLevel(lvl + 8)
+        end
         local line = holder:CreateTexture(nil, "OVERLAY")
         line:SetAllPoints()
         line:SetColorTexture(1, 1, 1, 0.95)
