@@ -260,12 +260,18 @@ function ns.Thread.New(parent, underBar, bare)
             end
         end
     end
-    local clearBtn = ns.ActionIcon(header, "clear.tga", "Deletes this conversation.", keyed(function(c)
-        ns.Forget(c)
+    local clearBtn = ns.ActionIcon(header, "clear.tga", "Closes this conversation. History is kept.", keyed(function(c)
+        if c.group and ns.Peer and ns.Peer.LeaveGroup then
+            ns.Peer.LeaveGroup(c)
+        else
+            ns.CloseConvo(c)
+        end
     end))
     clearBtn:SetPoint("RIGHT", header, "RIGHT", -8, -2)
-    local noteBtn = ns.ActionIcon(header, "note.tga", "A private reminder. Only you see it.", keyed(function(c)
-        ns.PromptNote(c)
+    local noteBtn = ns.ActionIcon(header, "note.tga", "Open whisper history.", keyed(function(c)
+        if ns.History and ns.History.Open then
+            ns.History.Open(c)
+        end
     end))
     noteBtn:SetPoint("RIGHT", clearBtn, "LEFT", -4, 0)
     local pinBtn = ns.ActionIcon(header, "pin.tga", "Keeps this conversation when older ones are removed.", keyed(function(c)
@@ -740,7 +746,7 @@ function ns.Thread.New(parent, underBar, bare)
             if self.peerBadge then self.peerBadge:Hide() end
             self.name:SetPoint("RIGHT", self.icons.copy, "LEFT", -8, 0)
         end
-        if ns.ApplyClassIcon(self.icon, c.class) then
+        if ns.ConvoIcon(self.icon, c) then
             self.icon:SetSize(18, 18)
             self.name:SetPoint("LEFT", self.icon, "RIGHT", 6, 0)
         else
@@ -749,7 +755,7 @@ function ns.Thread.New(parent, underBar, bare)
         self.name:SetText(ns.DisplayName(c))
         self.name:SetTextColor(ns.NameColor(c, false))
         ns.SetActionIcons(self.icons, c)
-        self.noteBtn:SetShown(not c.bn)
+        self.noteBtn:SetShown(not c.demo)
 
         -- Slim 14px status bar between log and input for linked peers.
         if linked then
@@ -785,10 +791,27 @@ function ns.Thread.New(parent, underBar, bare)
         local cap = ns.Setting("maxLines") or 80
         self.log:SetMaxLines(cap)
         ns.ApplyFont(self.log, ns.Setting("messageSize"))
-        if peerInfo and peerInfo.font and peerInfo.font ~= "" and ns.Setting("peerApplyFont") ~= false then
-            local fpath = ns.Peer.FONTS[peerInfo.font]
+        ns.ApplyFont(self.input, ns.Setting("messageSize"))
+        local activeFont = c.myFont
+        if (not activeFont or activeFont == "") and ns.Setting("peerApplyFont") ~= false then
+            if peerInfo and peerInfo.font and peerInfo.font ~= "" then
+                activeFont = peerInfo.font
+            elseif c.group and c.groupFont and c.groupFont ~= "" then
+                activeFont = c.groupFont
+            end
+        end
+        if not activeFont or activeFont == "" then
+            activeFont = ns.Setting("peerFont")
+        end
+        if activeFont and activeFont ~= "" and ns.Peer and ns.Peer.FONTS then
+            local fpath = ns.Peer.FONTS[activeFont]
+            local sz = ns.Setting("messageSize") or 13
+            local fl = ns.OutlineFlag and ns.OutlineFlag() or ""
             if fpath and self.log.SetFont then
-                pcall(self.log.SetFont, self.log, fpath, ns.Setting("messageSize") or 13, "")
+                pcall(self.log.SetFont, self.log, fpath, sz, fl)
+            end
+            if fpath and self.input and self.input.SetFont then
+                pcall(self.input.SetFont, self.input, fpath, sz, fl)
             end
         end
         local myHex = ns.Peer and ns.Peer.CleanHex(ns.Setting("peerColor") or "") or ""

@@ -376,7 +376,7 @@ function ns.Side.Refresh()
             ns.PaintRounded(button, { r * 0.22, g * 0.22, b * 0.22, 0.95 }, edge)
             button.wwKeepVisible = (c.unread or 0) > 0
             button:SetAlpha(1)
-            if ns.ApplyClassIcon(button.icon, c.class) then
+            if ns.ConvoIcon(button.icon, c) then
                 button.icon:SetSize(tile - 8, tile - 8)
                 button.initials:Hide()
             else

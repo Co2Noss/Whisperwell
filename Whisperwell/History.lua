@@ -461,8 +461,14 @@ local function ensureFrame()
     return win
 end
 
-function ns.History.Open()
+function ns.History.Open(convo)
     local win = ensureFrame()
+    if convo and type(convo) == "table" and win.search then
+        local name = ns.DisplayName and ns.DisplayName(convo) or convo.name or ""
+        win.search:SetText(name)
+    elseif win.search then
+        win.search:SetText("")
+    end
     win:Show()
     refreshList()
     return true

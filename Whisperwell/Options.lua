@@ -398,6 +398,11 @@ local function page(pageName, parent, y)
             function(v) set("popOnSend", v and true or false) end,
             L("Out of combat, a whisper you send brings that conversation forward. Separate windows opens theirs. Stays closed during combat."))
         y = y - h
+        _, h = W:Toggle(parent, L("Drag window from anywhere"), y,
+            function() return ns.Setting("dragAnywhere") == true end,
+            function(v) set("dragAnywhere", v and true or false) end,
+            L("Click and drag anywhere inside a whisper window to move it, not just the top bar."))
+        y = y - h
         _, h = W:SectionHeader(parent, L("AWAY"), y)
         y = y - h
         _, h = W:Toggle(parent, L("Away reply"), y,

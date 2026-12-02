@@ -543,18 +543,21 @@ do
     check("notice without a conversation creates none", ns.convos[ns.ToonKey("Stranger-Area52")] == nil)
 end
 
--- Guild invite: opens a copyable /ginvite command instead of calling protected C_GuildInfo.Invite.
-local protectedCalled = false
-C_GuildInfo = { Invite = function() protectedCalled = true end }
-GuildInvite = function() protectedCalled = true end
+-- Guild invite: fires C_GuildInfo.Invite directly on retail, and opens the copyable
+-- /ginvite dialog on WoW Forever without calling the protected API.
+local invitedTarget = nil
+C_GuildInfo = { Invite = function(who) invitedTarget = who end }
+GuildInvite = function(who) invitedTarget = who end
 IsInGuild = function() return true end
 CanGuildInvite = function() return true end
 retail()
 check("guild invite allowed on retail", ns.ShowGuildInvite({ name = "Ada-Area52" }) == true)
-check("guild invite returns true without calling protected API", ns.GuildInvite({ name = "Ada-Area52" }) == true and protectedCalled == false)
+invitedTarget = nil
+check("guild invite fires C_GuildInfo.Invite directly on retail", ns.GuildInvite({ name = "Ada-Area52" }) == true and invitedTarget == "Ada-Area52")
 forever()
 check("guild invite allowed on Forever", ns.ShowGuildInvite({ name = "Ada-Area52" }) == true)
-check("guild invite works on Forever without calling protected API", ns.GuildInvite({ name = "Ada-Area52" }) == true and protectedCalled == false)
+invitedTarget = nil
+check("guild invite opens copy dialog on Forever without calling protected API", ns.GuildInvite({ name = "Ada-Area52" }) == true and invitedTarget == nil)
 retail()
 
 -- Debug log catches ADDON_ACTION_FORBIDDEN and ADDON_ACTION_BLOCKED for Whisperwell only.
@@ -719,6 +722,128 @@ do
     -- Receive GRP_THEME
     ns.Peer.OnMessage("WHISPER", "Zara-Area52", ns.Peer.Encode("GRP_THEME", grp.groupId, "arcane"))
     check("incoming GRP_THEME sets group theme", grp.peerTheme == "arcane")
+    local lastNotice = grp.msgs[#grp.msgs]
+    check("incoming GRP_THEME posts a notice with actor, old, and new theme",
+        lastNotice ~= nil and lastNotice.notice == true
+        and string.find(lastNotice.text, "Zara", 1, true) ~= nil
+        and string.find(lastNotice.text, "Default", 1, true) ~= nil
+        and string.find(lastNotice.text, "Arcane", 1, true) ~= nil)
+    local countBefore = #grp.msgs
+    ns.Peer.SetTheme(grp, "arcane")
+    check("setting the same theme does not duplicate the notice", #grp.msgs == countBefore)
+    ns.Peer.SetTheme(grp, "frost")
+    local myNotice = grp.msgs[#grp.msgs]
+    check("SetTheme posts a notice from You with old and new theme",
+        myNotice ~= nil and myNotice.notice == true
+        and string.find(myNotice.text, "You", 1, true) ~= nil
+        and string.find(myNotice.text, "Arcane", 1, true) ~= nil
+        and string.find(myNotice.text, "Frost", 1, true) ~= nil)
+    check("dragAnywhere defaults to false (top bar only)", ns.Setting("dragAnywhere") == false)
+
+    -- Closing a conversation removes it from the list but retains history
+    local hc = { key = "char:hist-area52", name = "Hist-Area52", msgs = { { t = time(), text = "saved line" } }, unread = 1 }
+    ns.convos[hc.key] = hc
+    ns.CloseConvo(hc)
+    local inList = false
+    for _, item in ipairs(ns.List()) do
+        if item.key == hc.key then inList = true end
+    end
+    check("CloseConvo removes conversation from ns.List", not inList and hc.unread == 0)
+    local inHistory = false
+    for _, item in ipairs(ns.History.Collect("hist")) do
+        if item.key == hc.key and item.count == 1 then inHistory = true end
+    end
+    check("CloseConvo retains conversation in History", inHistory)
+    ns.Add(hc, "new whisper", false)
+    local backInList = false
+    for _, item in ipairs(ns.List()) do
+        if item.key == hc.key then backInList = true end
+    end
+    check("new whisper reopens a closed conversation with old history intact", backInList and #hc.msgs == 2)
+
+    -- Account-wide group persistence & Battle.net alt-swap delivery
+    check("CreateGroup saves room account-wide in WhisperwellDB.groups",
+        WhisperwellDB and WhisperwellDB.groups and WhisperwellDB.groups[grp.key] == grp)
+
+    local bnSent = {}
+    local prevBNSend = _G.BNSendGameData
+    local prevBNNum = _G.BNGetNumFriends
+    local prevCBN = _G.C_BattleNet
+    _G.BNSendGameData = function(gid, pfx, msg)
+        bnSent[#bnSent + 1] = { gid = gid, pfx = pfx, msg = msg }
+        return true
+    end
+    _G.BNGetNumFriends = function() return 1 end
+    _G.C_BattleNet = {
+        GetFriendAccountInfo = function(i)
+            if i == 1 then
+                return {
+                    battleTag = "Zara#1234",
+                    gameAccountInfo = {
+                        isOnline = true,
+                        gameAccountID = 777,
+                        clientProgram = "WoW",
+                        characterName = "ZaraAlt",
+                        realmName = "Stormrage",
+                    },
+                }
+            end
+        end,
+    }
+    grp.btags = { ["Zara#1234"] = true }
+    ns.Send(grp, "still here on alt?")
+    check("group message reaches Battle.net friend on their new alt via BNSendGameData",
+        #bnSent == 1 and bnSent[1].gid == 777 and string.find(bnSent[1].msg, "GRP_MSG|", 1, true) ~= nil)
+    _G.BNSendGameData = prevBNSend
+    _G.BNGetNumFriends = prevBNNum
+    _G.C_BattleNet = prevCBN
+
+    -- Rename: broadcast, stamp ordering, membership, and empty names
+    sentAddon = {}
+    check("RenameGroup updates the room name", ns.Peer.RenameGroup(grp, "  Key Runners ") == true and grp.name == "Key Runners")
+    check("RenameGroup sends GRP_NAME to members", #sentAddon == 1 and string.find(sentAddon[1].msg, "GRP_NAME|", 1, true) ~= nil)
+    check("RenameGroup rejects an empty name", ns.Peer.RenameGroup(grp, "   ") == false and grp.name == "Key Runners")
+    ns.Peer.OnMessage("WHISPER", "Zara-Area52", ns.Peer.Encode("GRP_NAME", grp.groupId, "Stale", (grp.nameAt or 0) - 10))
+    check("older GRP_NAME is ignored", grp.name == "Key Runners")
+    ns.Peer.OnMessage("WHISPER", "Zara-Area52", ns.Peer.Encode("GRP_NAME", grp.groupId, "Zara's Room", (grp.nameAt or 0) + 5))
+    check("newer GRP_NAME from a member is applied", grp.name == "Zara's Room")
+    ns.Peer.OnMessage("WHISPER", "Stranger-Realm", ns.Peer.Encode("GRP_NAME", grp.groupId, "Hacked", (grp.nameAt or 0) + 99))
+    check("GRP_NAME from a non-member is ignored", grp.name == "Zara's Room")
+    ns.Peer.RenameGroup(grp, "Mythic-Plus")
+    check("group names with a hyphen display as typed", ns.DisplayName(grp) == "Mythic-Plus")
+    ns.Peer.RenameGroup(grp, "Key Runners")
+
+    -- Icons: validated keys, broadcast, and clearing
+    check("SetGroupIcon rejects unknown keys", ns.Peer.SetGroupIcon(grp, "bogus") == false and grp.groupIcon == nil)
+    sentAddon = {}
+    check("SetGroupIcon stores a raid marker", ns.Peer.SetGroupIcon(grp, "r3") == true and grp.groupIcon == "r3")
+    check("SetGroupIcon sends GRP_ICON", #sentAddon == 1 and string.find(sentAddon[1].msg, "GRP_ICON|", 1, true) ~= nil)
+    ns.Peer.OnMessage("WHISPER", "Zara-Area52", ns.Peer.Encode("GRP_ICON", grp.groupId, "k:MAGE", (grp.iconAt or 0) + 5))
+    check("GRP_ICON from a member sets the class icon", grp.groupIcon == "k:MAGE")
+    ns.Peer.OnMessage("WHISPER", "Zara-Area52", ns.Peer.Encode("GRP_ICON", grp.groupId, "p:99999", (grp.iconAt or 0) + 6))
+    check("GRP_ICON with an unknown key clears the icon", grp.groupIcon == nil)
+    check("SetGroupIcon(nil) clears the icon", ns.Peer.SetGroupIcon(grp, "r1") == true and ns.Peer.SetGroupIcon(grp, nil) == true and grp.groupIcon == nil)
+
+    -- Raid marker paints the right cell of the 4x4 sheet
+    local iconTex = {}
+    iconTex.SetTexture = function(self, path) self.path = path end
+    iconTex.SetTexCoord = function(self, a, b, c2, d) self.coords = { a, b, c2, d } end
+    iconTex.Show = function(self) self.shown = true end
+    check("ApplyGroupIcon paints raid marker 5 from row 2 col 1", ns.ApplyGroupIcon(iconTex, "r5") == true
+        and iconTex.path == "Interface\\TargetingFrame\\UI-RaidTargetingIcons"
+        and iconTex.coords[1] == 0 and iconTex.coords[3] == 0.25 and iconTex.coords[4] == 0.5)
+    check("GroupIconLabel falls back to the key for unknown values", ns.Peer.GroupIconLabel("zzz") == "zzz")
+
+    -- Hello from a member gets the current name and icon back
+    ns.Peer.SetGroupIcon(grp, "r1")
+    sentAddon = {}
+    ns.Peer.OnMessage("WHISPER", "Zara-Area52", ns.Peer.Encode("GRP_HELLO", grp.groupId, grp.secret))
+    local sawName, sawIcon = false, false
+    for i = 1, #sentAddon do
+        if string.find(sentAddon[i].msg, "GRP_NAME|", 1, true) then sawName = true end
+        if string.find(sentAddon[i].msg, "GRP_ICON|", 1, true) then sawIcon = true end
+    end
+    check("GRP_HELLO answers with current name and icon", sawName and sawIcon)
 
     -- Incoming GRP_INV triggers Accept/Decline prompt, AcceptGroupInvite joins
     local gotInv = nil
@@ -730,6 +855,21 @@ do
 
     local joined = ns.Peer.AcceptGroupInvite(gotInv)
     check("AcceptGroupInvite creates and joins room", joined ~= nil and joined.group == true and ns.Peer.MemberCount(joined) == 2)
+    local listed = false
+    local allList = ns.List()
+    for i = 1, #allList do
+        if allList[i].key == joined.key then
+            listed = true
+            break
+        end
+    end
+    check("new empty group appears in ns.List", listed == true)
+    local openedKey = nil
+    local origHubFocus = ns.Hub and ns.Hub.Focus
+    ns.Hub = ns.Hub or {}
+    ns.Hub.Focus = function(k) openedKey = k end
+    check("ns.OpenConversation focuses the group window", ns.OpenConversation(joined) == true and openedKey == joined.key)
+    ns.Hub.Focus = origHubFocus
 
     -- Leave group
     ns.Peer.LeaveGroup(joined)

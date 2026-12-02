@@ -35,6 +35,8 @@ ns.Peer.THEMES = {
     rose    = "ff3d8b",
 }
 
+ns.Peer.FONT_ORDER = { "", "blizzard", "chat", "skurri", "morpheus" }
+
 ns.Peer.FONTS = {
     blizzard = "Fonts\\FRIZQT__.TTF",
     chat     = "Fonts\\ARIALN.TTF",
@@ -388,14 +390,143 @@ local function queueSend(to, payload)
     end
 end
 
+local function bnetFriendCount()
+    if type(BNGetNumFriends) ~= "function" then return 0 end
+    local ok, total = pcall(BNGetNumFriends)
+    if ok and type(total) == "number" then return total end
+    return 0
+end
+
+local function bnetCharFull(game)
+    if type(game) ~= "table" or type(game.characterName) ~= "string" or game.characterName == "" then
+        return nil
+    end
+    if type(game.realmName) == "string" and game.realmName ~= "" then
+        return game.characterName .. "-" .. game.realmName
+    end
+    return game.characterName
+end
+
+local function bnetGameAccountForTag(btag)
+    if type(btag) ~= "string" or btag == "" or not C_BattleNet or type(C_BattleNet.GetFriendAccountInfo) ~= "function" then
+        return nil, nil
+    end
+    local n = bnetFriendCount()
+    for i = 1, n do
+        local ok, info = pcall(C_BattleNet.GetFriendAccountInfo, i)
+        if ok and type(info) == "table" and info.battleTag == btag then
+            local game = info.gameAccountInfo
+            if type(game) == "table" and game.isOnline and game.gameAccountID and game.clientProgram == "WoW" then
+                return game.gameAccountID, bnetCharFull(game)
+            end
+            if type(C_BattleNet.GetFriendNumGameAccounts) == "function" and type(C_BattleNet.GetFriendGameAccountInfo) == "function" then
+                local okN, gn = pcall(C_BattleNet.GetFriendNumGameAccounts, i)
+                if okN and type(gn) == "number" then
+                    for j = 1, gn do
+                        local okG, gInfo = pcall(C_BattleNet.GetFriendGameAccountInfo, i, j)
+                        if okG and type(gInfo) == "table" and gInfo.isOnline and gInfo.gameAccountID and gInfo.clientProgram == "WoW" then
+                            return gInfo.gameAccountID, bnetCharFull(gInfo)
+                        end
+                    end
+                end
+            end
+            return nil, nil
+        end
+    end
+    return nil, nil
+end
+
+local function bnetTagForChar(charName)
+    local want = memberKey(charName)
+    if not want or not C_BattleNet or type(C_BattleNet.GetFriendAccountInfo) ~= "function" then
+        return nil
+    end
+    local n = bnetFriendCount()
+    for i = 1, n do
+        local ok, info = pcall(C_BattleNet.GetFriendAccountInfo, i)
+        if ok and type(info) == "table" and type(info.battleTag) == "string" and info.battleTag ~= "" then
+            local full = bnetCharFull(info.gameAccountInfo)
+            if full and memberKey(full) == want then
+                return info.battleTag
+            end
+        end
+    end
+    return nil
+end
+
+local function bnetInfoForGameId(gameId)
+    if not gameId or not C_BattleNet then return nil, nil end
+    local charFull
+    if type(C_BattleNet.GetGameAccountInfoByID) == "function" then
+        local ok, game = pcall(C_BattleNet.GetGameAccountInfoByID, gameId)
+        if ok and type(game) == "table" then
+            charFull = bnetCharFull(game)
+            if game.playerGuid and type(C_BattleNet.GetAccountInfoByGUID) == "function" then
+                local okA, acc = pcall(C_BattleNet.GetAccountInfoByGUID, game.playerGuid)
+                if okA and type(acc) == "table" and type(acc.battleTag) == "string" and acc.battleTag ~= "" then
+                    return acc.battleTag, charFull
+                end
+            end
+        end
+    end
+    if type(C_BattleNet.GetFriendAccountInfo) == "function" then
+        local n = bnetFriendCount()
+        for i = 1, n do
+            local ok, info = pcall(C_BattleNet.GetFriendAccountInfo, i)
+            if ok and type(info) == "table" and type(info.gameAccountInfo) == "table"
+                and info.gameAccountInfo.gameAccountID == gameId then
+                return info.battleTag, charFull or bnetCharFull(info.gameAccountInfo)
+            end
+        end
+    end
+    return nil, charFull
+end
+
+local function sendToBNetGame(gameId, payload)
+    if not ns.Peer.Enabled() or not gameId or type(payload) ~= "string" then
+        return false
+    end
+    if #payload == 0 or #payload > MAX_PAYLOAD then
+        return false
+    end
+    if (ns.Locked and ns.Locked()) or (InCombatLockdown and InCombatLockdown()) then
+        return false
+    end
+    if type(BNSendGameData) == "function" then
+        local ok = ns.SafeCall("Peer.BNSendGameData", BNSendGameData, gameId, PREFIX, payload)
+        return ok == true
+    end
+    return false
+end
+
 local function broadcastGroup(c, payload)
     if not c or not c.group or type(c.members) ~= "table" or type(payload) ~= "string" then
         return 0
     end
     local me = memberKey(myPlayerName())
     local sent = 0
+    local reached = {}
+    if type(c.btags) == "table" then
+        for btag in pairs(c.btags) do
+            local gameId, curChar = bnetGameAccountForTag(btag)
+            if gameId then
+                if sendToBNetGame(gameId, payload) then
+                    sent = sent + 1
+                    local ck = curChar and memberKey(curChar)
+                    if ck then
+                        reached[ck] = true
+                    end
+                end
+            end
+        end
+    end
     for k, name in pairs(c.members) do
-        if k ~= me and type(name) == "string" and name ~= "" then
+        if k ~= me and not reached[k] and type(name) == "string" and name ~= "" then
+            local btag = bnetTagForChar(name)
+            if btag then
+                if type(c.btags) ~= "table" then c.btags = {} end
+                c.btags[btag] = true
+            end
             queueSend(name, payload)
             sent = sent + 1
         end
@@ -409,6 +540,7 @@ end
 -- it has arrived. extra holds numbers that arrived above that point.
 local function ensureGroupTables(g)
     if type(g.members) ~= "table" then g.members = {} end
+    if type(g.btags) ~= "table" then g.btags = {} end
     if type(g.names) ~= "table" then g.names = {} end
     if type(g.prefix) ~= "table" then g.prefix = {} end
     if type(g.extra) ~= "table" then g.extra = {} end
@@ -649,6 +781,9 @@ local function ensureGroupConvo(roomId, roomName)
     if ns.convos then
         ns.convos[key] = c
     end
+    if ns.Save then
+        ns.Save(c)
+    end
     return c
 end
 
@@ -679,6 +814,8 @@ function ns.Peer.CreateGroup(name, initialPeer)
     if initialPeer and ns.Peer.IsLinked(initialPeer) then
         ns.Peer.InviteToGroup(c, initialPeer)
     end
+    ns.seq = (ns.seq or 0) + 1
+    c.at = ns.seq
     if ns.Fire then
         ns.Fire(c.key, "group")
     end
@@ -704,6 +841,16 @@ function ns.Peer.InviteToGroup(c, targetConvo)
     if not payload then
         return false
     end
+    if targetConvo.bn and type(targetConvo.tag) == "string" and targetConvo.tag ~= "" then
+        if type(c.btags) ~= "table" then c.btags = {} end
+        c.btags[targetConvo.tag] = true
+    elseif targetConvo.name then
+        local btag = bnetTagForChar(targetConvo.name)
+        if btag then
+            if type(c.btags) ~= "table" then c.btags = {} end
+            c.btags[btag] = true
+        end
+    end
     return sendRaw(targetConvo, payload)
 end
 
@@ -722,6 +869,8 @@ function ns.Peer.AcceptGroupInvite(inv)
         addMember(c, inv.from)
     end
     addMember(c, myPlayerName())
+    ns.seq = (ns.seq or 0) + 1
+    c.at = ns.seq
     -- Hello to every member who is online. Each one answers with what it has,
     -- and the room catches up from there.
     local payload = ns.Peer.Encode("GRP_HELLO", c.groupId, c.secret)
@@ -817,10 +966,229 @@ function ns.Peer.SendGroupMessage(c, text)
     return true
 end
 
+-- Group name and icon. Any member can change either one. Each change carries
+-- a stamp, and the newest stamp wins when members compare notes.
+ns.Peer.MaxGroupName = MAX_GROUP_NAME
+
+local RAID_ICON_PATH = "Interface\\TargetingFrame\\UI-RaidTargetingIcons"
+local ICON_CLASSES = {
+    "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "DEATHKNIGHT", "SHAMAN",
+    "MAGE", "WARLOCK", "MONK", "DRUID", "DEMONHUNTER", "EVOKER",
+}
+-- Alchemy, Blacksmithing, Engineering, Herbalism, Mining, Tailoring.
+local ICON_PROFESSIONS = { 2259, 2018, 4036, 2366, 2575, 3908 }
+
+-- Keys: "r1".."r8" raid markers, "k:CLASS" class icons, "p:spellId" profession icons.
+local ICON_SECTIONS = {
+    { keys = {} },
+    { keys = {} },
+    { keys = {} },
+}
+local ICON_VALID = {}
+for i = 1, 8 do
+    ICON_SECTIONS[1].keys[i] = "r" .. i
+end
+for i = 1, #ICON_CLASSES do
+    ICON_SECTIONS[2].keys[i] = "k:" .. ICON_CLASSES[i]
+end
+for i = 1, #ICON_PROFESSIONS do
+    ICON_SECTIONS[3].keys[i] = "p:" .. ICON_PROFESSIONS[i]
+end
+for s = 1, #ICON_SECTIONS do
+    local keys = ICON_SECTIONS[s].keys
+    for k = 1, #keys do
+        ICON_VALID[keys[k]] = true
+    end
+end
+ns.Peer.ICON_SECTIONS = ICON_SECTIONS
+
+local function spellName(id)
+    if C_Spell and type(C_Spell.GetSpellName) == "function" then
+        local ok, name = pcall(C_Spell.GetSpellName, id)
+        if ok and type(name) == "string" and name ~= "" then
+            return name
+        end
+    end
+    if type(GetSpellInfo) == "function" then
+        local ok, info = pcall(GetSpellInfo, id)
+        if ok then
+            if type(info) == "table" then
+                info = info.name
+            end
+            if type(info) == "string" and info ~= "" then
+                return info
+            end
+        end
+    end
+    return nil
+end
+
+local function spellTexture(id)
+    if C_Spell and type(C_Spell.GetSpellTexture) == "function" then
+        local ok, tex = pcall(C_Spell.GetSpellTexture, id)
+        if ok and tex then
+            return tex
+        end
+    end
+    if type(GetSpellTexture) == "function" then
+        local ok, tex = pcall(GetSpellTexture, id)
+        if ok and tex then
+            return tex
+        end
+    end
+    return nil
+end
+
+function ns.Peer.ValidGroupIcon(key)
+    if type(key) == "string" and ICON_VALID[key] then
+        return key
+    end
+    return nil
+end
+
+function ns.Peer.GroupIconLabel(key)
+    if type(key) ~= "string" then return "" end
+    local n = string.match(key, "^r(%d)$")
+    if n then
+        return _G["RAID_TARGET_" .. n] or n
+    end
+    local class = string.match(key, "^k:(%u+)$")
+    if class then
+        local male = _G.LOCALIZED_CLASS_NAMES_MALE
+        return (male and male[class]) or class
+    end
+    local sid = tonumber(string.match(key, "^p:(%d+)$"))
+    if sid then
+        return spellName(sid) or tostring(sid)
+    end
+    return key
+end
+
+-- Paints a group icon onto a texture. Returns true when something was shown.
+function ns.ApplyGroupIcon(tex, key)
+    if not tex or type(key) ~= "string" then
+        return false
+    end
+    local n = tonumber(string.match(key, "^r(%d)$"))
+    if n and n >= 1 and n <= 8 then
+        local i = n - 1
+        local col, row = i % 4, math.floor(i / 4)
+        tex:SetTexture(RAID_ICON_PATH)
+        tex:SetTexCoord(col * 0.25, (col + 1) * 0.25, row * 0.25, (row + 1) * 0.25)
+        tex:Show()
+        return true
+    end
+    local class = string.match(key, "^k:(%u+)$")
+    if class then
+        return ns.ApplyClassIcon(tex, class)
+    end
+    local sid = tonumber(string.match(key, "^p:(%d+)$"))
+    if sid then
+        local path = spellTexture(sid)
+        if path then
+            tex:SetTexture(path)
+            tex:SetTexCoord(0, 1, 0, 1)
+            tex:Show()
+            return true
+        end
+    end
+    return false
+end
+
+-- Stamps are whole seconds, pushed forward so a change always beats the one
+-- it replaces, even when two changes land in the same second.
+local function nextStamp(prev)
+    local now = time()
+    local last = tonumber(prev) or 0
+    if now > last then
+        return now
+    end
+    return last + 1
+end
+
+-- Tell one member the current name and icon. Sent in reply to their hello,
+-- so someone who was offline catches up when they log in.
+local function sendGroupState(g, to)
+    if g.nameAt and g.name then
+        local p = ns.Peer.Encode("GRP_NAME", g.groupId, g.name, g.nameAt)
+        if p then
+            queueSend(to, p)
+        end
+    end
+    if g.iconAt then
+        local p = ns.Peer.Encode("GRP_ICON", g.groupId, g.groupIcon or "", g.iconAt)
+        if p then
+            queueSend(to, p)
+        end
+    end
+end
+
+function ns.Peer.RenameGroup(c, name)
+    if not c or not c.group or c.demo then return false end
+    local trimmed = string.match(type(name) == "string" and name or "", "^%s*(.-)%s*$") or ""
+    if trimmed == "" then return false end
+    local clean = cleanGroupName(trimmed)
+    c.name = clean
+    c.nameAt = nextStamp(c.nameAt)
+    local payload = ns.Peer.Encode("GRP_NAME", c.groupId, clean, c.nameAt)
+    if payload then
+        broadcastGroup(c, payload)
+    end
+    if ns.Fire then
+        ns.Fire(c.key, "group")
+    end
+    return true
+end
+
+-- Pass nil to clear the icon.
+function ns.Peer.SetGroupIcon(c, key)
+    if not c or not c.group or c.demo then return false end
+    local id = ns.Peer.ValidGroupIcon(key)
+    if key ~= nil and not id then return false end
+    c.groupIcon = id
+    c.iconAt = nextStamp(c.iconAt)
+    local payload = ns.Peer.Encode("GRP_ICON", c.groupId, id or "", c.iconAt)
+    if payload then
+        broadcastGroup(c, payload)
+    end
+    if ns.Fire then
+        ns.Fire(c.key, "group")
+    end
+    return true
+end
+
+local function themeLabel(id)
+    local clean = cleanTheme(id)
+    if clean == "default" or ns.Peer.THEMES[clean] then
+        local cap = string.upper(string.sub(clean, 1, 1)) .. string.sub(clean, 2)
+        return ns.L(cap)
+    end
+    return "#" .. clean
+end
+
+local function appendThemeNotice(c, who, fromId, toId)
+    if not c or fromId == toId then return end
+    if type(c.msgs) ~= "table" then
+        c.msgs = {}
+    end
+    local actor = (type(who) == "string" and who ~= "") and who or ns.L("You")
+    local text = string.format(
+        ns.L("%s changed the room theme from %s to %s."),
+        actor,
+        themeLabel(fromId),
+        themeLabel(toId)
+    )
+    c.msgs[#c.msgs + 1] = { t = time(), notice = true, text = text }
+end
+
 function ns.Peer.SetTheme(c, themeId)
     if not c or c.demo then return false end
+    local prev = c.peerTheme or "default"
     local id = cleanTheme(themeId)
     c.peerTheme = id ~= "default" and id or nil
+    if prev ~= id then
+        appendThemeNotice(c, ns.L("You"), prev, id)
+    end
     if c.group then
         local payload = ns.Peer.Encode("GRP_THEME", c.groupId, id)
         if payload then
@@ -828,6 +1196,29 @@ function ns.Peer.SetTheme(c, themeId)
         end
     elseif ns.Peer.IsLinked(c) then
         local payload = ns.Peer.Encode("THEME", id)
+        if payload then
+            sendRaw(c, payload)
+        end
+    end
+    if ns.Fire then
+        ns.Fire(c.key, "peer")
+    end
+    return true
+end
+
+function ns.Peer.SetChatFont(c, fontId)
+    if not c or c.demo then return false end
+    local id = cleanFont(fontId)
+    c.myFont = id ~= "" and id or nil
+    if c.group then
+        local payload = ns.Peer.Encode("GRP_FONT", c.groupId, id)
+        if payload then
+            broadcastGroup(c, payload)
+        end
+    elseif ns.Peer.IsLinked(c) then
+        local color, globalFont, mood = myStyle()
+        local useFont = c.myFont or globalFont
+        local payload = ns.Peer.Encode("STYLE", color, useFont, mood)
         if payload then
             sendRaw(c, payload)
         end
@@ -1043,6 +1434,7 @@ local function onGroupMessage(kind, parts, sender)
         end
         addMember(g, sender)
         sendHave(g, sender, "1")
+        sendGroupState(g, sender)
         return true
     elseif kind == "GRP_HAVE" then
         if not authed(g, parts[4]) then
@@ -1097,10 +1489,53 @@ local function onGroupMessage(kind, parts, sender)
         if not isMemberOf(g, sender) then
             return false
         end
+        local prev = g.peerTheme or "default"
         local id = cleanTheme(parts[4])
         g.peerTheme = id ~= "default" and id or nil
+        if prev ~= id then
+            local who = ns.DisplayName and ns.DisplayName({ name = sender }) or sender
+            appendThemeNotice(g, who, prev, id)
+        end
         if ns.Fire then
             ns.Fire(g.key, "peer")
+        end
+        return true
+    elseif kind == "GRP_FONT" then
+        if not isMemberOf(g, sender) then
+            return true
+        end
+        local fid = cleanFont(parts[4])
+        g.groupFont = fid ~= "" and fid or nil
+        if ns.Fire then
+            ns.Fire(g.key, "peer")
+        end
+        return true
+    elseif kind == "GRP_NAME" then
+        if not isMemberOf(g, sender) then
+            return false
+        end
+        local stamp = tonumber(parts[5]) or 0
+        if stamp < (g.nameAt or 0) then
+            return false
+        end
+        g.name = cleanGroupName(parts[4] or "")
+        g.nameAt = stamp
+        if ns.Fire then
+            ns.Fire(g.key, "group")
+        end
+        return true
+    elseif kind == "GRP_ICON" then
+        if not isMemberOf(g, sender) then
+            return false
+        end
+        local stamp = tonumber(parts[5]) or 0
+        if stamp < (g.iconAt or 0) then
+            return false
+        end
+        g.groupIcon = ns.Peer.ValidGroupIcon(parts[4])
+        g.iconAt = stamp
+        if ns.Fire then
+            ns.Fire(g.key, "group")
         end
         return true
     end
@@ -1122,7 +1557,24 @@ function ns.Peer.OnMessage(channel, sender, payload, bnGameId)
         return false
     end
     if string.sub(kind, 1, 4) == "GRP_" then
-        return onGroupMessage(kind, parts, sender)
+        local grpSender = sender
+        local senderTag
+        if bnGameId then
+            local btag, charFull = bnetInfoForGameId(bnGameId)
+            senderTag = btag
+            if charFull and charFull ~= "" then
+                grpSender = charFull
+            elseif btag and btag ~= "" then
+                grpSender = btag
+            end
+        end
+        if senderTag and parts[3] then
+            local g = groupRoom(parts[3])
+            if g and type(g.btags) == "table" and g.btags[senderTag] and grpSender then
+                addMember(g, grpSender)
+            end
+        end
+        return onGroupMessage(kind, parts, grpSender)
     end
     local c = findConvoForIncoming(sender, bnGameId)
     if not c then
@@ -1145,8 +1597,13 @@ function ns.Peer.OnMessage(channel, sender, payload, bnGameId)
         p.font = cleanFont(parts[4])
         p.mood = cleanMood(parts[5])
     elseif kind == "THEME" then
+        local prev = c.peerTheme or "default"
         local id = cleanTheme(parts[3])
         c.peerTheme = id ~= "default" and id or nil
+        if prev ~= id then
+            local who = ns.DisplayName and ns.DisplayName(c) or sender
+            appendThemeNotice(c, who, prev, id)
+        end
     elseif kind == "TYPING" then
         if ns.Setting("peerTyping") ~= false then
             local on = parts[3] == "1"

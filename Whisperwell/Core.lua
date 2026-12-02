@@ -37,6 +37,7 @@ ns.DEFAULTS = {
     soundOutFile = "",
     popOnSend = true,
     flashTaskbar = true,
+    dragAnywhere = false,
     showMinimap = true,
     showStrip = true,
     showGear = true,
@@ -721,8 +722,25 @@ function ns.Bucket()
     return bucket, id
 end
 
+function ns.GroupsBucket()
+    if type(WhisperwellDB) ~= "table" then
+        return nil
+    end
+    if type(WhisperwellDB.groups) ~= "table" then
+        WhisperwellDB.groups = {}
+    end
+    return WhisperwellDB.groups
+end
+
 function ns.Save(c)
     if not c or c.demo then return end
+    if c.group then
+        local groups = ns.GroupsBucket()
+        if groups then
+            groups[c.key] = c
+        end
+        return
+    end
     if c.bn and not ns.Plain(c.bn) then return end
     local bucket = ns.Bucket()
     if not bucket then return end
@@ -742,7 +760,7 @@ end
 function ns.List()
     local out = {}
     for _, c in pairs(ns.convos) do
-        if type(c.msgs) == "table" and #c.msgs > 0 then
+        if not c.closed and (c.group or (type(c.msgs) == "table" and #c.msgs > 0)) then
             out[#out + 1] = c
         end
     end
@@ -1067,6 +1085,10 @@ function ns.DisplayName(c)
     if type(name) ~= "string" or name == "" then
         return ""
     end
+    -- Group names are free text, so show them as typed (no Name-Realm split).
+    if c.group then
+        return name
+    end
     if ns.IsForever() then
         local first, last = string.match(name, "^([^%-]+)%-(.+)$")
         if first and last and last ~= "" then
@@ -1121,6 +1143,14 @@ local CLASS_ICON = {
     WARLOCK = "Interface\\AddOns\\Whisperwell\\Media\\Classes\\warlock.tga",
     WARRIOR = "Interface\\AddOns\\Whisperwell\\Media\\Classes\\warrior.tga",
 }
+
+-- Icon for a conversation: the group's chosen icon, otherwise the class icon.
+function ns.ConvoIcon(tex, c)
+    if c and c.group and c.groupIcon then
+        return ns.ApplyGroupIcon(tex, c.groupIcon)
+    end
+    return ns.ApplyClassIcon(tex, c and c.class)
+end
 
 function ns.ApplyClassIcon(tex, class)
     if not tex then
@@ -1219,9 +1249,38 @@ function ns.IsOpen(key)
     return false
 end
 
+function ns.OpenConversation(c)
+    local key = type(c) == "table" and c.key or c
+    local convo = key and ns.Get(key)
+    if not convo then
+        return false
+    end
+    convo.closed = nil
+    if ns.Hub and ns.Hub.Focus then
+        ns.Hub.Focus(key)
+        return true
+    end
+    return false
+end
+
+function ns.CloseConvo(c, quiet)
+    if not c then return end
+    c.closed = true
+    c.unread = 0
+    if not quiet then
+        ns.Fire(c.key, "forget")
+    end
+end
+
 function ns.Forget(c, quiet)
     if not c then return end
     ns.convos[c.key] = nil
+    if c.group then
+        local groups = ns.GroupsBucket()
+        if groups then
+            groups[c.key] = nil
+        end
+    end
     local bucket = ns.Bucket()
     if bucket and bucket.convos then
         bucket.convos[c.key] = nil
@@ -1353,6 +1412,7 @@ local function make(key, name, bn)
 end
 
 function ns.Add(c, text, me)
+    c.closed = nil
     ns.seq = ns.seq + 1
     c.at = ns.seq
     c.msgs[#c.msgs + 1] = {
@@ -1443,6 +1503,26 @@ function ns.Load()
     end
     local list = {}
     adoptBucket(bucket, list)
+    local groups = ns.GroupsBucket()
+    if groups then
+        for key, c in pairs(groups) do
+            if type(c) == "table" and c.group and not ns.convos[key] then
+                c.key = key
+                c.demo = nil
+                if type(c.msgs) ~= "table" then c.msgs = {} end
+                if type(c.members) ~= "table" then c.members = {} end
+                if type(c.btags) ~= "table" then c.btags = {} end
+                for i = 1, #c.msgs do
+                    local line = c.msgs[i]
+                    if type(line) == "table" then
+                        line.hist = true
+                    end
+                end
+                ns.convos[key] = c
+                list[#list + 1] = c
+            end
+        end
+    end
     table.sort(list, function(a, b)
         return (a.at or 0) < (b.at or 0)
     end)
@@ -1871,8 +1951,8 @@ function ns.ShowGuildInvite(c)
     return true
 end
 
--- Blizzard locked C_GuildInfo.Invite and GuildInvite to Blizzard UI only on retail
--- and WoW Forever, so open a pre-selected /ginvite command to copy into chat.
+-- WoW Forever blocks C_GuildInfo.Invite / GuildInvite from addons, so open a
+-- pre-selected /ginvite command to copy there. On retail, fire the invite directly.
 function ns.GuildInvite(c)
     if not ns.ShowGuildInvite(c) then
         return false
@@ -1880,6 +1960,19 @@ function ns.GuildInvite(c)
     local target = ns.FriendName(c) or c.name
     if type(target) ~= "string" or target == "" then
         return false
+    end
+    if ns.IsForever() then
+        showText("/ginvite " .. target, ns.L("Invite to guild"),
+            ns.L("Press Ctrl+C, then paste in chat to invite."))
+        return true
+    end
+    if C_GuildInfo and type(C_GuildInfo.Invite) == "function" then
+        C_GuildInfo.Invite(target)
+        return true
+    end
+    if type(GuildInvite) == "function" then
+        GuildInvite(target)
+        return true
     end
     showText("/ginvite " .. target, ns.L("Invite to guild"),
         ns.L("Press Ctrl+C, then paste in chat to invite."))
@@ -2059,6 +2152,64 @@ local function noteDialog()
     end)
     noteFrame = frame
     return frame
+end
+
+local groupNameFrame
+
+local function groupNameDialog()
+    if groupNameFrame then
+        return groupNameFrame
+    end
+    local frame = CreateFrame("Frame", "WhisperwellGroupName", UIParent)
+    frame:SetSize(280, 88)
+    frame:SetPoint("CENTER", UIParent, "CENTER", 0, 80)
+    frame:SetFrameStrata("DIALOG")
+    frame:EnableMouse(true)
+    frame:Hide()
+    local title = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    title:SetPoint("TOPLEFT", 12, -10)
+    ns.TrackFont(title, "name")
+    title:SetText(ns.L("Rename group"))
+    local edit = CreateFrame("EditBox", nil, frame)
+    edit:SetFontObject("GameFontHighlight")
+    edit:SetAutoFocus(false)
+    edit:SetSize(256, 22)
+    edit:SetPoint("TOPLEFT", 12, -32)
+    edit:SetMaxLetters(ns.Peer.MaxGroupName or 28)
+    edit:SetScript("OnEnterPressed", function(self)
+        if frame.convo and ns.Peer and ns.Peer.RenameGroup then
+            ns.Peer.RenameGroup(frame.convo, self:GetText() or "")
+        end
+        frame:Hide()
+    end)
+    edit:SetScript("OnEscapePressed", function()
+        frame:Hide()
+    end)
+    frame.edit = edit
+    frame.title = title
+    ns.TrackEdit(edit)
+    frame:SetScript("OnShow", function(self)
+        if ns.PaintPlate then
+            ns.PaintPlate(self)
+        end
+        if ns.ApplyEditFont then
+            ns.ApplyEditFont(self.edit)
+        end
+        if ns.SkinEdit then
+            ns.SkinEdit(self.edit)
+        end
+        self.edit:SetFocus()
+    end)
+    groupNameFrame = frame
+    return frame
+end
+
+function ns.PromptGroupName(c)
+    if not c or not c.group or c.demo then return end
+    local frame = groupNameDialog()
+    frame.convo = c
+    frame.edit:SetText(c.name or "")
+    frame:Show()
 end
 
 function ns.PromptNote(c)
@@ -2317,18 +2468,25 @@ local function groupInviteDialog()
     local title = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     title:SetPoint("TOPLEFT", 14, -12)
     title:SetText(ns.L("Whisperwell Group Invite"))
+    if ns.TrackFont then ns.TrackFont(title, "name") end
     frame.title = title
 
     local body = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    body:SetPoint("TOPLEFT", 14, -40)
+    body:SetPoint("TOPLEFT", 14, -42)
     body:SetPoint("RIGHT", -14, 0)
     body:SetJustifyH("LEFT")
+    if ns.TrackFont then ns.TrackFont(body, "msg") end
     frame.body = body
 
-    local accept = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-    accept:SetSize(100, 24)
-    accept:SetPoint("BOTTOMLEFT", 14, 12)
-    accept:SetText(ns.L("Accept"))
+    local accept = CreateFrame("Button", nil, frame)
+    accept:SetSize(110, 24)
+    accept:SetPoint("BOTTOMLEFT", 14, 14)
+    local acceptLabel = accept:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    acceptLabel:SetPoint("CENTER")
+    acceptLabel:SetText(ns.L("Accept"))
+    accept.label = acceptLabel
+    if ns.TrackFont then ns.TrackFont(acceptLabel, "msg") end
+    if ns.RegisterButton then ns.RegisterButton(accept) end
     accept:SetScript("OnClick", function()
         local inv = frame.inv
         frame.inv = nil
@@ -2341,10 +2499,15 @@ local function groupInviteDialog()
         end
     end)
 
-    local decline = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-    decline:SetSize(100, 24)
-    decline:SetPoint("BOTTOMRIGHT", -14, 12)
-    decline:SetText(ns.L("Decline"))
+    local decline = CreateFrame("Button", nil, frame)
+    decline:SetSize(110, 24)
+    decline:SetPoint("BOTTOMRIGHT", -14, 14)
+    local declineLabel = decline:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    declineLabel:SetPoint("CENTER")
+    declineLabel:SetText(ns.L("Decline"))
+    decline.label = declineLabel
+    if ns.TrackFont then ns.TrackFont(declineLabel, "msg") end
+    if ns.RegisterButton then ns.RegisterButton(decline) end
     decline:SetScript("OnClick", function()
         local inv = frame.inv
         frame.inv = nil
@@ -2354,9 +2517,19 @@ local function groupInviteDialog()
         end
     end)
 
-    if ns.RegisterWindow then
+    if ns.PaintWindow then
+        ns.PaintWindow(frame)
+    elseif ns.RegisterWindow then
         ns.RegisterWindow(frame)
     end
+    frame:SetScript("OnShow", function(self)
+        if ns.PaintWindow then
+            ns.PaintWindow(self)
+        end
+        if ns.Restyle then
+            ns.Restyle()
+        end
+    end)
     groupInvFrame = frame
     return frame
 end
@@ -2386,6 +2559,39 @@ function ns.OpenMenu(owner, c)
             root:CreateButton(c.pinned and ns.L("Unpin") or ns.L("Pin"), function()
                 ns.Pin(c, not c.pinned)
             end)
+            root:CreateButton(ns.L("Rename group"), function()
+                ns.PromptGroupName(c)
+            end)
+            if ns.Peer and ns.Peer.ICON_SECTIONS then
+                local function iconOption(menu, label, key)
+                    if menu.CreateCheckbox then
+                        menu:CreateCheckbox(label, function()
+                            return c.groupIcon == key
+                        end, function()
+                            ns.Peer.SetGroupIcon(c, key)
+                        end)
+                    else
+                        menu:CreateButton(label, function()
+                            ns.Peer.SetGroupIcon(c, key)
+                        end)
+                    end
+                end
+                local iconRoot = root:CreateButton(ns.L("Group icon"))
+                iconOption(iconRoot, ns.L("No icon"), nil)
+                local sectionTitles = {
+                    ns.L("Raid markers"),
+                    ns.L("Classes"),
+                    ns.L("Professions"),
+                }
+                for s = 1, #ns.Peer.ICON_SECTIONS do
+                    local section = ns.Peer.ICON_SECTIONS[s]
+                    local sub = iconRoot:CreateButton(sectionTitles[s] or "")
+                    for k = 1, #section.keys do
+                        local key = section.keys[k]
+                        iconOption(sub, ns.Peer.GroupIconLabel(key), key)
+                    end
+                end
+            end
             if ns.Peer and ns.Peer.LinkedPeers then
                 local peersList = ns.Peer.LinkedPeers()
                 if #peersList > 0 then
@@ -2403,9 +2609,40 @@ function ns.OpenMenu(owner, c)
                 for i = 1, #ns.Peer.THEME_ORDER do
                     local id = ns.Peer.THEME_ORDER[i]
                     local label = string.upper(string.sub(id, 1, 1)) .. string.sub(id, 2)
-                    sub:CreateButton(ns.L(label), function()
-                        ns.Peer.SetTheme(c, id)
-                    end)
+                    if sub.CreateCheckbox then
+                        sub:CreateCheckbox(ns.L(label), function()
+                            return (c.peerTheme or "default") == id
+                        end, function()
+                            ns.Peer.SetTheme(c, id)
+                        end)
+                    else
+                        sub:CreateButton(ns.L(label), function()
+                            ns.Peer.SetTheme(c, id)
+                        end)
+                    end
+                end
+                local fontSub = root:CreateButton(ns.L("Font"))
+                local fontLabels = {
+                    [""] = ns.L("Default"),
+                    blizzard = ns.L("Blizzard"),
+                    chat = "Blizzard Chat",
+                    skurri = "Skurri",
+                    morpheus = "Morpheus",
+                }
+                for i = 1, #ns.Peer.FONT_ORDER do
+                    local fid = ns.Peer.FONT_ORDER[i]
+                    local flabel = fontLabels[fid] or fid
+                    if fontSub.CreateCheckbox then
+                        fontSub:CreateCheckbox(flabel, function()
+                            return (c.myFont or "") == fid
+                        end, function()
+                            ns.Peer.SetChatFont(c, fid)
+                        end)
+                    else
+                        fontSub:CreateButton(flabel, function()
+                            ns.Peer.SetChatFont(c, fid)
+                        end)
+                    end
                 end
             end
             if ns.CanCopy(c) then
@@ -2468,9 +2705,40 @@ function ns.OpenMenu(owner, c)
             for i = 1, #ns.Peer.THEME_ORDER do
                 local id = ns.Peer.THEME_ORDER[i]
                 local label = string.upper(string.sub(id, 1, 1)) .. string.sub(id, 2)
-                sub:CreateButton(ns.L(label), function()
-                    ns.Peer.SetTheme(c, id)
-                end)
+                if sub.CreateCheckbox then
+                    sub:CreateCheckbox(ns.L(label), function()
+                        return (c.peerTheme or "default") == id
+                    end, function()
+                        ns.Peer.SetTheme(c, id)
+                    end)
+                else
+                    sub:CreateButton(ns.L(label), function()
+                        ns.Peer.SetTheme(c, id)
+                    end)
+                end
+            end
+            local fontSub = root:CreateButton(ns.L("Font"))
+            local fontLabels = {
+                [""] = ns.L("Default"),
+                blizzard = ns.L("Blizzard"),
+                chat = "Blizzard Chat",
+                skurri = "Skurri",
+                morpheus = "Morpheus",
+            }
+            for i = 1, #ns.Peer.FONT_ORDER do
+                local fid = ns.Peer.FONT_ORDER[i]
+                local flabel = fontLabels[fid] or fid
+                if fontSub.CreateCheckbox then
+                    fontSub:CreateCheckbox(flabel, function()
+                        return (c.myFont or "") == fid
+                    end, function()
+                        ns.Peer.SetChatFont(c, fid)
+                    end)
+                else
+                    fontSub:CreateButton(flabel, function()
+                        ns.Peer.SetChatFont(c, fid)
+                    end)
+                end
             end
             root:CreateButton(ns.L("Nudge"), function()
                 ns.Peer.Nudge(c)
@@ -2498,8 +2766,8 @@ function ns.OpenMenu(owner, c)
                 ns.SetTrusted(c, not trusting)
             end)
         end
-        root:CreateButton(ns.L("Forget"), function()
-            ns.Forget(c)
+        root:CreateButton(ns.L("Close"), function()
+            ns.CloseConvo(c)
         end)
     end)
 end

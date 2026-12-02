@@ -196,6 +196,30 @@ local function watchClicks(win, node)
     end
 end
 
+local function wireBodyDrag(win, nodes, onStop)
+    for i = 1, #nodes do
+        local node = nodes[i]
+        if node and node.RegisterForDrag and node.HookScript then
+            if node.EnableMouse then
+                node:EnableMouse(true)
+            end
+            node:RegisterForDrag("LeftButton")
+            local moving = false
+            node:HookScript("OnDragStart", function()
+                if not ns.Setting("dragAnywhere") or InCombatLockdown() then return end
+                moving = true
+                win:StartMoving()
+            end)
+            node:HookScript("OnDragStop", function()
+                if not moving then return end
+                moving = false
+                win:StopMovingOrSizing()
+                if onStop then onStop() end
+            end)
+        end
+    end
+end
+
 local function clamp(n, lo, hi, fallback)
     if type(n) ~= "number" then n = fallback end
     if n < lo then n = lo end
@@ -648,6 +672,7 @@ local function build()
     right:SetPoint("TOPLEFT", left, "TOPRIGHT", 0, 0)
     right:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
     thread = ns.Thread.New(right)
+    wireBodyDrag(frame, { frame, left, right, thread.host, thread.log }, saveSpot)
 
     local split = CreateFrame("Button", nil, frame)
     split:SetWidth(6)
@@ -863,7 +888,7 @@ titleSolo = function(solo)
     local c = ns.Get(solo.key)
     local logoOn = ns.Setting("showLogo") ~= false
     solo.plate:SetShown(logoOn)
-    solo.noteBtn:SetShown(c and not c.bn and not c.demo)
+    solo.noteBtn:SetShown(c and not c.demo)
     solo.clearBtn:ClearAllPoints()
     solo.noteBtn:ClearAllPoints()
     solo.pinBtn:ClearAllPoints()
@@ -897,7 +922,7 @@ titleSolo = function(solo)
     solo.name:ClearAllPoints()
     solo.name:SetPoint("RIGHT", solo.head, "RIGHT", 0, 0)
     solo.classIcon:ClearAllPoints()
-    if c and ns.ApplyClassIcon(solo.classIcon, c.class) then
+    if c and ns.ConvoIcon(solo.classIcon, c) then
         solo.classIcon:SetPoint("LEFT", solo.head, "LEFT", 0, 0)
         solo.name:SetPoint("LEFT", solo.classIcon, "RIGHT", 6, 0)
     else
@@ -956,11 +981,17 @@ local function ensureSolo(key)
             end
         end)
     end
-    local clearB = soloIcon("clear.tga", "Deletes this conversation.", function(c)
-        ns.Forget(c)
+    local clearB = soloIcon("clear.tga", "Closes this conversation. History is kept.", function(c)
+        if c.group and ns.Peer and ns.Peer.LeaveGroup then
+            ns.Peer.LeaveGroup(c)
+        else
+            ns.CloseConvo(c)
+        end
     end)
-    local noteB = soloIcon("note.tga", "A private reminder. Only you see it.", function(c)
-        ns.PromptNote(c)
+    local noteB = soloIcon("note.tga", "Open whisper history.", function(c)
+        if ns.History and ns.History.Open then
+            ns.History.Open(c)
+        end
     end)
     local pinB = soloIcon("pin.tga", "Keeps this conversation when older ones are removed.", function(c)
         ns.Pin(c, not c.pinned)
@@ -1060,6 +1091,14 @@ local function ensureSolo(key)
         end
     end
     watchClicks(win, win)
+    wireBodyDrag(win, { win, body, solo.thread.host, solo.thread.log }, function()
+        local cx, cy = win:GetCenter()
+        local ux, uy = UIParent:GetCenter()
+        local s, u = win:GetEffectiveScale(), UIParent:GetEffectiveScale()
+        if not cx or not ux or not s or not u or u <= 0 then return end
+        local spots = soloPosTable()
+        spots[key] = { x = cx * s / u - ux, y = cy * s / u - uy }
+    end)
     win:HookScript("OnShow", function(self)
         self.wwClosing = nil
         raiseWindow(self)
@@ -1199,7 +1238,7 @@ function ns.Hub.Render()
             button:SetPoint("TOPLEFT", list, "TOPLEFT", 0, -((i - 1) * rowH))
             button:SetPoint("TOPRIGHT", list, "TOPRIGHT", 0, -((i - 1) * rowH))
             local indent = 8
-            local hasIcon = ns.ApplyClassIcon(button.icon, c.class)
+            local hasIcon = ns.ConvoIcon(button.icon, c)
             button.icon:ClearAllPoints()
             if hasIcon and compact then
                 local size = rowH - 4

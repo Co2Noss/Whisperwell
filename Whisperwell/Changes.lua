@@ -2,7 +2,7 @@ local addonName, ns = ...
 
 -- The version this build reports. A packaged build replaces the placeholder in
 -- the .toc, and that value wins when it is there.
-ns.VERSION = "1.2.1"
+ns.VERSION = "1.2.2"
 
 function ns.Version()
     local v = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(addonName, "Version")
@@ -16,8 +16,21 @@ end
 -- recent versions are kept. The first entry is the version this build reports.
 ns.CHANGES = {
     {
-        version = "1.2.1",
+        version = "1.2.2",
         current = true,
+        notes = {
+            "Group chats now persist account-wide across reloads and alts, and reach Battle.net friends on whichever alt they swap to.",
+            "Any group member can rename a group or pick a group icon (raid markers, class icons, or professions), synced to all members.",
+            "Fixed: accepting a group invite now opens and lists the group right away, with a themed invite popup and Leave group support.",
+            "Switching room themes now posts a notice in the chat showing who changed it from and to, and the Room theme menu shows a checkmark on the active theme.",
+            "Per-chat Font menu lets you pick a font for each chat or group, applied on both your end and the other player's end.",
+            "Closing a conversation now removes it from the list while keeping its history intact; the header Note icon is now a History shortcut.",
+            "Added Behavior option to drag whisper windows from anywhere inside the window (top bar only by default).",
+            "Fixed: guild invites now fire directly on Retail while keeping the /ginvite copy box on WoW Forever.",
+        },
+    },
+    {
+        version = "1.2.1",
         notes = {
             "Escape now closes the one window, or closes separate windows one at a time (most recently focused first), using WoW's UISpecialFrames with no combat keyboard taint.",
             "Fixed: Peer Link room themes now render above the window skin so they are clearly visible, with richer colors, a vertical gradient wash, header glow, 4-sided accent border, and input underline.",
@@ -50,12 +63,6 @@ ns.CHANGES = {
             "The one window has an Unread filter that shows only conversations with unread messages.",
             "Whispers hidden during chat lockdown wait and join their conversation once WoW can read them. They are kept in memory for an hour and not through /reload.",
             "The window stays solid on the Auto and EllesmereUI themes when EllesmereUI skins it.",
-        },
-    },
-    {
-        version = "1.0",
-        notes = {
-            "First release for live Midnight 12.1.7 and the 12.2 test realm.",
         },
     },
 }
