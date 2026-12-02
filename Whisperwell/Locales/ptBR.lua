@@ -167,4 +167,13 @@ ns.RegisterLocale("ptBR", {
 
     ["Close"] = "Fechar",
 
+    ["Copy conversation"] = "Copiar conversa",
+    ["Add friend"] = "Adicionar amigo",
+    ["Unread"] = "N\195\163o lidos",
+    ["Show only conversations with unread messages."] = "Mostrar s\195\179 conversas com mensagens n\195\163o lidas.",
+    ["Ctrl+A copies all. Drag over one line to copy just that line."] = "Ctrl+A copia tudo. Arraste sobre uma linha para copiar s\195\179 essa linha.",
+    ["Copy a conversation with the copy icon in its title bar. Ctrl+A copies all of it, and dragging over one line copies just that line."] = "Copie uma conversa com o \195\173cone de copiar na barra de t\195\173tulo. Ctrl+A copia tudo, e arrastar sobre uma linha copia s\195\179 essa linha.",
+    ["The conversation menu has Add friend, which is hidden when that person is already on your friends list. The one window has an Unread filter that shows only conversations with unread messages."] = "O menu da conversa tem Adicionar amigo, que some se a pessoa j\195\161 estiver na sua lista de amigos. A janela \195\186nica tem um filtro N\195\163o lidos que mostra s\195\179 as conversas com mensagens n\195\163o lidas.",
+    ["A whisper whose text is hidden during chat lockdown, such as in combat, waits and joins its conversation once WoW can read it. The wait lasts an hour and is not kept through a /reload."] = "Um sussurro cujo texto fica oculto durante o bloqueio do chat, como em combate, espera e entra na conversa assim que o WoW puder l\195\170-lo. A espera dura uma hora e n\195\163o \195\169 mantida depois de um /reload.",
+    ["The window stays solid on the Auto and EllesmereUI themes when EllesmereUI skins it."] = "A janela continua s\195\179lida nos temas Autom\195\161tico e EllesmereUI quando o EllesmereUI aplica o estilo nela.",
 })

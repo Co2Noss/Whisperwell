@@ -267,6 +267,7 @@ function ns.DebugReport()
         "Init: skin=" .. tostring(ns.skinInstalled and true or false) .. " options=" .. tostring(ns.optionsInstalled and true or false) .. " unlock=" .. tostring(ns.stripUnlock and true or false),
         "Look: theme=" .. tostring(ns.CurrentTheme and ns.CurrentTheme() or "?") .. " look=" .. tostring(ns.Setting("look")) .. " mode=" .. tostring(ns.Setting("mode")) .. " fade=" .. tostring(ns.Setting("fade") and true or false),
         "Convos=" .. tostring(ns.order and #ns.order or 0) .. " Errors=" .. tostring(#ns.debugErrors),
+        "Chat queue: waiting=" .. tostring(ns.pendingChat and #ns.pendingChat or 0) .. " dropped=" .. tostring(ns.pendingDropped or 0) .. " locked=" .. tostring(ns.Locked()),
     }
     for i = 1, #ns.debugErrors do
         lines[#lines + 1] = "  " .. ns.debugErrors[i]
@@ -281,7 +282,7 @@ local function debugDialog()
         return debugFrame
     end
     local frame = CreateFrame("Frame", "WhisperwellDebug", UIParent)
-    frame:SetSize(440, 230)
+    frame:SetSize(440, 300)
     frame:SetPoint("CENTER", UIParent, "CENTER", 0, 60)
     frame:SetFrameStrata("DIALOG")
     frame:EnableMouse(true)
@@ -298,16 +299,33 @@ local function debugDialog()
     end
     frame.title = title
 
-    local edit = CreateFrame("EditBox", nil, frame)
+    -- Scrolls, so the same window can hold a long conversation for copying.
+    local scroll = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
+    scroll:SetPoint("TOPLEFT", 14, -36)
+    scroll:SetPoint("BOTTOMRIGHT", -34, 42)
+    local edit = CreateFrame("EditBox", nil, scroll)
     edit:SetFontObject("GameFontHighlightSmall")
     edit:SetMultiLine(true)
     edit:SetAutoFocus(false)
-    edit:SetPoint("TOPLEFT", 14, -36)
-    edit:SetPoint("BOTTOMRIGHT", -14, 42)
+    edit:SetWidth(380)
+    edit:SetHeight(200)
     edit:SetScript("OnEscapePressed", function()
         frame:Hide()
     end)
+    scroll:SetScrollChild(edit)
+    frame.scroll = scroll
     frame.edit = edit
+
+    local hint = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    hint:SetPoint("BOTTOMLEFT", 14, 16)
+    hint:SetPoint("RIGHT", frame, "RIGHT", -92, 0)
+    hint:SetJustifyH("LEFT")
+    hint:SetWordWrap(false)
+    if ns.TrackFont then
+        ns.TrackFont(hint, "message")
+    end
+    hint:Hide()
+    frame.hint = hint
 
     local close = CreateFrame("Button", nil, frame)
     close:SetSize(72, 22)
@@ -339,21 +357,62 @@ local function debugDialog()
     return frame
 end
 
-function ns.ShowDebug()
-    local report = ns.DebugReport()
+-- Shows text in the shared text window, selected so Ctrl+C copies it at once.
+local function showText(text, titleText, hintText)
     local frame = debugDialog()
+    frame.title:SetText(titleText)
     frame.close.label:SetText(ns.L("Close"))
     tintNoticeText(frame)
     if ns.PaintEllesmere then
         ns.PaintEllesmere(frame)
         ns.PaintEllesmere(frame.close)
     end
-    frame.edit:SetText(report)
+    frame.hint:SetText(hintText or "")
+    frame.hint:SetShown(hintText ~= nil)
+    -- Rough row count so the box is tall enough to scroll through every line.
+    local rows = 0
+    for line in string.gmatch(text .. "\n", "([^\n]*)\n") do
+        rows = rows + math.max(1, math.ceil(#line / 58))
+    end
+    frame.edit:SetHeight(rows * 14 + 16)
+    frame.edit:SetText(text)
+    frame.scroll:SetVerticalScroll(0)
     frame:Show()
     frame.edit:SetFocus()
     if frame.edit.HighlightText then
         frame.edit:HighlightText()
     end
+end
+
+function ns.ShowDebug()
+    showText(ns.DebugReport(), "Whisperwell Debug", nil)
+end
+
+-- Drops chat colour codes and link wrappers so the copied text is plain.
+local function plainText(text)
+    text = tostring(text or "")
+    text = string.gsub(text, "|H.-|h(.-)|h", "%1")
+    text = string.gsub(text, "|c%x%x%x%x%x%x%x%x", "")
+    text = string.gsub(text, "|r", "")
+    return text
+end
+
+-- Opens the whole conversation as plain text. Ctrl+A/Ctrl+C copies it all; dragging over one line copies that line.
+function ns.CopyConversation(c)
+    if not c or c.demo or type(c.msgs) ~= "table" or #c.msgs == 0 then
+        return false
+    end
+    local who = ns.DisplayName(c)
+    local lines = {}
+    for i = 1, #c.msgs do
+        local line = c.msgs[i]
+        local name = line.me and ns.L("You") or who
+        local stamp = type(line.t) == "number" and (date("%Y-%m-%d %H:%M", line.t) .. " ") or ""
+        lines[#lines + 1] = stamp .. name .. ": " .. plainText(line.text)
+    end
+    showText(table.concat(lines, "\n"), ns.L("Copy conversation"),
+        ns.L("Ctrl+A copies all. Drag over one line to copy just that line."))
+    return true
 end
 
 function ns.OnChange(fn)
@@ -1199,17 +1258,25 @@ local function maybeAway(c)
     ns.Send(c, text)
 end
 
+-- Returns "done" when the whisper was recorded, "ignored" when it is not one we keep,
+-- and "secret" when WoW hides its text or sender right now (chat lockdown), so it can be retried.
 local function heard(event, ...)
     local text = select(1, ...)
-    if not ns.Plain(text) or type(text) ~= "string" or text == "" then
-        return
+    if not ns.Plain(text) then
+        return "secret"
+    end
+    if type(text) ~= "string" or text == "" then
+        return "ignored"
     end
     local me = event == "CHAT_MSG_WHISPER_INFORM" or event == "CHAT_MSG_BN_WHISPER_INFORM"
     local c
     if event == "CHAT_MSG_BN_WHISPER" or event == "CHAT_MSG_BN_WHISPER_INFORM" then
         local id = select(13, ...)
-        if not ns.Plain(id) or type(id) ~= "number" then
-            return
+        if not ns.Plain(id) then
+            return "secret"
+        end
+        if type(id) ~= "number" then
+            return "ignored"
         end
         local tag = battleTag(id)
         c = make("bn:" .. id, tag or "Battle.net", id)
@@ -1219,9 +1286,12 @@ local function heard(event, ...)
         end
     else
         local sender = select(2, ...)
+        if not ns.Plain(sender) then
+            return "secret"
+        end
         local key = ns.ToonKey(sender)
         if not key then
-            return
+            return "ignored"
         end
         c = make(key, key, nil)
         learnClass(c, select(12, ...))
@@ -1232,6 +1302,73 @@ local function heard(event, ...)
     else
         maybeAway(c)
     end
+    return "done"
+end
+
+-- Whispers that arrived while their text was hidden. Kept only in memory, so a /reload drops them.
+local PENDING_MAX = 100
+local PENDING_TTL = 3600
+local PENDING_EVERY = 2
+ns.pendingChat = {}
+ns.pendingDropped = 0
+local pendingTicker
+
+local flushPending
+
+local function stopPendingTicker()
+    if pendingTicker then
+        pendingTicker:Cancel()
+        pendingTicker = nil
+    end
+end
+
+local function queueChat(event, ...)
+    local pending = ns.pendingChat
+    if #pending >= PENDING_MAX then
+        table.remove(pending, 1)
+        ns.pendingDropped = ns.pendingDropped + 1
+    end
+    pending[#pending + 1] = { event = event, n = select("#", ...), at = GetTime(), args = { ... } }
+    if not pendingTicker and C_Timer and type(C_Timer.NewTicker) == "function" then
+        pendingTicker = C_Timer.NewTicker(PENDING_EVERY, flushPending)
+    end
+end
+
+-- Records every queued whisper whose text can be read now, in arrival order.
+flushPending = function()
+    local pending = ns.pendingChat
+    if #pending == 0 then
+        stopPendingTicker()
+        return
+    end
+    local now = GetTime()
+    local keep = {}
+    for i = 1, #pending do
+        local item = pending[i]
+        local ok, result = ns.SafeCall("queued whisper", heard, item.event, unpack(item.args, 1, item.n))
+        if not ok then
+            ns.pendingDropped = ns.pendingDropped + 1
+        elseif result == "secret" then
+            if now - item.at < PENDING_TTL then
+                keep[#keep + 1] = item
+            else
+                ns.pendingDropped = ns.pendingDropped + 1
+            end
+        end
+    end
+    ns.pendingChat = keep
+    if #keep == 0 then
+        stopPendingTicker()
+    end
+end
+
+local function receive(event, ...)
+    -- Keep arrival order: while anything waits, new whispers queue behind it.
+    if #ns.pendingChat == 0 and heard(event, ...) ~= "secret" then
+        return
+    end
+    queueChat(event, ...)
+    flushPending()
 end
 
 local function hideFromChat(_, _, text)
@@ -1263,7 +1400,7 @@ function ns.Listen()
         frame:RegisterEvent(event)
         addChatFilter(event, hideFromChat)
     end
-    ns.OnChatEvent = heard
+    ns.OnChatEvent = receive
 end
 
 function ns.GameAccountId(bnId)
@@ -1322,6 +1459,53 @@ function ns.Ignore(c)
     if type(AddOrDelIgnore) == "function" then
         AddOrDelIgnore(c.name)
     end
+end
+
+-- The name WIM uses for friend calls. Forever names keep the space ("First Last");
+-- retail uses Name-Realm as it is.
+function ns.FriendName(c)
+    if not c or type(c.name) ~= "string" or c.name == "" then
+        return nil
+    end
+    if ns.IsForever() then
+        local display = ns.DisplayName(c)
+        if type(display) == "string" and display ~= "" then
+            return display
+        end
+    end
+    return c.name
+end
+
+-- True when the character is already on the friends list.
+function ns.IsFriend(c)
+    local name = ns.FriendName(c)
+    if not name then
+        return false
+    end
+    if C_FriendList and type(C_FriendList.GetFriendInfo) == "function" then
+        return C_FriendList.GetFriendInfo(name) ~= nil
+    end
+    return false
+end
+
+-- Sends a character friend request. Battle.net friends are not handled here.
+function ns.AddFriend(c)
+    if not c or c.bn or c.demo then
+        return false
+    end
+    local name = ns.FriendName(c)
+    if not name or ns.IsFriend(c) then
+        return false
+    end
+    if C_FriendList and type(C_FriendList.AddFriend) == "function" then
+        C_FriendList.AddFriend(name)
+        return true
+    end
+    if type(AddFriend) == "function" then
+        AddFriend(name)
+        return true
+    end
+    return false
 end
 
 function ns.ShowGuildInvite(c)
@@ -1802,8 +1986,18 @@ function ns.OpenMenu(owner, c)
             root:CreateButton(ns.L("Who"), function()
                 ns.Who(owner, c)
             end)
+            if not ns.IsFriend(c) then
+                root:CreateButton(ns.L("Add friend"), function()
+                    ns.AddFriend(c)
+                end)
+            end
             root:CreateButton(ns.L("Ignore"), function()
                 ns.Ignore(c)
+            end)
+        end
+        if ns.CanCopy(c) then
+            root:CreateButton(ns.L("Copy conversation"), function()
+                ns.CopyConversation(c)
             end)
         end
         root:CreateButton(ns.L("Forget"), function()

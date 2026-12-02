@@ -167,4 +167,13 @@ ns.RegisterLocale("frFR", {
 
     ["Close"] = "Fermer",
 
+    ["Copy conversation"] = "Copier la conversation",
+    ["Add friend"] = "Ajouter en ami",
+    ["Unread"] = "Non lus",
+    ["Show only conversations with unread messages."] = "Afficher seulement les conversations avec des messages non lus.",
+    ["Ctrl+A copies all. Drag over one line to copy just that line."] = "Ctrl+A copie tout. Glissez sur une ligne pour copier seulement cette ligne.",
+    ["Copy a conversation with the copy icon in its title bar. Ctrl+A copies all of it, and dragging over one line copies just that line."] = "Copiez une conversation avec l'ic\195\180ne de copie dans sa barre de titre. Ctrl+A copie tout, et faire glisser le curseur sur une ligne ne copie que cette ligne.",
+    ["The conversation menu has Add friend, which is hidden when that person is already on your friends list. The one window has an Unread filter that shows only conversations with unread messages."] = "Le menu de la conversation contient Ajouter en ami, masqu\195\169 si la personne est d\195\169j\195\160 dans votre liste d'amis. La fen\195\170tre unique a un filtre Non lus qui n'affiche que les conversations avec des messages non lus.",
+    ["A whisper whose text is hidden during chat lockdown, such as in combat, waits and joins its conversation once WoW can read it. The wait lasts an hour and is not kept through a /reload."] = "Un message priv\195\169 dont le texte est masqu\195\169 pendant le verrouillage du chat, par exemple en combat, attend et rejoint sa conversation d\195\168s que WoW peut le lire. L'attente dure une heure et n'est pas conserv\195\169e apr\195\168s un /reload.",
+    ["The window stays solid on the Auto and EllesmereUI themes when EllesmereUI skins it."] = "La fen\195\170tre reste opaque avec les th\195\168mes Auto et EllesmereUI lorsque EllesmereUI l'habille.",
 })

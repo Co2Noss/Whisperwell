@@ -82,12 +82,26 @@ def who_icon():
     return finish(img)
 
 
+def copy_icon():
+    img = Image.new("RGBA", (SIZE * SCALE, SIZE * SCALE), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
+    s = SCALE
+    w = int(2.4 * s)
+    # back page, top left
+    draw.rounded_rectangle((4 * s, 3 * s, 21 * s, 23 * s), radius=2 * s, outline=WHITE, width=w)
+    # front page, bottom right, with a solid backing so the back page lines stop behind it
+    draw.rounded_rectangle((10 * s, 9 * s, 28 * s, 29 * s), radius=2 * s, fill=(0, 0, 0, 0))
+    draw.rounded_rectangle((10 * s, 9 * s, 28 * s, 29 * s), radius=2 * s, outline=WHITE, width=w)
+    return finish(img)
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     icons = {
         "invite": invite_icon(),
         "guild": guild_icon(),
         "who": who_icon(),
+        "copy": copy_icon(),
     }
     for name, image in icons.items():
         path = OUT / (name + ".tga")
@@ -95,7 +109,7 @@ def main():
         print(path.relative_to(ROOT), image.size)
 
     # Preview sheet on a dark background, for checking by eye.
-    sheet = Image.new("RGBA", (3 * 116 + 20, 136), (12, 14, 18, 255))
+    sheet = Image.new("RGBA", (len(icons) * 116 + 20, 136), (12, 14, 18, 255))
     for i, image in enumerate(icons.values()):
         big = image.resize((96, 96), Image.NEAREST)
         sheet.alpha_composite(big, (20 + i * 116, 20))

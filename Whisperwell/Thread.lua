@@ -46,7 +46,7 @@ function ns.ActionIcon(parent, file, tip, onClick)
     return button
 end
 
--- Dims the icons that do not apply to conversation c (or nil). icons = { invite, guild, who }.
+-- Dims the icons that do not apply to conversation c (or nil). icons = { copy, invite, guild, who }.
 function ns.SetActionIcons(icons, c)
     if not icons then return end
     local group, guild, who = actionsFor(c)
@@ -59,6 +59,12 @@ function ns.SetActionIcons(icons, c)
     apply(icons.invite, group)
     apply(icons.guild, guild)
     apply(icons.who, who)
+    apply(icons.copy, ns.CanCopy(c))
+end
+
+-- True when conversation c has lines that Copy conversation can put on the clipboard.
+function ns.CanCopy(c)
+    return c ~= nil and not c.demo and type(c.msgs) == "table" and #c.msgs > 0
 end
 
 local function clock(stamp)
@@ -163,8 +169,12 @@ function ns.Thread.New(parent, underBar, bare)
         ns.Invite(c)
     end))
     inviteBtn:SetPoint("RIGHT", guildBtn, "LEFT", -4, 0)
-    thread.icons = { invite = inviteBtn, guild = guildBtn, who = whoBtn }
-    name:SetPoint("RIGHT", inviteBtn, "LEFT", -8, 0)
+    local copyBtn = ns.ActionIcon(header, "copy.tga", "Copy conversation", keyed(function(c)
+        ns.CopyConversation(c)
+    end))
+    copyBtn:SetPoint("RIGHT", inviteBtn, "LEFT", -4, 0)
+    thread.icons = { copy = copyBtn, invite = inviteBtn, guild = guildBtn, who = whoBtn }
+    name:SetPoint("RIGHT", copyBtn, "LEFT", -8, 0)
 
     local input = CreateFrame("EditBox", nil, host)
     input:SetFontObject("GameFontHighlight")
@@ -410,7 +420,7 @@ function ns.Thread.New(parent, underBar, bare)
             self.icon:Hide()
             self.name:ClearAllPoints()
             self.name:SetPoint("LEFT", self.header, "LEFT", 10, -2)
-            self.name:SetPoint("RIGHT", self.inviteBtn, "LEFT", -8, 0)
+            self.name:SetPoint("RIGHT", self.icons.copy, "LEFT", -8, 0)
             self.name:SetText(ns.L("Whispers"))
             self.name:SetTextColor(ns.NameColor(nil, false))
             self.pinBtn.label:SetText(ns.L("Pin"))
@@ -430,7 +440,7 @@ function ns.Thread.New(parent, underBar, bare)
         self.emojiBtn:Show()
         self.empty:Hide()
         self.name:ClearAllPoints()
-        self.name:SetPoint("RIGHT", self.inviteBtn, "LEFT", -8, 0)
+        self.name:SetPoint("RIGHT", self.icons.copy, "LEFT", -8, 0)
         if ns.ApplyClassIcon(self.icon, c.class) then
             self.icon:SetSize(18, 18)
             self.name:SetPoint("LEFT", self.icon, "RIGHT", 6, 0)

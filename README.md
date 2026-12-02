@@ -6,7 +6,7 @@
 
 <p align="center"><strong>Whispers, next to the chat.</strong></p>
 
-<p align="center">Version 1.0</p>
+<p align="center">Version 1.1</p>
 
 <p align="center">
   A side strip and a whisper window for EllesmereUI on retail World of Warcraft and WoW Forever.<br>
@@ -16,7 +16,7 @@
 <p align="center">
   <a href="https://github.com/Co2Noss/Whisperwell"><img src="https://img.shields.io/github/stars/Co2Noss/Whisperwell?style=for-the-badge&label=GitHub%20Stars%20%E2%AD%90&logo=github&color=yellow" alt="GitHub Stars"></a>
   <a href="https://www.curseforge.com/wow/addons/whisperwell"><img src="https://cf.way2muchnoise.eu/full_1840958_Downloads.svg?badge_style=for_the_badge" alt="CurseForge Downloads"></a>
-  <a href="https://github.com/Co2Noss/Whisperwell/releases"><img src="https://img.shields.io/badge/version-1.0-0cd29f?style=for-the-badge" alt="Version 1.0"></a>
+  <a href="https://github.com/Co2Noss/Whisperwell/releases"><img src="https://img.shields.io/badge/version-1.1-0cd29f?style=for-the-badge" alt="Version 1.1"></a>
 </p>
 
 ## Download
@@ -67,7 +67,9 @@ A Sunwell button can sit on the minimap. Left-click opens the whisper windows, r
 
 ## Whisper window
 
-`/ww` or `/whisperwell` opens the whisper window. The Sunwell sits in the title bar. Pinned conversations are first, with a small pin on the row. Search sits over the list. A name finds that person and any conversation that mentions them. A word finds every conversation whose messages contain it. The selected thread and the reply box are on the right. Clear all drops the unpinned conversations. A gear beside it opens Whisperwell settings. Escape closes the window. Drag the title to move it, and drag the bottom-right corner to resize it. Drag the gold divider to give the chat more room. A narrow list drops the name and fills that column with the class icon. A few emoticons, such as :), show as emoji. A new whisper can flash the game icon on the taskbar while WoW is in the background.
+`/ww` or `/whisperwell` opens the whisper window. The Sunwell sits in the title bar. Pinned conversations are first, with a small pin on the row. Search sits over the list. A name finds that person and any conversation that mentions them. A word finds every conversation whose messages contain it. The selected thread and the reply box are on the right. Clear all drops the unpinned conversations. A gear beside it opens Whisperwell settings. Escape closes the window. Drag the title to move it, and drag the bottom-right corner to resize it. Drag the gold divider to give the chat more room. The one window has an Unread filter that shows only conversations with unread messages.
+
+The copy icon in a conversation's title bar copies the whole conversation. Ctrl+A copies all of it in the thread, and dragging over one line copies just that line. The conversation menu has Add friend, which is hidden when that person is already on your friends list. A narrow list drops the name and fills that column with the class icon. A few emoticons, such as :), show as emoji. A new whisper can flash the game icon on the taskbar while WoW is in the background.
 
 Window settings can switch that to a separate window per person. Each one has the logo, that person's class icon and name, and its own reply box. Clicking a window brings that whole window forward.
 
@@ -113,6 +115,8 @@ The away reply sends only while you are flagged Away, and at most once every 15 
 ## Saved whispers
 
 Character whispers are stored for this character as Name-Realm, and they are there again after a reload. Battle.net whispers are stored the same way when the message text is readable, under that account id. A secret name is kept as Battle.net until the tag can be read. The demo is the exception: those lines are never written down. Notes are kept by Name-Realm across your characters.
+
+A whisper whose text is hidden during chat lockdown, such as in combat, waits and joins its conversation once WoW can read it. That wait lasts an hour at most and is not kept through a `/reload`.
 
 ## License
 

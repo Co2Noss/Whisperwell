@@ -167,4 +167,13 @@ ns.RegisterLocale("deDE", {
 
     ["Close"] = "Schlie\195\159en",
 
+    ["Copy conversation"] = "Gespr\195\164ch kopieren",
+    ["Add friend"] = "Als Freund hinzuf\195\188gen",
+    ["Unread"] = "Ungelesen",
+    ["Show only conversations with unread messages."] = "Nur Gespr\195\164che mit ungelesenen Nachrichten anzeigen.",
+    ["Ctrl+A copies all. Drag over one line to copy just that line."] = "Strg+A kopiert alles. \195\156ber eine Zeile ziehen, um nur diese Zeile zu kopieren.",
+    ["Copy a conversation with the copy icon in its title bar. Ctrl+A copies all of it, and dragging over one line copies just that line."] = "Kopiere ein Gespr\195\164ch mit dem Kopiersymbol in seiner Titelleiste. Strg+A kopiert alles, und wenn du \195\188ber eine Zeile ziehst, wird nur diese Zeile kopiert.",
+    ["The conversation menu has Add friend, which is hidden when that person is already on your friends list. The one window has an Unread filter that shows only conversations with unread messages."] = "Das Gespr\195\164chsmen\195\188 hat Als Freund hinzuf\195\188gen. Der Eintrag ist ausgeblendet, wenn die Person schon auf deiner Freundesliste steht. Das eine Fenster hat einen Filter Ungelesen, der nur Gespr\195\164che mit ungelesenen Nachrichten zeigt.",
+    ["A whisper whose text is hidden during chat lockdown, such as in combat, waits and joins its conversation once WoW can read it. The wait lasts an hour and is not kept through a /reload."] = "Eine Fl\195\188sternachricht, deren Text w\195\164hrend der Chat-Sperre ausgeblendet ist, etwa im Kampf, wartet und landet im Gespr\195\164ch, sobald WoW sie lesen kann. Das Warten dauert eine Stunde und bleibt bei einem /reload nicht erhalten.",
+    ["The window stays solid on the Auto and EllesmereUI themes when EllesmereUI skins it."] = "Das Fenster bleibt bei den Designs Automatisch und EllesmereUI undurchsichtig, wenn EllesmereUI es gestaltet.",
 })

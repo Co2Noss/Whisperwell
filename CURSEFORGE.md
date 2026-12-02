@@ -48,6 +48,10 @@ Auto follows your chat. You can also pick a fixed look: Blizzard, ElvUI, Ellesme
 - Search that finds names and words
 - Saved whispers, stored as Name-Realm, that come back after a reload
 - Pins, notes, and conversation history
+- Copy a whole conversation from its title bar, or drag over one line to copy just that line
+- Add friend from the conversation menu, hidden when they already are one
+- Unread filter on the one window
+- Whispers hidden during chat lockdown (such as in combat) wait and join their conversation once readable
 - Incoming and outgoing sounds, including anything you add with LibSharedMedia
 - Timestamps off, 12-hour, or 24-hour
 - Away reply: sends once every 15 minutes while you are flagged Away

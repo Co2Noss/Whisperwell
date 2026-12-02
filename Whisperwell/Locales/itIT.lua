@@ -167,4 +167,13 @@ ns.RegisterLocale("itIT", {
 
     ["Close"] = "Chiudi",
 
+    ["Copy conversation"] = "Copia conversazione",
+    ["Add friend"] = "Aggiungi amico",
+    ["Unread"] = "Non letti",
+    ["Show only conversations with unread messages."] = "Mostra solo le conversazioni con messaggi non letti.",
+    ["Ctrl+A copies all. Drag over one line to copy just that line."] = "Ctrl+A copia tutto. Trascina su una riga per copiare solo quella riga.",
+    ["Copy a conversation with the copy icon in its title bar. Ctrl+A copies all of it, and dragging over one line copies just that line."] = "Copia una conversazione con l'icona di copia nella sua barra del titolo. Ctrl+A copia tutto, e trascinare su una riga copia solo quella riga.",
+    ["The conversation menu has Add friend, which is hidden when that person is already on your friends list. The one window has an Unread filter that shows only conversations with unread messages."] = "Il menu della conversazione ha Aggiungi amico, nascosto se la persona \195\168 gi\195\160 nella tua lista amici. La finestra unica ha un filtro Non letti che mostra solo le conversazioni con messaggi non letti.",
+    ["A whisper whose text is hidden during chat lockdown, such as in combat, waits and joins its conversation once WoW can read it. The wait lasts an hour and is not kept through a /reload."] = "Un sussurro il cui testo \195\168 nascosto durante il blocco della chat, per esempio in combattimento, attende e finisce nella sua conversazione appena WoW pu\195\178 leggerlo. L'attesa dura un'ora e non viene conservata dopo un /reload.",
+    ["The window stays solid on the Auto and EllesmereUI themes when EllesmereUI skins it."] = "La finestra resta opaca con i temi Automatico ed EllesmereUI quando EllesmereUI la applica.",
 })

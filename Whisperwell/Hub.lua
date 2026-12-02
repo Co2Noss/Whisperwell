@@ -2,10 +2,11 @@ local _, ns = ...
 
 ns.Hub = {}
 
-local frame, list, search, thread, empty, clearBtn
+local frame, list, search, thread, empty, clearBtn, unreadBtn
 local rows = {}
 local picked
 local confirmClear = 0
+local unreadOnly = false
 local solos = {}
 local titleSolo
 local LOGO = "Interface\\AddOns\\Whisperwell\\Media\\logo-ui.png"
@@ -196,6 +197,13 @@ local function makeLogo(parent)
     tex:SetPoint("BOTTOMRIGHT", -1, 1)
     tex:SetTexture(LOGO)
     return plate
+end
+
+-- True when the search row (and so the unread toggle) is on screen.
+local function searchVisible()
+    if not frame or not frame.left then return false end
+    local compact = (frame.left:GetWidth() or 220) < 118
+    return (not compact) and ns.Setting("showSearch") ~= false
 end
 
 local function query()
@@ -391,7 +399,7 @@ local function build()
     search:SetAutoFocus(false)
     search:SetHeight(22)
     search:SetPoint("TOPLEFT", 10, -8)
-    search:SetPoint("TOPRIGHT", -10, -8)
+    search:SetPoint("TOPRIGHT", -74, -8)
     search:SetMaxLetters(64)
     search:SetTextInsets(8, 6, 0, 0)
     local hintHold = CreateFrame("Frame", nil, search)
@@ -424,6 +432,30 @@ local function build()
     end)
     ns.TrackEdit(search)
     refreshHint(search)
+
+    -- Beside the search box. Lit when the list shows only conversations with unread messages.
+    unreadBtn = CreateFrame("Button", nil, left)
+    unreadBtn:SetSize(60, 22)
+    unreadBtn:SetPoint("TOPRIGHT", -10, -8)
+    local unreadLabel = unreadBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    unreadLabel:SetPoint("CENTER")
+    unreadBtn.label = unreadLabel
+    ns.TrackFont(unreadLabel, "message")
+    unreadLabel:SetText(ns.L("Unread"))
+    ns.TrackButton(unreadBtn)
+    unreadBtn:SetScript("OnClick", function()
+        unreadOnly = not unreadOnly
+        ns.Hub.Render()
+    end)
+    unreadBtn:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(ns.L("Show only conversations with unread messages."), 1, 1, 1, 1, true)
+        GameTooltip:SetFrameStrata("TOOLTIP")
+        GameTooltip:Show()
+    end)
+    unreadBtn:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
 
     clearBtn = CreateFrame("Button", nil, left)
     clearBtn:SetHeight(22)
@@ -603,6 +635,7 @@ local function fitList()
     local clearOn = (not compact) and ns.Setting("showClear") ~= false
     local gearOn = ns.Setting("showGear") ~= false
     search:SetShown(searchOn)
+    unreadBtn:SetShown(searchOn)
     clearBtn:SetShown(clearOn)
     frame.gear:SetShown(gearOn)
     frame.gear:ClearAllPoints()
@@ -742,9 +775,11 @@ titleSolo = function(solo)
         icons.guild:SetPoint("RIGHT", icons.who, "LEFT", -4, 0)
         icons.invite:ClearAllPoints()
         icons.invite:SetPoint("RIGHT", icons.guild, "LEFT", -4, 0)
+        icons.copy:ClearAllPoints()
+        icons.copy:SetPoint("RIGHT", icons.invite, "LEFT", -4, 0)
         ns.SetActionIcons(icons, c)
     end
-    solo.head:SetPoint("RIGHT", icons and icons.invite or solo.pinBtn, "LEFT", -6, 0)
+    solo.head:SetPoint("RIGHT", icons and icons.copy or solo.pinBtn, "LEFT", -6, 0)
     solo.name:ClearAllPoints()
     solo.name:SetPoint("RIGHT", solo.head, "RIGHT", 0, 0)
     solo.classIcon:ClearAllPoints()
@@ -861,6 +896,9 @@ local function ensureSolo(key)
     local inviteI = soloIcon("invite.tga", "Invite to group", function(c)
         ns.Invite(c)
     end)
+    local copyI = soloIcon("copy.tga", "Copy conversation", function(c)
+        ns.CopyConversation(c)
+    end)
     win:EnableKeyboard(true)
     win:SetScript("OnKeyDown", function(self, pressed)
         if pressed == "ESCAPE" then
@@ -899,7 +937,7 @@ local function ensureSolo(key)
         pinBtn = pinB,
         noteBtn = noteB,
         clearBtn = clearB,
-        icons = { invite = inviteI, guild = guildI, who = whoI },
+        icons = { copy = copyI, invite = inviteI, guild = guildI, who = whoI },
         key = key,
         thread = ns.Thread.New(body, false, true),
     }
@@ -1007,9 +1045,18 @@ function ns.Hub.Render()
     fitList()
     local q = query()
     local source = ns.List()
+    -- The unread filter lives on the search row, so it only applies while that row is shown.
+    local onlyUnread = unreadOnly and searchVisible()
+    if unreadBtn then
+        local r, g, b = 1, 1, 1
+        if onlyUnread then
+            r, g, b = 0.96, 0.8, 0.28
+        end
+        unreadBtn.label:SetTextColor(r, g, b)
+    end
     local visible = {}
     for i = 1, #source do
-        if matches(source[i], q) then
+        if matches(source[i], q) and (not onlyUnread or (source[i].unread or 0) > 0) then
             visible[#visible + 1] = source[i]
         end
     end

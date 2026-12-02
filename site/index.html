@@ -36,7 +36,7 @@
   <section class="hero">
     <div class="wrap hero-grid">
       <div class="hero-copy">
-        <p class="eyebrow"><span class="pill">Version 1.0</span> Retail Midnight &amp; WoW Forever</p>
+        <p class="eyebrow"><span class="pill">Version 1.1</span> Retail Midnight &amp; WoW Forever</p>
         <h1>Whispers,<br><em>next to the chat.</em></h1>
         <p class="lede">
           Whisperwell keeps a conversation beside EllesmereUI chat, instead of leaving it
@@ -89,7 +89,11 @@
         </article>
         <article class="card">
           <h3>One whisper window</h3>
-          <p>Pinned conversations first, search over the list, and the open thread with its reply box on the right. Drag the gold divider to give the chat more room.</p>
+          <p>Pinned conversations first, search over the list, and the open thread with its reply box on the right. An Unread filter shows only conversations with unread messages. Drag the gold divider to give the chat more room.</p>
+        </article>
+        <article class="card">
+          <h3>Copy and add friend</h3>
+          <p>The copy icon in a title bar copies the whole conversation. Ctrl+A copies all of it, and dragging over one line copies just that line. The conversation menu has Add friend, hidden when they already are one.</p>
         </article>
         <article class="card">
           <h3>Separate windows</h3>
@@ -105,7 +109,7 @@
         </article>
         <article class="card">
           <h3>Saved whispers</h3>
-          <p>Character whispers are stored as Name-Realm and are there again after a reload. Saved lines come back in grey, so you can tell them from this session.</p>
+          <p>Character whispers are stored as Name-Realm and are there again after a reload. Saved lines come back in grey, so you can tell them from this session. A whisper hidden during chat lockdown, such as in combat, waits and joins its conversation once WoW can read it.</p>
         </article>
         <article class="card">
           <h3>Sounds and timestamps</h3>
@@ -280,7 +284,7 @@
       <div class="debug-grid">
         <div class="debug-box">
           <label class="debug-label" for="debug-input">Paste your <code>/ww debug</code> output</label>
-          <textarea id="debug-input" class="debug-textarea" rows="7" spellcheck="false" placeholder="Whisperwell 1.0 | WoW 12.1.7 (120107) | Forever=false&#10;AddOns: EllesmereUI=true EllesmereUIChat=true EUIStandaloneChat=false&#10;Host=EllesmereUI ChatReady=true ChatFrame1=true&#10;..."></textarea>
+          <textarea id="debug-input" class="debug-textarea" rows="7" spellcheck="false" placeholder="Whisperwell 1.1 | WoW 12.1.7 (120107) | Forever=false&#10;AddOns: EllesmereUI=true EllesmereUIChat=true EUIStandaloneChat=false&#10;Host=EllesmereUI ChatReady=true ChatFrame1=true&#10;..."></textarea>
           <label class="debug-label" for="debug-note">What happened? <span class="muted">(optional, included in the GitHub issue)</span></label>
           <input id="debug-note" class="debug-note" type="text" placeholder="e.g. Strip didn't appear after reloading UI">
           <div class="debug-actions">

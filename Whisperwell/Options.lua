@@ -391,6 +391,16 @@ local function page(pageName, parent, y)
         y = y - h
         h = blurb(parent, y, L("Sender names in a whisper follow Class Colored Names in chat. Names written inside a message stay as they were typed."))
         y = y - h
+        _, h = W:SectionHeader(parent, "1.1", y)
+        y = y - h
+        h = blurb(parent, y, L("Copy a conversation with the copy icon in its title bar. Ctrl+A copies all of it, and dragging over one line copies just that line."))
+        y = y - h
+        h = blurb(parent, y, L("The conversation menu has Add friend, which is hidden when that person is already on your friends list. The one window has an Unread filter that shows only conversations with unread messages."))
+        y = y - h
+        h = blurb(parent, y, L("A whisper whose text is hidden during chat lockdown, such as in combat, waits and joins its conversation once WoW can read it. The wait lasts an hour and is not kept through a /reload."))
+        y = y - h
+        h = blurb(parent, y, L("The window stays solid on the Auto and EllesmereUI themes when EllesmereUI skins it."))
+        y = y - h
         _, h = W:SectionHeader(parent, L("CURRENT"), y)
         y = y - h
         h = blurb(parent, y, L("The corner of a window resizes it. The divider in the one window can shrink the list until each person is only their class icon, and that icon fills the column. Window themes cover Blizzard, ElvUI, GW2 UI, W2UI, RealUI, and Minimal, or stay on EllesmereUI. The preview above this page follows those settings as you change them. A few emoticons, such as :), show as emoji in the conversation. A whisper can flash the game icon on the taskbar while WoW is in the background."))

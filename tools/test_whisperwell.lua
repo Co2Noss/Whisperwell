@@ -123,6 +123,14 @@ function issecretvalue(value)
     return value == "__secret__"
 end
 
+-- WoW has date() as a global. Lua's os.date is the same thing outside the game.
+date = date or os.date
+time = time or os.time
+-- Seconds since start, as WoW's GetTime() reports them.
+GetTime = GetTime or function()
+    return os.clock()
+end
+
 EllesmereUIDB = {
     activeProfile = "Default",
     profiles = {
@@ -327,7 +335,7 @@ check("enUS stays English", ns.L("Pin") == "Pin")
 locale = "enGB"
 check("enGB stays English", ns.L("Pin") == "Pin")
 
-for _, file in ipairs({ "invite.tga", "guild.tga", "who.tga" }) do
+for _, file in ipairs({ "invite.tga", "guild.tga", "who.tga", "copy.tga" }) do
     local handle = io.open(addon .. "/Media/Actions/" .. file, "rb")
     check("header icon " .. file .. " exists", handle ~= nil)
     if handle then
@@ -349,7 +357,85 @@ if built and thread then
     end
     local refreshed = pcall(thread.Refresh, thread, false)
     check("empty thread refresh disables header actions", refreshed and thread.icons.who.wwEnabled == false and thread.icons.invite.wwEnabled == false)
+    check("empty thread refresh disables copy", refreshed and thread.icons.copy.wwEnabled == false)
 end
+
+-- Copy conversation: only real conversations with lines can be copied.
+local copyable = { name = "Ada-Area52", msgs = { { text = "hi", t = 1 } } }
+check("conversation with lines can be copied", ns.CanCopy(copyable) == true)
+check("empty conversation cannot be copied", ns.CanCopy({ name = "Ada-Area52", msgs = {} }) == false)
+check("demo conversation cannot be copied", ns.CanCopy({ name = "Ada-Area52", demo = true, msgs = { { text = "hi" } } }) == false)
+check("nil cannot be copied", ns.CanCopy(nil) == false)
+check("copy opens for a real conversation", ns.CopyConversation(copyable) == true)
+check("copy stays off for a demo", ns.CopyConversation({ name = "Ada-Area52", demo = true, msgs = { { text = "hi" } } }) == false)
+
+-- Add friend: only character whispers get a friend request.
+check("add friend refuses a demo", ns.AddFriend({ name = "Ada-Area52", demo = true }) == false)
+check("add friend refuses Battle.net", ns.AddFriend({ bn = 7, name = "Ada" }) == false)
+check("add friend refuses no name", ns.AddFriend({ name = "" }) == false)
+local friendAsked = nil
+C_FriendList = { AddFriend = function(name) friendAsked = name end }
+retail()
+check("add friend sends a character request", ns.AddFriend({ name = "Ada-Area52" }) == true and friendAsked == "Ada-Area52")
+C_FriendList = nil
+
+-- Match WIM: a Forever friend request uses "First Last", retail uses Name-Realm,
+-- and someone already on the friends list is not asked again.
+local friendCalls = {}
+C_FriendList = {
+    AddFriend = function(name) friendCalls[#friendCalls + 1] = name end,
+    GetFriendInfo = function(name)
+        if name == "Bob Shoeberry" then
+            return { name = name }
+        end
+        return nil
+    end,
+}
+forever()
+check("forever friend request keeps the space", ns.FriendName({ name = "Coreander-Shoeberry" }) == "Coreander Shoeberry")
+check("forever friend request is sent with the space", ns.AddFriend({ name = "Coreander-Shoeberry" }) == true and friendCalls[#friendCalls] == "Coreander Shoeberry")
+retail()
+check("retail friend request keeps Name-Realm", ns.FriendName({ name = "Ada-Area52" }) == "Ada-Area52")
+check("retail friend request is sent as Name-Realm", ns.AddFriend({ name = "Ada-Area52" }) == true and friendCalls[#friendCalls] == "Ada-Area52")
+forever()
+local callsBefore = #friendCalls
+check("existing friend is detected", ns.IsFriend({ name = "Bob-Shoeberry" }) == true)
+check("existing friend is not asked again", ns.AddFriend({ name = "Bob-Shoeberry" }) == false and #friendCalls == callsBefore)
+check("stranger is not a friend", ns.IsFriend({ name = "Eve-Shoeberry" }) == false)
+retail()
+C_FriendList = nil
+
+-- Window fills sit on a child frame, so the EllesmereUI skin cannot fade them.
+local windowTextures, backingTextures = 0, 0
+local fakeWindow = {}
+function fakeWindow.CreateTexture()
+    windowTextures = windowTextures + 1
+    return { SetAllPoints = function() end, SetColorTexture = function() end }
+end
+fakeWindow.GetFrameLevel = function()
+    return 1
+end
+ns.EnsureBacking(fakeWindow)
+local backing = fakeWindow.wwBacking
+backing.CreateTexture = function()
+    backingTextures = backingTextures + 1
+    return { SetAllPoints = function() end, SetColorTexture = function() end }
+end
+ns.EnsureFill(fakeWindow)
+check("window backing exists", backing ~= nil)
+check("window fill lives on the backing frame", backingTextures == 1 and windowTextures == 0)
+check("backing is reused", ns.EnsureBacking(fakeWindow) == backing)
+
+-- Locked chat: a whisper whose text is hidden waits in the queue, then is recorded once readable.
+ns.Listen()
+ns.pendingChat = {}
+ns.OnChatEvent("CHAT_MSG_WHISPER", "__secret__", "Ada-Area52")
+check("hidden whisper waits in the queue", #ns.pendingChat == 1)
+ns.pendingChat[1].args[1] = "Readable after lockdown"
+ns.OnChatEvent("CHAT_MSG_WHISPER", "Ping", "Bob-Area52")
+local adaConvo = ns.Get("Ada-Area52")
+check("queued whisper lands in its conversation", adaConvo ~= nil and adaConvo.msgs[#adaConvo.msgs].text == "Readable after lockdown")
+check("queue empties once the text is readable", #ns.pendingChat == 0)
 
 local function collectKeys(path)
     local handle = io.open(path, "r")

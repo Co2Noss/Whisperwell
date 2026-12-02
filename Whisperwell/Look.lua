@@ -159,11 +159,40 @@ function ns.ApplyAllFonts()
     end
 end
 
+-- Window fills, edges, arcs and bands live on a child frame (wwBacking). The
+-- EllesmereUI window skin sets every texture its frame owns to alpha 0 on each
+-- restyle and window show, so textures on the window itself went see-through.
+-- A child frame is not in that list. It sits at the window's own level, so
+-- the window's content frames still draw above it.
+function ns.EnsureBacking(frame)
+    if not frame or not frame.CreateTexture then
+        return nil
+    end
+    if frame.wwBacking then
+        return frame.wwBacking
+    end
+    local backing = CreateFrame("Frame", nil, frame)
+    backing:SetAllPoints(frame)
+    if frame.GetFrameLevel and backing.SetFrameLevel then
+        backing:SetFrameLevel(frame:GetFrameLevel())
+    end
+    if backing.EnableMouse then
+        backing:EnableMouse(false)
+    end
+    backing.wwKeep = true
+    frame.wwBacking = backing
+    return backing
+end
+
+local function surface(frame)
+    return frame.wwBacking or frame
+end
+
 function ns.EnsureFill(frame)
     if frame.wwFill then
         return frame.wwFill
     end
-    local fill = frame:CreateTexture(nil, "BACKGROUND")
+    local fill = surface(frame):CreateTexture(nil, "BACKGROUND")
     fill.wwOwn = true
     fill:SetAllPoints()
     fill:SetColorTexture(0.05, 0.05, 0.06, 0.94)
@@ -196,7 +225,7 @@ local function ensureEdges(frame)
         return
     end
     local function bar()
-        local line = frame:CreateTexture(nil, "BORDER")
+        local line = surface(frame):CreateTexture(nil, "BORDER")
         line.wwOwn = true
         return line
     end
@@ -235,7 +264,7 @@ local function arcSlot(frame, key, index, layer)
     if tex then
         return tex
     end
-    tex = frame:CreateTexture(nil, layer)
+    tex = surface(frame):CreateTexture(nil, layer)
     tex.wwOwn = true
     list[index] = tex
     return tex
@@ -395,9 +424,9 @@ local function ensureBands(frame)
     if frame.wwBandTop then
         return
     end
-    local top = frame:CreateTexture(nil, "BACKGROUND")
+    local top = surface(frame):CreateTexture(nil, "BACKGROUND")
     top.wwOwn = true
-    local bottom = frame:CreateTexture(nil, "BACKGROUND")
+    local bottom = surface(frame):CreateTexture(nil, "BACKGROUND")
     bottom.wwOwn = true
     frame.wwBandTop = top
     frame.wwBandBot = bottom
@@ -580,6 +609,7 @@ end
 
 function ns.PaintWindow(frame)
     if not frame then return end
+    ns.EnsureBacking(frame)
     local colors, name = ns.ResolvePalette()
     if name ~= "ELLESMERE" then
         paintPaletteWindow(frame, colors, name)
