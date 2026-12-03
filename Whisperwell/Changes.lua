@@ -2,7 +2,7 @@ local addonName, ns = ...
 
 -- The version this build reports. A packaged build replaces the placeholder in
 -- the .toc, and that value wins when it is there.
-ns.VERSION = "1.2.2"
+ns.VERSION = "1.2.3"
 
 function ns.Version()
     local v = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(addonName, "Version")
@@ -16,8 +16,17 @@ end
 -- recent versions are kept. The first entry is the version this build reports.
 ns.CHANGES = {
     {
-        version = "1.2.2",
+        version = "1.2.3",
         current = true,
+        notes = {
+            "Reorganized Settings into 6 focused tabs: Windows, Strip, Chat & Alerts, Peer Link, Appearance, and Changes (all saved settings preserved).",
+            "Performance pass: typing indicators and read receipts now update only the status bar without rebuilding the message log, Battle.net friend lookups are cached, and hidden Hub renders are deferred until shown.",
+            "Fixed: closing the last conversation now clears the right pane to the empty state instead of leaving the closed chat visible.",
+            "Codebase cleanup: removed unused locale strings and deduplicated shared menu and dialog builders.",
+        },
+    },
+    {
+        version = "1.2.2",
         notes = {
             "Group chats now persist account-wide across reloads and alts, and reach Battle.net friends on whichever alt they swap to.",
             "Any group member can rename a group or pick a group icon (raid markers, class icons, or professions), synced to all members.",
@@ -53,16 +62,6 @@ ns.CHANGES = {
             "On WoW Forever, guild invites show a /ginvite line to copy, because the game blocks the invite call from addons.",
             "/ww debug reports Peer Link state, groups, trusted contacts, and the notice positions.",
             "Fixed: peer room themes apply cleanly without color errors, title bar buttons respond to hover and clicks, and the list no longer leaves a gap.",
-        },
-    },
-    {
-        version = "1.1",
-        notes = {
-            "Copy a whole conversation from its title bar icon, or drag over one line to copy just that line.",
-            "Add friend is in the conversation menu, and it is hidden when the person is already a friend. On WoW Forever it adds the first name and surname.",
-            "The one window has an Unread filter that shows only conversations with unread messages.",
-            "Whispers hidden during chat lockdown wait and join their conversation once WoW can read them. They are kept in memory for an hour and not through /reload.",
-            "The window stays solid on the Auto and EllesmereUI themes when EllesmereUI skins it.",
         },
     },
 }

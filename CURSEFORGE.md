@@ -6,7 +6,7 @@
 
 Whisperwell keeps your whispers beside EllesmereUI chat, instead of leaving them in the default whisper popups. A side strip shows your recent conversations, and a whisper window holds the whole thread.
 
-> **Version 1.2 Beta — Testers & Feedback Wanted!**
+> **Version 1.2.3 Beta — Testers & Feedback Wanted!**
 > This is an early beta build introducing user-to-user **Peer Link** and **Whisperwell-only group chats** (with offline relay sync). We need testers — if you run into anything or have ideas, please grab `/ww debug` and share feedback on [GitHub Issues](https://github.com/Co2Noss/Whisperwell/issues) or [Discord](https://discord.gg/wyGwzUSb6k)!
 
 ## Requirements
