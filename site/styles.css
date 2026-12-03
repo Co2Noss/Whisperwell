@@ -704,6 +704,99 @@ pre code { background: none; border: 0; padding: 0; color: var(--muted); white-s
 
 /* ---------- roadmap ---------- */
 
+.hero-badges {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.cf-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: linear-gradient(180deg, rgba(19, 26, 31, 0.9), rgba(15, 21, 25, 0.9));
+  color: var(--muted);
+  font-size: 0.86rem;
+  line-height: 1;
+  transition: border-color 0.2s ease, color 0.2s ease;
+}
+
+.cf-stat[hidden] {
+  display: none;
+}
+
+.cf-stat:hover {
+  border-color: rgba(230, 191, 111, 0.55);
+  color: var(--text);
+}
+
+.cf-stat strong {
+  color: var(--gold-bright);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.cf-stat-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--teal);
+  box-shadow: 0 0 8px rgba(99, 226, 211, 0.65);
+  flex: none;
+}
+
+/* ---------- downloads chart ---------- */
+
+.dl-card {
+  margin-bottom: 44px;
+  padding: 22px 24px 18px;
+}
+
+.dl-card[hidden] {
+  display: none;
+}
+
+.dl-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.dl-title {
+  margin: 4px 0 0;
+  font-size: 1.55rem;
+  color: var(--gold-bright);
+  font-variant-numeric: tabular-nums;
+}
+
+.dl-sub {
+  font-size: 0.92rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.dl-svg-wrap {
+  margin-top: 14px;
+  width: 100%;
+}
+
+.dl-svg-wrap svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.dl-note {
+  margin: 8px 0 0;
+  font-size: 0.84rem;
+}
+
 .roadmap-lede {
   max-width: 720px;
   margin-top: 10px;
