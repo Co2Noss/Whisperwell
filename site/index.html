@@ -25,6 +25,7 @@
       <a href="#themes">Themes</a>
       <a href="#commands">Commands</a>
       <a href="#debug">Troubleshoot</a>
+      <a href="#roadmap">Roadmap</a>
       <a href="#install">Install</a>
     </nav>
     <a class="btn btn-small btn-gold" href="https://www.curseforge.com/wow/addons/whisperwell" target="_blank" rel="noopener"><svg class="icon" width="1em" height="1em" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18.326 9.2145S23.2261 8.4418 24 6.1882h-7.5066V4.4H0l2.0318 2.3576V9.173s5.1267-.2665 7.1098 1.2372c2.7146 2.516-3.053 5.917-3.053 5.917L5.0995 19.6c1.5465-1.4726 4.494-3.3775 9.8983-3.2857-2.0565.65-4.1245 1.6651-5.7344 3.2857h10.9248l-1.0288-3.2726s-7.918-4.6688-.8336-7.1127z"/></svg>Download</a>
@@ -329,6 +330,76 @@
           <figcaption><strong>Sample <code>/ww debug</code> window.</strong> Captured host errors show up at the bottom so you can copy and paste the whole block.</figcaption>
         </figure>
       </div>
+    </div>
+  </section>
+
+  <section id="roadmap" class="section">
+    <div class="wrap">
+      <p class="eyebrow">Roadmap</p>
+      <h2>What's coming over the next few weeks</h2>
+      <p class="muted roadmap-lede">
+        Now that v1.2.2 Beta is live with account-wide groups, Battle.net alt-swap delivery, and theme/icon controls, here is the four-week plan for the next milestones. Dates are targets and may shift based on beta feedback.
+      </p>
+
+      <div class="roadmap-grid">
+        <article class="card roadmap-card is-next">
+          <div class="roadmap-meta">
+            <span class="roadmap-week">Week 1</span>
+            <span class="roadmap-tag tag-next">Up next &middot; v1.2.3</span>
+          </div>
+          <h3>Settings Cleanup &amp; Speed Pass</h3>
+          <ul class="roadmap-list">
+            <li>Reorganize Settings into 6 clear tabs: <strong>Windows</strong>, <strong>Strip</strong>, <strong>Chat &amp; Alerts</strong>, <strong>Peer Link</strong>, <strong>Appearance</strong>, and <strong>Changes</strong>.</li>
+            <li>Split typing &amp; read-receipt updates from full message-log rebuilds for smoother threads.</li>
+            <li>Cache Battle.net friend lookups and skip hidden Hub renders for faster performance.</li>
+            <li>Full codebase audit to trim leftover code and unused locale strings.</li>
+          </ul>
+        </article>
+
+        <article class="card roadmap-card">
+          <div class="roadmap-meta">
+            <span class="roadmap-week">Week 2</span>
+            <span class="roadmap-tag">Planned &middot; v1.3</span>
+          </div>
+          <h3>Tab Autocomplete &amp; Messaging QoL</h3>
+          <ul class="roadmap-list">
+            <li><strong>Inline Tab autocomplete</strong> for common WoW retail words &amp; phrases plus local learning, with an instant on/off toggle.</li>
+            <li><strong>Shift-click linking</strong> for items, spells, quests, and achievements directly into Whisperwell.</li>
+            <li><strong>Persisted drafts</strong> per conversation and daily <strong>date separators</strong>.</li>
+            <li><strong>Long whispers</strong> (up to ~800 chars) with hyperlink-safe splitting and Peer Link reassembly.</li>
+            <li><strong>Quick Replies</strong> (10 saved snippets), native WoW keybinding, window scale (75&ndash;150%), Master sound channel, and out-of-combat auto-open.</li>
+          </ul>
+        </article>
+
+        <article class="card roadmap-card">
+          <div class="roadmap-meta">
+            <span class="roadmap-week">Week 3</span>
+            <span class="roadmap-tag">Planned &middot; v1.4</span>
+          </div>
+          <h3>Presence, Contact Controls &amp; Reply/Quote</h3>
+          <ul class="roadmap-list">
+            <li>Live <strong>online / AFK / DND</strong> status dots and current zone across the list, strip, and header.</li>
+            <li>Per-contact <strong>Mute</strong>, custom <strong>Nicknames</strong>, and online/zone change alerts.</li>
+            <li><strong>Reply &amp; Quote</strong> bar for specific lines, with styled quotes over Peer Link and clean plain-text fallback.</li>
+          </ul>
+        </article>
+
+        <article class="card roadmap-card">
+          <div class="roadmap-meta">
+            <span class="roadmap-week">Week 4</span>
+            <span class="roadmap-tag">Planned &middot; v1.5</span>
+          </div>
+          <h3>Stranger Requests &amp; Spam Blocking</h3>
+          <ul class="roadmap-list">
+            <li>Optional <strong>Stranger Requests</strong> inbox (off by default) with a Requests filter pill and <strong>Accept / Delete / Block</strong> bar.</li>
+            <li><strong>Timed &amp; permanent blocks</strong> (1 day, 1 week, or forever) with combat-safe filtering and an unblock manager in Settings.</li>
+          </ul>
+        </article>
+      </div>
+
+      <p class="roadmap-foot muted">
+        Have a feature idea or beta bug? Open an issue on <a href="https://github.com/Co2Noss/Whisperwell/issues" target="_blank" rel="noopener">GitHub</a> &mdash; community feedback directly shapes what ships next.
+      </p>
     </div>
   </section>
 
