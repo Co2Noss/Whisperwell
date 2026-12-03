@@ -9,7 +9,7 @@
 <p align="center">Version 1.2 (Beta)</p>
 
 > **v1.2 Beta — Testers & Feedback Wanted!**
-> User-to-user **Peer Link** and **Whisperwell-only group chats** (with offline message relay) are brand new and in early beta. If you and a friend try them out, feedback and bug reports are very much appreciated — use `/ww debug` and open a [GitHub issue](https://github.com/Co2Noss/Whisperwell/issues) or message Co2Noss on Discord!
+> User-to-user **Peer Link** and **Whisperwell-only group chats** (with offline message relay) are brand new and in early beta. If you and a friend try them out, feedback and bug reports are very much appreciated — use `/ww debug` and open a [GitHub issue](https://github.com/Co2Noss/Whisperwell/issues) or join our [Discord](https://discord.gg/wyGwzUSb6k)!
 
 <p align="center">
   A side strip and a whisper window for EllesmereUI on retail World of Warcraft and WoW Forever.<br>
@@ -20,6 +20,7 @@
   <a href="https://github.com/Co2Noss/Whisperwell"><img src="https://img.shields.io/github/stars/Co2Noss/Whisperwell?style=for-the-badge&label=GitHub%20Stars%20%E2%AD%90&logo=github&color=yellow" alt="GitHub Stars"></a>
   <a href="https://www.curseforge.com/wow/addons/whisperwell"><img src="https://cf.way2muchnoise.eu/full_1840958_Downloads.svg?badge_style=for_the_badge" alt="CurseForge Downloads"></a>
   <a href="https://github.com/Co2Noss/Whisperwell/releases"><img src="https://img.shields.io/badge/version-1.2-0cd29f?style=for-the-badge" alt="Version 1.2"></a>
+  <a href="https://discord.gg/wyGwzUSb6k"><img src="https://img.shields.io/badge/Discord-Join%20Server-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Join Discord"></a>
 </p>
 
 ## Download
@@ -35,8 +36,9 @@ Features, screenshots and commands: **[co2noss.github.io/Whisperwell](https://co
 ## Community
 
 [![Issues](https://img.shields.io/badge/GitHub%20Issues-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Co2Noss/Whisperwell/issues)
+[![Discord](https://img.shields.io/badge/Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/wyGwzUSb6k)
 
-Reproducible bugs go to [GitHub issues](https://github.com/Co2Noss/Whisperwell/issues). You can also message Co2Noss on Discord.
+Reproducible bugs go to [GitHub issues](https://github.com/Co2Noss/Whisperwell/issues). You can also join the [Discord server](https://discord.gg/wyGwzUSb6k) for support and beta feedback.
 
 ## Donate
 

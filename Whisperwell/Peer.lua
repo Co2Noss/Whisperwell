@@ -390,6 +390,14 @@ local function queueSend(to, payload)
     end
 end
 
+local bnetCache = nil
+
+local function invalidateBNetCache()
+    bnetCache = nil
+end
+
+ns.Peer.InvalidateBNetCache = invalidateBNetCache
+
 local function bnetFriendCount()
     if type(BNGetNumFriends) ~= "function" then return 0 end
     local ok, total = pcall(BNGetNumFriends)
@@ -407,75 +415,99 @@ local function bnetCharFull(game)
     return game.characterName
 end
 
-local function bnetGameAccountForTag(btag)
-    if type(btag) ~= "string" or btag == "" or not C_BattleNet or type(C_BattleNet.GetFriendAccountInfo) ~= "function" then
-        return nil, nil
+local function getBNetCache()
+    if bnetCache then
+        return bnetCache
     end
+    if not C_BattleNet or type(C_BattleNet.GetFriendAccountInfo) ~= "function" then
+        return { byTag = {}, byChar = {}, byGameId = {} }
+    end
+    local byTag = {}
+    local byChar = {}
+    local byGameId = {}
     local n = bnetFriendCount()
     for i = 1, n do
         local ok, info = pcall(C_BattleNet.GetFriendAccountInfo, i)
-        if ok and type(info) == "table" and info.battleTag == btag then
+        if ok and type(info) == "table" then
+            local btag = type(info.battleTag) == "string" and info.battleTag ~= "" and info.battleTag or nil
             local game = info.gameAccountInfo
-            if type(game) == "table" and game.isOnline and game.gameAccountID and game.clientProgram == "WoW" then
-                return game.gameAccountID, bnetCharFull(game)
+            if type(game) == "table" then
+                local full = bnetCharFull(game)
+                if btag and full then
+                    local ck = memberKey(full)
+                    if ck then
+                        byChar[ck] = btag
+                    end
+                end
+                if game.gameAccountID then
+                    byGameId[game.gameAccountID] = { btag = btag, charFull = full }
+                end
+                if btag and game.isOnline and game.gameAccountID and game.clientProgram == "WoW" then
+                    if not byTag[btag] then
+                        byTag[btag] = { gameId = game.gameAccountID, charFull = full }
+                    end
+                end
             end
-            if type(C_BattleNet.GetFriendNumGameAccounts) == "function" and type(C_BattleNet.GetFriendGameAccountInfo) == "function" then
+            if btag and not byTag[btag]
+                and type(C_BattleNet.GetFriendNumGameAccounts) == "function"
+                and type(C_BattleNet.GetFriendGameAccountInfo) == "function" then
                 local okN, gn = pcall(C_BattleNet.GetFriendNumGameAccounts, i)
                 if okN and type(gn) == "number" then
                     for j = 1, gn do
                         local okG, gInfo = pcall(C_BattleNet.GetFriendGameAccountInfo, i, j)
-                        if okG and type(gInfo) == "table" and gInfo.isOnline and gInfo.gameAccountID and gInfo.clientProgram == "WoW" then
-                            return gInfo.gameAccountID, bnetCharFull(gInfo)
+                        if okG and type(gInfo) == "table" then
+                            local gFull = bnetCharFull(gInfo)
+                            if gInfo.gameAccountID and not byGameId[gInfo.gameAccountID] then
+                                byGameId[gInfo.gameAccountID] = { btag = btag, charFull = gFull }
+                            end
+                            if gInfo.isOnline and gInfo.gameAccountID and gInfo.clientProgram == "WoW" and not byTag[btag] then
+                                byTag[btag] = { gameId = gInfo.gameAccountID, charFull = gFull }
+                            end
                         end
                     end
                 end
             end
-            return nil, nil
         end
+    end
+    bnetCache = { byTag = byTag, byChar = byChar, byGameId = byGameId }
+    return bnetCache
+end
+
+local function bnetGameAccountForTag(btag)
+    if type(btag) ~= "string" or btag == "" then
+        return nil, nil
+    end
+    local entry = getBNetCache().byTag[btag]
+    if entry then
+        return entry.gameId, entry.charFull
     end
     return nil, nil
 end
 
 local function bnetTagForChar(charName)
     local want = memberKey(charName)
-    if not want or not C_BattleNet or type(C_BattleNet.GetFriendAccountInfo) ~= "function" then
+    if not want then
         return nil
     end
-    local n = bnetFriendCount()
-    for i = 1, n do
-        local ok, info = pcall(C_BattleNet.GetFriendAccountInfo, i)
-        if ok and type(info) == "table" and type(info.battleTag) == "string" and info.battleTag ~= "" then
-            local full = bnetCharFull(info.gameAccountInfo)
-            if full and memberKey(full) == want then
-                return info.battleTag
-            end
-        end
-    end
-    return nil
+    return getBNetCache().byChar[want]
 end
 
 local function bnetInfoForGameId(gameId)
-    if not gameId or not C_BattleNet then return nil, nil end
-    local charFull
-    if type(C_BattleNet.GetGameAccountInfoByID) == "function" then
+    if not gameId then return nil, nil end
+    local cached = getBNetCache().byGameId[gameId]
+    if cached and cached.btag then
+        return cached.btag, cached.charFull
+    end
+    local charFull = cached and cached.charFull or nil
+    if C_BattleNet and type(C_BattleNet.GetGameAccountInfoByID) == "function" then
         local ok, game = pcall(C_BattleNet.GetGameAccountInfoByID, gameId)
         if ok and type(game) == "table" then
-            charFull = bnetCharFull(game)
+            charFull = charFull or bnetCharFull(game)
             if game.playerGuid and type(C_BattleNet.GetAccountInfoByGUID) == "function" then
                 local okA, acc = pcall(C_BattleNet.GetAccountInfoByGUID, game.playerGuid)
                 if okA and type(acc) == "table" and type(acc.battleTag) == "string" and acc.battleTag ~= "" then
                     return acc.battleTag, charFull
                 end
-            end
-        end
-    end
-    if type(C_BattleNet.GetFriendAccountInfo) == "function" then
-        local n = bnetFriendCount()
-        for i = 1, n do
-            local ok, info = pcall(C_BattleNet.GetFriendAccountInfo, i)
-            if ok and type(info) == "table" and type(info.gameAccountInfo) == "table"
-                and info.gameAccountInfo.gameAccountID == gameId then
-                return info.battleTag, charFull or bnetCharFull(info.gameAccountInfo)
             end
         end
     end
@@ -631,6 +663,7 @@ local function storeMsg(g, origin, seq, text, me)
         t = time(),
         seq = seq,
     }
+    if ns.BumpRev then ns.BumpRev(g) end
     pruneRoom(g)
     return true
 end
@@ -1179,6 +1212,7 @@ local function appendThemeNotice(c, who, fromId, toId)
         themeLabel(toId)
     )
     c.msgs[#c.msgs + 1] = { t = time(), notice = true, text = text }
+    if ns.BumpRev then ns.BumpRev(c) end
 end
 
 function ns.Peer.SetTheme(c, themeId)
@@ -1309,6 +1343,7 @@ function ns.Peer.ToggleReaction(c, seq, emojiKey)
     if not entry.me and not entry.peer then
         msg.reactions[emoji] = nil
     end
+    if ns.BumpRev then ns.BumpRev(c) end
     if ns.Peer.IsLinked(c) then
         sendRaw(c, ns.Peer.Encode("REACT", tostring(seq), emoji))
     end
@@ -1337,6 +1372,7 @@ function ns.Peer.SendStamp(c, emojiKey)
         t = time(),
         seq = ns.Peer.NextSeq(),
     }
+    if ns.BumpRev then ns.BumpRev(c) end
     if ns.Fire then
         ns.Fire(c.key, "sent")
     end
@@ -1644,6 +1680,7 @@ function ns.Peer.OnMessage(channel, sender, payload, bnGameId)
             if not entry.me and not entry.peer then
                 msg.reactions[emoji] = nil
             end
+            if ns.BumpRev then ns.BumpRev(c) end
         end
     elseif kind == "STAMP" then
         local emoji = cleanEmoji(parts[3])
@@ -1658,6 +1695,7 @@ function ns.Peer.OnMessage(channel, sender, payload, bnGameId)
                 t = time(),
                 seq = ns.Peer.NextSeq(),
             }
+            if ns.BumpRev then ns.BumpRev(c) end
             if ns.Fire then
                 ns.Fire(c.key, "heard")
             end
@@ -1702,6 +1740,9 @@ function ns.Peer.Init()
     if ns.eventFrame then
         ns.eventFrame:RegisterEvent("CHAT_MSG_ADDON")
         ns.eventFrame:RegisterEvent("BN_CHAT_MSG_ADDON")
+        ns.eventFrame:RegisterEvent("BN_FRIEND_INFO_CHANGED")
+        ns.eventFrame:RegisterEvent("BN_FRIEND_ACCOUNT_ONLINE")
+        ns.eventFrame:RegisterEvent("BN_FRIEND_ACCOUNT_OFFLINE")
     end
     -- Say hello to group members once the game has settled, so anyone who
     -- was offline can catch up with us.
@@ -1732,4 +1773,5 @@ function ns.Peer.ResetForTest()
     lastTypingState = {}
     lastReadSent = {}
     lastNudgeSent = {}
+    invalidateBNetCache()
 end

@@ -1024,6 +1024,112 @@ do
     ns.convos[tc.key] = nil
 end
 
+-- Phase 0 regression tests: Thread:Refresh skips log:Clear() on typing-only peer updates,
+-- and Battle.net friend lookup cache caches and invalidates cleanly.
+do
+    ns.Peer.ResetForTest()
+    ns.SetSetting("peerLink", true, true)
+    ns.SetSetting("peerTyping", true, true)
+    local pc = { key = "Typingpal-Area52", name = "Typingpal-Area52", msgs = {}, unread = 0 }
+    ns.convos[pc.key] = pc
+    ns.Add(pc, "hey there", false)
+    ns.Peer.OnMessage("WHISPER", "Typingpal-Area52", "1|HELLO|1|||")
+
+    local t = ns.Thread.New(UIParent, false, false)
+    t.host.GetFrameLevel = function() return 1 end
+    local clearCount = 0
+    local origClear = t.log.Clear
+    t.log.Clear = function(self, ...)
+        clearCount = clearCount + 1
+        if origClear then return origClear(self, ...) end
+    end
+    local statusText, statusShown
+    t.statusLeft.SetText = function(_, txt) statusText = txt end
+    t.statusLeft.SetShown = function(_, on) statusShown = on end
+
+    t:SetKey(pc.key)
+    local afterInitial = clearCount
+    check("Thread:Refresh builds log initially", afterInitial >= 1)
+
+    -- Pure typing update: msgRev is unchanged, so log:Clear() must NOT be called.
+    ns.Peer.OnMessage("WHISPER", "Typingpal-Area52", "1|TYPING|1")
+    t:Refresh(false)
+    check("Thread:Refresh skips log:Clear() on typing-only peer update", clearCount == afterInitial)
+    check("Thread:Refresh updates typing status bar without clearing log",
+        statusShown == true and string.find(statusText or "", "typing", 1, true) ~= nil)
+
+    -- New message arrives: msgRev bumps, so log:Clear() MUST be called to rebuild.
+    ns.Add(pc, "new message", false)
+    t:Refresh(true)
+    check("Thread:Refresh rebuilds log when a new message arrives", clearCount == afterInitial + 1)
+
+    ns.convos[pc.key] = nil
+    ns.Peer.ResetForTest()
+
+    -- Battle.net friend cache: scans once, serves cached lookups, invalidates on ResetForTest / friend event.
+    local bnScans = 0
+    local bnSent = {}
+    local prevBNSend = _G.BNSendGameData
+    local prevBNNum = _G.BNGetNumFriends
+    local prevCBN = _G.C_BattleNet
+    local currentGameId = 901
+    _G.BNSendGameData = function(gid, pfx, msg)
+        bnSent[#bnSent + 1] = { gid = gid, pfx = pfx, msg = msg }
+        return true
+    end
+    _G.BNGetNumFriends = function()
+        bnScans = bnScans + 1
+        return 1
+    end
+    _G.C_BattleNet = {
+        GetFriendAccountInfo = function(i)
+            if i == 1 then
+                return {
+                    battleTag = "CachePal#42",
+                    gameAccountInfo = {
+                        isOnline = true,
+                        gameAccountID = currentGameId,
+                        clientProgram = "WoW",
+                        characterName = "CacheAlt",
+                        realmName = "Area52",
+                    },
+                }
+            end
+        end,
+    }
+    local cacheGrp = ns.Peer.CreateGroup("Cache Room", nil)
+    cacheGrp.btags = { ["CachePal#42"] = true }
+    ns.Send(cacheGrp, "first cached msg")
+    ns.Send(cacheGrp, "second cached msg")
+    check("BNet friend cache scans friends list once across multiple sends",
+        bnScans == 1 and #bnSent == 2 and bnSent[1].gid == 901 and bnSent[2].gid == 901)
+
+    -- Friend switches alt -> invalidate via BN_FRIEND_INFO_CHANGED event handler.
+    currentGameId = 902
+    local onEvent = ns.eventFrame and ns.eventFrame:GetScript("OnEvent")
+    if onEvent then
+        onEvent(ns.eventFrame, "BN_FRIEND_INFO_CHANGED")
+    else
+        ns.Peer.InvalidateBNetCache()
+    end
+    ns.Send(cacheGrp, "after friend change")
+    check("BNet friend cache invalidates on BN_FRIEND_INFO_CHANGED",
+        bnScans == 2 and #bnSent == 3 and bnSent[3].gid == 902)
+
+    -- ResetForTest also clears the BNet friend cache.
+    currentGameId = 903
+    ns.Peer.ResetForTest()
+    ns.Send(cacheGrp, "after reset")
+    check("BNet friend cache invalidates on ResetForTest",
+        bnScans == 3 and #bnSent == 4 and bnSent[4].gid == 903)
+
+    ns.Peer.LeaveGroup(cacheGrp)
+    _G.BNSendGameData = prevBNSend
+    _G.BNGetNumFriends = prevBNNum
+    _G.C_BattleNet = prevCBN
+    ns.Peer.ResetForTest()
+end
+
 local catalogs = { "deDE", "esES", "esMX", "frFR", "itIT", "koKR", "ptBR", "ruRU", "zhCN", "zhTW" }
 local gaps = 0
 for i = 1, #catalogs do

@@ -12,6 +12,7 @@ local titleSolo
 local LOGO = "Interface\\AddOns\\Whisperwell\\Media\\logo-ui.png"
 local nextBand = 40
 local topWin
+local hubDirty = false
 
 local function isControl(frame)
     return frame:IsObjectType("Button")
@@ -374,6 +375,11 @@ local function matches(c, q)
         return true
     end
     return lineHit(c, q) ~= nil
+end
+
+local function isLive(key)
+    local c = key and ns.Get(key)
+    return c ~= nil and not c.closed
 end
 
 local function makeRow(parent)
@@ -753,6 +759,9 @@ local function build()
     frame:HookScript("OnShow", function(self)
         self.wwClosing = nil
         raiseWindow(self)
+        if hubDirty then
+            ns.Hub.Render()
+        end
         ns.Hub.SyncEscape()
     end)
     frame:HookScript("OnHide", function(self)
@@ -888,14 +897,14 @@ titleSolo = function(solo)
     local c = ns.Get(solo.key)
     local logoOn = ns.Setting("showLogo") ~= false
     solo.plate:SetShown(logoOn)
-    solo.noteBtn:SetShown(c and not c.demo)
+    solo.historyBtn:SetShown(c and not c.demo)
     solo.clearBtn:ClearAllPoints()
-    solo.noteBtn:ClearAllPoints()
+    solo.historyBtn:ClearAllPoints()
     solo.pinBtn:ClearAllPoints()
     solo.clearBtn:SetPoint("RIGHT", solo.close, "LEFT", -6, 0)
-    if solo.noteBtn:IsShown() then
-        solo.noteBtn:SetPoint("RIGHT", solo.clearBtn, "LEFT", -4, 0)
-        solo.pinBtn:SetPoint("RIGHT", solo.noteBtn, "LEFT", -4, 0)
+    if solo.historyBtn:IsShown() then
+        solo.historyBtn:SetPoint("RIGHT", solo.clearBtn, "LEFT", -4, 0)
+        solo.pinBtn:SetPoint("RIGHT", solo.historyBtn, "LEFT", -4, 0)
     else
         solo.pinBtn:SetPoint("RIGHT", solo.clearBtn, "LEFT", -4, 0)
     end
@@ -988,7 +997,7 @@ local function ensureSolo(key)
             ns.CloseConvo(c)
         end
     end)
-    local noteB = soloIcon("note.tga", "Open whisper history.", function(c)
+    local historyB = soloIcon("note.tga", "Open whisper history.", function(c)
         if ns.History and ns.History.Open then
             ns.History.Open(c)
         end
@@ -1041,7 +1050,7 @@ local function ensureSolo(key)
         local spots = soloPosTable()
         spots[key] = { x = cx * s / u - ux, y = cy * s / u - uy }
     end)
-    win.wwTitleButtons = { close, clearB, noteB, pinB, whoI, guildI, inviteI, copyI }
+    win.wwTitleButtons = { close, clearB, historyB, pinB, whoI, guildI, inviteI, copyI }
     local body = CreateFrame("Frame", nil, win)
     body:SetPoint("TOPLEFT", win, "TOPLEFT", 0, -28)
     body:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", 0, 0)
@@ -1067,7 +1076,7 @@ local function ensureSolo(key)
         name = name,
         close = close,
         pinBtn = pinB,
-        noteBtn = noteB,
+        historyBtn = historyB,
         clearBtn = clearB,
         icons = {
             copy = copyI,
@@ -1075,7 +1084,7 @@ local function ensureSolo(key)
             guild = guildI,
             who = whoI,
             pin = pinB,
-            note = noteB,
+            history = historyB,
             clear = clearB,
         },
         key = key,
@@ -1160,6 +1169,7 @@ function ns.Hub.OpenOne(key)
     if not frame then build() end
     ns.Hub.Apply()
     place()
+    hubDirty = false
     ns.FadeShow(frame)
     raiseWindow(frame)
     picked = key
@@ -1196,7 +1206,11 @@ function ns.Hub.Showing(key)
 end
 
 function ns.Hub.Render()
-    if not frame or not frame:IsShown() then return end
+    if not frame or not frame:IsShown() then
+        hubDirty = true
+        return
+    end
+    hubDirty = false
     fitList()
     local q = query()
     local source = ns.List()
@@ -1215,7 +1229,7 @@ function ns.Hub.Render()
             visible[#visible + 1] = source[i]
         end
     end
-    if picked and not ns.Get(picked) then
+    if picked and not isLive(picked) then
         picked = visible[1] and visible[1].key or nil
         thread:SetKey(picked)
     end
@@ -1345,6 +1359,7 @@ function ns.Hub.Focus(key)
     if not frame then build() end
     ns.Hub.Apply()
     place()
+    hubDirty = false
     ns.FadeShow(frame)
     raiseWindow(frame)
     picked = key
@@ -1369,8 +1384,12 @@ function ns.Hub.Open(key)
     if not frame then build() end
     ns.Hub.Apply()
     place()
+    hubDirty = false
     ns.FadeShow(frame)
     local listNow = ns.List()
+    if picked and not isLive(picked) then
+        picked = nil
+    end
     picked = key or picked or (listNow[1] and listNow[1].key)
     thread:SetKey(picked)
     ns.Hub.Render()
@@ -1429,23 +1448,26 @@ ns.OnChange(function(key, what)
     end
     local solo = key and solos[key]
     if solo and solo.frame:IsShown() then
-        if not ns.Get(key) then
+        if not isLive(key) then
             ns.FadeHide(solo.frame)
         else
-            solo.thread:Refresh(what == "heard" or what == "sent" or what == "settings")
+            solo.thread:Refresh(what == "heard" or what == "sent" or what == "settings", what == "settings")
             titleSolo(solo)
             if what == "heard" or what == "sent" then
                 ns.Read(ns.Get(key))
             end
         end
     end
-    if not frame or not frame:IsShown() then return end
-    if picked and not ns.Get(picked) then
+    if not frame or not frame:IsShown() then
+        hubDirty = true
+        return
+    end
+    if picked and not isLive(picked) then
         local listNow = ns.List()
         picked = listNow[1] and listNow[1].key or nil
         thread:SetKey(picked)
     elseif thread and (what == "settings" or key == nil or key == picked) then
-        thread:Refresh(what == "heard" or what == "sent")
+        thread:Refresh(what == "heard" or what == "sent", what == "settings")
         if (what == "heard" or what == "sent") and picked then
             ns.Read(ns.Get(picked))
         end

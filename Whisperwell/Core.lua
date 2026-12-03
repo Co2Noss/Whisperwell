@@ -1411,6 +1411,12 @@ local function make(key, name, bn)
     return c
 end
 
+function ns.BumpRev(c)
+    if c then
+        c.msgRev = (c.msgRev or 0) + 1
+    end
+end
+
 function ns.Add(c, text, me)
     c.closed = nil
     ns.seq = ns.seq + 1
@@ -1421,6 +1427,7 @@ function ns.Add(c, text, me)
         text = text,
         seq = ns.Peer and ns.Peer.NextSeq() or nil,
     }
+    ns.BumpRev(c)
     if ns.Peer and ns.Peer.Greet then
         ns.Peer.Greet(c)
     end
@@ -1789,6 +1796,7 @@ function ns.OnNotice(_, text, sender)
     end
     local c = ns.convos[key]
     c.msgs[#c.msgs + 1] = { t = time(), notice = true, text = text }
+    ns.BumpRev(c)
     local cap = ns.Setting("maxLines") or 80
     while #c.msgs > cap do
         table.remove(c.msgs, 1)
@@ -2104,13 +2112,13 @@ function ns.PlayWhisperSound(which)
     end
 end
 
-local noteFrame
+local promptFrames = {}
 
-local function noteDialog()
-    if noteFrame then
-        return noteFrame
+local function makePromptDialog(name, titleText, maxLen, onSubmit)
+    if promptFrames[name] then
+        return promptFrames[name]
     end
-    local frame = CreateFrame("Frame", "WhisperwellNote", UIParent)
+    local frame = CreateFrame("Frame", name, UIParent)
     frame:SetSize(280, 88)
     frame:SetPoint("CENTER", UIParent, "CENTER", 0, 80)
     frame:SetFrameStrata("DIALOG")
@@ -2119,16 +2127,16 @@ local function noteDialog()
     local title = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     title:SetPoint("TOPLEFT", 12, -10)
     ns.TrackFont(title, "name")
-    title:SetText(ns.L("Note"))
+    title:SetText(titleText)
     local edit = CreateFrame("EditBox", nil, frame)
     edit:SetFontObject("GameFontHighlight")
     edit:SetAutoFocus(false)
     edit:SetSize(256, 22)
     edit:SetPoint("TOPLEFT", 12, -32)
-    edit:SetMaxLetters(80)
+    edit:SetMaxLetters(maxLen)
     edit:SetScript("OnEnterPressed", function(self)
-        if frame.convo then
-            ns.SetNote(frame.convo, self:GetText() or "")
+        if frame.convo and onSubmit then
+            onSubmit(frame.convo, self:GetText() or "")
         end
         frame:Hide()
     end)
@@ -2150,63 +2158,18 @@ local function noteDialog()
         end
         self.edit:SetFocus()
     end)
-    noteFrame = frame
-    return frame
-end
-
-local groupNameFrame
-
-local function groupNameDialog()
-    if groupNameFrame then
-        return groupNameFrame
-    end
-    local frame = CreateFrame("Frame", "WhisperwellGroupName", UIParent)
-    frame:SetSize(280, 88)
-    frame:SetPoint("CENTER", UIParent, "CENTER", 0, 80)
-    frame:SetFrameStrata("DIALOG")
-    frame:EnableMouse(true)
-    frame:Hide()
-    local title = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    title:SetPoint("TOPLEFT", 12, -10)
-    ns.TrackFont(title, "name")
-    title:SetText(ns.L("Rename group"))
-    local edit = CreateFrame("EditBox", nil, frame)
-    edit:SetFontObject("GameFontHighlight")
-    edit:SetAutoFocus(false)
-    edit:SetSize(256, 22)
-    edit:SetPoint("TOPLEFT", 12, -32)
-    edit:SetMaxLetters(ns.Peer.MaxGroupName or 28)
-    edit:SetScript("OnEnterPressed", function(self)
-        if frame.convo and ns.Peer and ns.Peer.RenameGroup then
-            ns.Peer.RenameGroup(frame.convo, self:GetText() or "")
-        end
-        frame:Hide()
-    end)
-    edit:SetScript("OnEscapePressed", function()
-        frame:Hide()
-    end)
-    frame.edit = edit
-    frame.title = title
-    ns.TrackEdit(edit)
-    frame:SetScript("OnShow", function(self)
-        if ns.PaintPlate then
-            ns.PaintPlate(self)
-        end
-        if ns.ApplyEditFont then
-            ns.ApplyEditFont(self.edit)
-        end
-        if ns.SkinEdit then
-            ns.SkinEdit(self.edit)
-        end
-        self.edit:SetFocus()
-    end)
-    groupNameFrame = frame
+    promptFrames[name] = frame
     return frame
 end
 
 function ns.PromptGroupName(c)
     if not c or not c.group or c.demo then return end
-    local frame = groupNameDialog()
+    local frame = makePromptDialog("WhisperwellGroupName", ns.L("Rename group"),
+        (ns.Peer and ns.Peer.MaxGroupName) or 28, function(convo, text)
+            if ns.Peer and ns.Peer.RenameGroup then
+                ns.Peer.RenameGroup(convo, text)
+            end
+        end)
     frame.convo = c
     frame.edit:SetText(c.name or "")
     frame:Show()
@@ -2214,7 +2177,9 @@ end
 
 function ns.PromptNote(c)
     if not c or c.bn or c.demo then return end
-    local frame = noteDialog()
+    local frame = makePromptDialog("WhisperwellNote", ns.L("Note"), 80, function(convo, text)
+        ns.SetNote(convo, text)
+    end)
     frame.convo = c
     frame.edit:SetText(ns.Note(c) or "")
     frame:Show()
@@ -2547,6 +2512,48 @@ function ns.ShowGroupInvite(inv)
     return true
 end
 
+local function addThemeAndFontMenus(root, c)
+    local sub = root:CreateButton(ns.L("Room theme"))
+    for i = 1, #ns.Peer.THEME_ORDER do
+        local id = ns.Peer.THEME_ORDER[i]
+        local label = string.upper(string.sub(id, 1, 1)) .. string.sub(id, 2)
+        if sub.CreateCheckbox then
+            sub:CreateCheckbox(ns.L(label), function()
+                return (c.peerTheme or "default") == id
+            end, function()
+                ns.Peer.SetTheme(c, id)
+            end)
+        else
+            sub:CreateButton(ns.L(label), function()
+                ns.Peer.SetTheme(c, id)
+            end)
+        end
+    end
+    local fontSub = root:CreateButton(ns.L("Font"))
+    local fontLabels = {
+        [""] = ns.L("Default"),
+        blizzard = ns.L("Blizzard"),
+        chat = "Blizzard Chat",
+        skurri = "Skurri",
+        morpheus = "Morpheus",
+    }
+    for i = 1, #ns.Peer.FONT_ORDER do
+        local fid = ns.Peer.FONT_ORDER[i]
+        local flabel = fontLabels[fid] or fid
+        if fontSub.CreateCheckbox then
+            fontSub:CreateCheckbox(flabel, function()
+                return (c.myFont or "") == fid
+            end, function()
+                ns.Peer.SetChatFont(c, fid)
+            end)
+        else
+            fontSub:CreateButton(flabel, function()
+                ns.Peer.SetChatFont(c, fid)
+            end)
+        end
+    end
+end
+
 function ns.OpenMenu(owner, c)
     if not c or not MenuUtil or not MenuUtil.CreateContextMenu then
         if c then
@@ -2605,45 +2612,7 @@ function ns.OpenMenu(owner, c)
                 end
             end
             if ns.Peer then
-                local sub = root:CreateButton(ns.L("Room theme"))
-                for i = 1, #ns.Peer.THEME_ORDER do
-                    local id = ns.Peer.THEME_ORDER[i]
-                    local label = string.upper(string.sub(id, 1, 1)) .. string.sub(id, 2)
-                    if sub.CreateCheckbox then
-                        sub:CreateCheckbox(ns.L(label), function()
-                            return (c.peerTheme or "default") == id
-                        end, function()
-                            ns.Peer.SetTheme(c, id)
-                        end)
-                    else
-                        sub:CreateButton(ns.L(label), function()
-                            ns.Peer.SetTheme(c, id)
-                        end)
-                    end
-                end
-                local fontSub = root:CreateButton(ns.L("Font"))
-                local fontLabels = {
-                    [""] = ns.L("Default"),
-                    blizzard = ns.L("Blizzard"),
-                    chat = "Blizzard Chat",
-                    skurri = "Skurri",
-                    morpheus = "Morpheus",
-                }
-                for i = 1, #ns.Peer.FONT_ORDER do
-                    local fid = ns.Peer.FONT_ORDER[i]
-                    local flabel = fontLabels[fid] or fid
-                    if fontSub.CreateCheckbox then
-                        fontSub:CreateCheckbox(flabel, function()
-                            return (c.myFont or "") == fid
-                        end, function()
-                            ns.Peer.SetChatFont(c, fid)
-                        end)
-                    else
-                        fontSub:CreateButton(flabel, function()
-                            ns.Peer.SetChatFont(c, fid)
-                        end)
-                    end
-                end
+                addThemeAndFontMenus(root, c)
             end
             if ns.CanCopy(c) then
                 root:CreateButton(ns.L("Copy conversation"), function()
@@ -2701,45 +2670,7 @@ function ns.OpenMenu(owner, c)
             end)
         end
         if ns.Peer and ns.Peer.IsLinked(c) then
-            local sub = root:CreateButton(ns.L("Room theme"))
-            for i = 1, #ns.Peer.THEME_ORDER do
-                local id = ns.Peer.THEME_ORDER[i]
-                local label = string.upper(string.sub(id, 1, 1)) .. string.sub(id, 2)
-                if sub.CreateCheckbox then
-                    sub:CreateCheckbox(ns.L(label), function()
-                        return (c.peerTheme or "default") == id
-                    end, function()
-                        ns.Peer.SetTheme(c, id)
-                    end)
-                else
-                    sub:CreateButton(ns.L(label), function()
-                        ns.Peer.SetTheme(c, id)
-                    end)
-                end
-            end
-            local fontSub = root:CreateButton(ns.L("Font"))
-            local fontLabels = {
-                [""] = ns.L("Default"),
-                blizzard = ns.L("Blizzard"),
-                chat = "Blizzard Chat",
-                skurri = "Skurri",
-                morpheus = "Morpheus",
-            }
-            for i = 1, #ns.Peer.FONT_ORDER do
-                local fid = ns.Peer.FONT_ORDER[i]
-                local flabel = fontLabels[fid] or fid
-                if fontSub.CreateCheckbox then
-                    fontSub:CreateCheckbox(flabel, function()
-                        return (c.myFont or "") == fid
-                    end, function()
-                        ns.Peer.SetChatFont(c, fid)
-                    end)
-                else
-                    fontSub:CreateButton(flabel, function()
-                        ns.Peer.SetChatFont(c, fid)
-                    end)
-                end
-            end
+            addThemeAndFontMenus(root, c)
             root:CreateButton(ns.L("Nudge"), function()
                 ns.Peer.Nudge(c)
             end)
@@ -2801,6 +2732,14 @@ ns.eventFrame:SetScript("OnEvent", function(_, event, ...)
         local prefix, payload, channel, bnGameId = ...
         if ns.Peer and prefix == ns.Peer.PREFIX then
             ns.Peer.OnMessage(channel, nil, payload, bnGameId)
+        end
+        return
+    end
+    if event == "BN_FRIEND_INFO_CHANGED"
+        or event == "BN_FRIEND_ACCOUNT_ONLINE"
+        or event == "BN_FRIEND_ACCOUNT_OFFLINE" then
+        if ns.Peer and ns.Peer.InvalidateBNetCache then
+            ns.Peer.InvalidateBNetCache()
         end
         return
     end

@@ -62,7 +62,7 @@ function ns.ActionIcon(parent, file, tip, onClick)
 end
 
 -- Dims the icons that do not apply to conversation c (or nil).
--- icons = { copy, invite, guild, who, pin, note, clear }.
+-- icons = { copy, invite, guild, who, pin, history, clear }.
 function ns.SetActionIcons(icons, c)
     if not icons then return end
     local group, guild, who = actionsFor(c)
@@ -90,7 +90,7 @@ function ns.SetActionIcons(icons, c)
     local pinned = c ~= nil and c.pinned and true or false
     apply(icons.pin, c ~= nil, pinned and { 1, 0.82, 0 } or nil,
         pinned and "Unpin" or "Keeps this conversation when older ones are removed.")
-    apply(icons.note, c ~= nil and not c.bn and not c.demo)
+    apply(icons.history, c ~= nil and not c.bn and not c.demo)
     apply(icons.clear, c ~= nil)
 end
 
@@ -268,16 +268,16 @@ function ns.Thread.New(parent, underBar, bare)
         end
     end))
     clearBtn:SetPoint("RIGHT", header, "RIGHT", -8, -2)
-    local noteBtn = ns.ActionIcon(header, "note.tga", "Open whisper history.", keyed(function(c)
+    local historyBtn = ns.ActionIcon(header, "note.tga", "Open whisper history.", keyed(function(c)
         if ns.History and ns.History.Open then
             ns.History.Open(c)
         end
     end))
-    noteBtn:SetPoint("RIGHT", clearBtn, "LEFT", -4, 0)
+    historyBtn:SetPoint("RIGHT", clearBtn, "LEFT", -4, 0)
     local pinBtn = ns.ActionIcon(header, "pin.tga", "Keeps this conversation when older ones are removed.", keyed(function(c)
         ns.Pin(c, not c.pinned)
     end))
-    pinBtn:SetPoint("RIGHT", noteBtn, "LEFT", -4, 0)
+    pinBtn:SetPoint("RIGHT", historyBtn, "LEFT", -4, 0)
 
     local whoBtn = ns.ActionIcon(header, "who.tga", "Who", keyed(function(c, button)
         ns.Who(button, c)
@@ -301,7 +301,7 @@ function ns.Thread.New(parent, underBar, bare)
         guild = guildBtn,
         who = whoBtn,
         pin = pinBtn,
-        note = noteBtn,
+        history = historyBtn,
         clear = clearBtn,
     }
     name:SetPoint("RIGHT", copyBtn, "LEFT", -8, 0)
@@ -617,7 +617,7 @@ function ns.Thread.New(parent, underBar, bare)
     thread.icon = icon
     thread.name = name
     thread.pinBtn = pinBtn
-    thread.noteBtn = noteBtn
+    thread.historyBtn = historyBtn
     thread.input = input
     thread.log = log
     thread.empty = empty
@@ -638,7 +638,53 @@ function ns.Thread.New(parent, underBar, bare)
         end
     end
 
-    function thread:Refresh(scroll)
+    function thread:RefreshStatus(c, linked, peerInfo)
+        if c == nil then
+            c = self.key and ns.Get(self.key)
+        end
+        if not c then
+            self.log:SetPoint("BOTTOMRIGHT", self.input, "TOPRIGHT", 0, 6)
+            self.statusLeft:Hide()
+            self.statusRight:Hide()
+            return
+        end
+        if linked == nil then
+            linked = ns.Peer and ns.Peer.IsLinked(c) and true or false
+        end
+        if linked and peerInfo == nil then
+            peerInfo = ns.Peer.Info(c)
+        end
+        -- Slim 14px status bar between log and input for linked peers.
+        if linked then
+            self.log:SetPoint("BOTTOMRIGHT", self.input, "TOPRIGHT", 0, 20)
+            self.statusLeft:ClearAllPoints()
+            self.statusLeft:SetPoint("BOTTOMLEFT", self.input, "TOPLEFT", 2, 3)
+            self.statusLeft:SetPoint("BOTTOMRIGHT", self.input, "TOPRIGHT", -70, 3)
+            self.statusRight:ClearAllPoints()
+            self.statusRight:SetPoint("BOTTOMRIGHT", self.input, "TOPRIGHT", -2, 3)
+            local typing = ns.Peer.IsTyping(c)
+            if typing then
+                self.statusLeft:SetText(ns.Lf("%1$s is typing...", ns.DisplayName(c)))
+            else
+                self.statusLeft:SetText("")
+            end
+            self.statusLeft:SetShown(typing)
+            local rightText = ""
+            if peerInfo and type(peerInfo.seenSeq) == "number" and peerInfo.seenSeq > 0 then
+                rightText = ns.L("Seen")
+            elseif peerInfo and type(peerInfo.mood) == "string" and peerInfo.mood ~= "" then
+                rightText = peerInfo.mood
+            end
+            self.statusRight:SetText(rightText)
+            self.statusRight:SetShown(rightText ~= "")
+        else
+            self.log:SetPoint("BOTTOMRIGHT", self.input, "TOPRIGHT", 0, 6)
+            self.statusLeft:Hide()
+            self.statusRight:Hide()
+        end
+    end
+
+    function thread:Refresh(scroll, force)
         local c = self.key and ns.Get(self.key)
         local pad = ns.Pad()
         local top = (underBar and ns.SkinEnabled()) and 25 or 0
@@ -680,7 +726,11 @@ function ns.Thread.New(parent, underBar, bare)
             self.name:SetText(ns.L("Whispers"))
             self.name:SetTextColor(ns.NameColor(nil, false))
             ns.SetActionIcons(self.icons, nil)
+            self.renderedKey = nil
+            self.renderedRev = nil
+            self.renderedCount = nil
             self.log:Clear()
+            self:RefreshStatus(nil, false, nil)
             self.empty:Show()
             self.input:Hide()
             self.emojiBtn:Hide()
@@ -755,43 +805,10 @@ function ns.Thread.New(parent, underBar, bare)
         self.name:SetText(ns.DisplayName(c))
         self.name:SetTextColor(ns.NameColor(c, false))
         ns.SetActionIcons(self.icons, c)
-        self.noteBtn:SetShown(not c.demo)
+        self.historyBtn:SetShown(not c.demo)
 
-        -- Slim 14px status bar between log and input for linked peers.
-        if linked then
-            self.log:SetPoint("BOTTOMRIGHT", self.input, "TOPRIGHT", 0, 20)
-            self.statusLeft:ClearAllPoints()
-            self.statusLeft:SetPoint("BOTTOMLEFT", self.input, "TOPLEFT", 2, 3)
-            self.statusLeft:SetPoint("BOTTOMRIGHT", self.input, "TOPRIGHT", -70, 3)
-            self.statusRight:ClearAllPoints()
-            self.statusRight:SetPoint("BOTTOMRIGHT", self.input, "TOPRIGHT", -2, 3)
-            local typing = ns.Peer.IsTyping(c)
-            if typing then
-                self.statusLeft:SetText(ns.Lf("%1$s is typing...", ns.DisplayName(c)))
-            else
-                self.statusLeft:SetText("")
-            end
-            self.statusLeft:SetShown(typing)
-            local rightText = ""
-            if peerInfo and type(peerInfo.seenSeq) == "number" and peerInfo.seenSeq > 0 then
-                rightText = ns.L("Seen")
-            elseif peerInfo and type(peerInfo.mood) == "string" and peerInfo.mood ~= "" then
-                rightText = peerInfo.mood
-            end
-            self.statusRight:SetText(rightText)
-            self.statusRight:SetShown(rightText ~= "")
-        else
-            self.log:SetPoint("BOTTOMRIGHT", self.input, "TOPRIGHT", 0, 6)
-            self.statusLeft:Hide()
-            self.statusRight:Hide()
-        end
+        self:RefreshStatus(c, linked, peerInfo)
 
-        local br, bg, bb = ns.BodyColor()
-        self.log:Clear()
-        local cap = ns.Setting("maxLines") or 80
-        self.log:SetMaxLines(cap)
-        ns.ApplyFont(self.log, ns.Setting("messageSize"))
-        ns.ApplyFont(self.input, ns.Setting("messageSize"))
         local activeFont = c.myFont
         if (not activeFont or activeFont == "") and ns.Setting("peerApplyFont") ~= false then
             if peerInfo and peerInfo.font and peerInfo.font ~= "" then
@@ -801,9 +818,68 @@ function ns.Thread.New(parent, underBar, bare)
             end
         end
         if not activeFont or activeFont == "" then
-            activeFont = ns.Setting("peerFont")
+            activeFont = ns.Setting("peerFont") or ""
         end
-        if activeFont and activeFont ~= "" and ns.Peer and ns.Peer.FONTS then
+        local cap = ns.Setting("maxLines") or 80
+        local msgRev = c.msgRev or 0
+        local msgCount = type(c.msgs) == "table" and #c.msgs or 0
+        local fontSetting = ns.Setting("font") or ""
+        local themeSetting = (ns.CurrentTheme and ns.CurrentTheme()) or ns.Setting("theme") or ""
+        local lookSetting = ns.Setting("look") or ""
+        local clockSetting = ns.Setting("clock") or "24"
+        local sizeSetting = ns.Setting("messageSize") or 12
+        local outlineSetting = ns.Setting("outline") or ""
+        local myHex = ns.Peer and ns.Peer.CleanHex(ns.Setting("peerColor") or "") or ""
+        local peerHex = peerInfo and peerInfo.color or ""
+        local trusted = ns.IsTrustedPeer(c) and true or false
+        local peerTheme = c.peerTheme or "default"
+
+        if not force
+            and self.renderedKey == c.key
+            and self.renderedRev == msgRev
+            and self.renderedCount == msgCount
+            and self.renderedFont == activeFont
+            and self.renderedFontSetting == fontSetting
+            and self.renderedTheme == themeSetting
+            and self.renderedLook == lookSetting
+            and self.renderedClock == clockSetting
+            and self.renderedSize == sizeSetting
+            and self.renderedOutline == outlineSetting
+            and self.renderedMaxLines == cap
+            and self.renderedMyHex == myHex
+            and self.renderedPeerHex == peerHex
+            and self.renderedTrusted == trusted
+            and self.renderedLinked == linked
+            and self.renderedPeerTheme == peerTheme then
+            if scroll then
+                self.log:ScrollToBottom()
+            end
+            return
+        end
+
+        self.renderedKey = c.key
+        self.renderedRev = msgRev
+        self.renderedCount = msgCount
+        self.renderedFont = activeFont
+        self.renderedFontSetting = fontSetting
+        self.renderedTheme = themeSetting
+        self.renderedLook = lookSetting
+        self.renderedClock = clockSetting
+        self.renderedSize = sizeSetting
+        self.renderedOutline = outlineSetting
+        self.renderedMaxLines = cap
+        self.renderedMyHex = myHex
+        self.renderedPeerHex = peerHex
+        self.renderedTrusted = trusted
+        self.renderedLinked = linked
+        self.renderedPeerTheme = peerTheme
+
+        local br, bg, bb = ns.BodyColor()
+        self.log:Clear()
+        self.log:SetMaxLines(cap)
+        ns.ApplyFont(self.log, ns.Setting("messageSize"))
+        ns.ApplyFont(self.input, ns.Setting("messageSize"))
+        if activeFont ~= "" and ns.Peer and ns.Peer.FONTS then
             local fpath = ns.Peer.FONTS[activeFont]
             local sz = ns.Setting("messageSize") or 13
             local fl = ns.OutlineFlag and ns.OutlineFlag() or ""
@@ -814,9 +890,6 @@ function ns.Thread.New(parent, underBar, bare)
                 pcall(self.input.SetFont, self.input, fpath, sz, fl)
             end
         end
-        local myHex = ns.Peer and ns.Peer.CleanHex(ns.Setting("peerColor") or "") or ""
-        local peerHex = peerInfo and peerInfo.color or ""
-        local trusted = ns.IsTrustedPeer(c)
         local startAt = 1
         if #c.msgs > cap then
             startAt = #c.msgs - cap + 1

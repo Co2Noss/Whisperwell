@@ -746,7 +746,7 @@ function ns.Side.Init()
                 ns.Side.Close()
             end
         elseif thread and cardOpen and (key == cardKey or what == "settings") then
-            thread:Refresh(what == "heard" or what == "sent")
+            thread:Refresh(what == "heard" or what == "sent", what == "settings")
         end
         ns.Side.Refresh()
     end)

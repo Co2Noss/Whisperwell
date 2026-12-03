@@ -164,95 +164,7 @@ local function page(pageName, parent, y)
         ns.SetSetting(key, value)
     end
     local _, h
-    if pageName == "Display" then
-        _, h = W:SectionHeader(parent, L("SIDE STRIP"), y)
-        y = y - h
-        _, h = W:Dropdown(parent, L("Side"), y,
-            { right = L("Right"), left = L("Left") },
-            function() return ns.Setting("side") end,
-            function(v) set("side", v) end,
-            { "right", "left" },
-            L("Which corner of the main chat frame the strip starts on, until you drag it in EllesmereUI unlock mode."))
-        y = y - h
-        _, h = W:Dropdown(parent, L("Grow"), y,
-            { right = L("Right"), left = L("Left"), down = L("Down"), up = L("Up") },
-            function() return ns.Setting("grow") end,
-            function(v) set("grow", v) end,
-            { "right", "left", "down", "up" },
-            L("Which way the tiles extend from the logo. Right reads left to right. Down stacks them under it."))
-        y = y - h
-        _, h = W:Dropdown(parent, L("Flyout"), y,
-            { right = L("Right"), left = L("Left"), down = L("Down"), up = L("Up") },
-            function() return ns.Setting("flyout") end,
-            function(v) set("flyout", v) end,
-            { "right", "left", "down", "up" },
-            L("Where the conversation card opens from the strip."))
-        y = y - h
-        _, h = W:Toggle(parent, L("Preview new whispers"), y,
-            function() return ns.Setting("preview") and true or false end,
-            function(v) set("preview", v and true or false) end,
-            L("Show a short line above the tiles when a whisper arrives."))
-        y = y - h
-        _, h = W:Slider(parent, L("Tiles shown"), y, 1, 12, 1,
-            function() return ns.Setting("maxTiles") end,
-            function(v) set("maxTiles", v) end,
-            L("How many conversations can sit on the strip at once."))
-        y = y - h
-        _, h = W:SectionHeader(parent, L("BUTTONS"), y)
-        y = y - h
-        _, h = W:Toggle(parent, L("Minimap button"), y,
-            function() return ns.Setting("showMinimap") ~= false end,
-            function(v) set("showMinimap", v and true or false) end,
-            L("Sunwell on the minimap. Left-click opens your whisper windows. Right-click opens these settings. Drag it around the minimap."))
-        y = y - h
-        _, h = W:Toggle(parent, L("Chat icon"), y,
-            function() return ns.Setting("showStrip") ~= false end,
-            function(v) set("showStrip", v and true or false) end,
-            L("The Sunwell tile beside the chat. Tiles still grow from that spot. It stays visible in unlock mode so you can drag it."))
-        y = y - h
-        _, h = W:Toggle(parent, L("Settings gear"), y,
-            function() return ns.Setting("showGear") ~= false end,
-            function(v) set("showGear", v and true or false) end,
-            L("A gear beside Clear all that opens these settings."))
-        y = y - h
-        _, h = W:Button(parent, L("Reset position"), y, function()
-            if host.IsSearchPrebuild and host.IsSearchPrebuild() then
-                return
-            end
-            ns.SetSetting("stripPoint", nil)
-            ns.SetSetting("previewPoint", nil)
-        end)
-        y = y - h
-        _, h = W:SectionHeader(parent, L("CARD"), y)
-        y = y - h
-        _, h = W:Slider(parent, L("Card width"), y, 160, 600, 1,
-            function() return ns.Setting("cardWidth") end,
-            function(v) set("cardWidth", v) end)
-        y = y - h
-        _, h = W:Slider(parent, L("Compact height"), y, 180, 700, 1,
-            function() return ns.Setting("cardHeight") end,
-            function(v) set("cardHeight", v) end,
-            L("Height of the card when it opens up or down, when the strip has been moved, and while the Compact look is selected."))
-        y = y - h
-        _, h = W:SectionHeader(parent, L("DEMO"), y)
-        y = y - h
-        _, h = W:WideDualButton(parent, L("Play demo"), L("Clear demo"), y,
-            function()
-                if host.IsSearchPrebuild and host.IsSearchPrebuild() then
-                    return
-                end
-                ns.PlayDemo()
-            end,
-            function()
-                if host.IsSearchPrebuild and host.IsSearchPrebuild() then
-                    return
-                end
-                if ns.ClearDemo() then
-                    ns.Print("Demo cleared.")
-                end
-            end)
-        y = y - h
-    elseif pageName == "Window" then
+    if pageName == "Windows" then
         _, h = W:SectionHeader(parent, L("LAYOUT"), y)
         y = y - h
         _, h = W:Dropdown(parent, L("Windows"), y,
@@ -261,6 +173,18 @@ local function page(pageName, parent, y)
             function(v) set("windows", v) end,
             { "one", "separate" },
             L("One window keeps every conversation in a list. Separate windows gives each person their own window."))
+        y = y - h
+        _, h = W:Toggle(parent, L("Open when you send"), y,
+            function() return ns.Setting("popOnSend") ~= false end,
+            function(v) set("popOnSend", v and true or false) end,
+            L("Out of combat, a whisper you send brings that conversation forward. Separate windows opens theirs. Stays closed during combat."))
+        y = y - h
+        _, h = W:Toggle(parent, L("Drag window from anywhere"), y,
+            function() return ns.Setting("dragAnywhere") == true end,
+            function(v) set("dragAnywhere", v and true or false) end,
+            L("Click and drag anywhere inside a whisper window to move it, not just the top bar."))
+        y = y - h
+        _, h = W:SectionHeader(parent, L("CONTROLS"), y)
         y = y - h
         _, h = W:Toggle(parent, L("Show logo"), y,
             function() return ns.Setting("showLogo") ~= false end,
@@ -276,6 +200,16 @@ local function page(pageName, parent, y)
             function() return ns.Setting("showClear") ~= false end,
             function(v) set("showClear", v and true or false) end,
             L("Clear all button in the one window. Pinned conversations stay."))
+        y = y - h
+        _, h = W:Toggle(parent, L("Settings gear"), y,
+            function() return ns.Setting("showGear") ~= false end,
+            function(v) set("showGear", v and true or false) end,
+            L("A gear beside Clear all that opens these settings."))
+        y = y - h
+        _, h = W:Toggle(parent, L("Minimap button"), y,
+            function() return ns.Setting("showMinimap") ~= false end,
+            function(v) set("showMinimap", v and true or false) end,
+            L("Sunwell on the minimap. Left-click opens your whisper windows. Right-click opens these settings. Drag it around the minimap."))
         y = y - h
         _, h = W:SectionHeader(parent, L("ONE WINDOW"), y)
         y = y - h
@@ -318,8 +252,34 @@ local function page(pageName, parent, y)
             ns.SetSetting("soloPos", nil)
         end)
         y = y - h
-    elseif pageName == "Behavior" then
-        _, h = W:SectionHeader(parent, L("STRIP"), y)
+    elseif pageName == "Strip" then
+        _, h = W:SectionHeader(parent, L("SIDE STRIP"), y)
+        y = y - h
+        _, h = W:Toggle(parent, L("Chat icon"), y,
+            function() return ns.Setting("showStrip") ~= false end,
+            function(v) set("showStrip", v and true or false) end,
+            L("The Sunwell tile beside the chat. Tiles still grow from that spot. It stays visible in unlock mode so you can drag it."))
+        y = y - h
+        _, h = W:Dropdown(parent, L("Side"), y,
+            { right = L("Right"), left = L("Left") },
+            function() return ns.Setting("side") end,
+            function(v) set("side", v) end,
+            { "right", "left" },
+            L("Which corner of the main chat frame the strip starts on, until you drag it in EllesmereUI unlock mode."))
+        y = y - h
+        _, h = W:Dropdown(parent, L("Grow"), y,
+            { right = L("Right"), left = L("Left"), down = L("Down"), up = L("Up") },
+            function() return ns.Setting("grow") end,
+            function(v) set("grow", v) end,
+            { "right", "left", "down", "up" },
+            L("Which way the tiles extend from the logo. Right reads left to right. Down stacks them under it."))
+        y = y - h
+        _, h = W:Dropdown(parent, L("Flyout"), y,
+            { right = L("Right"), left = L("Left"), down = L("Down"), up = L("Up") },
+            function() return ns.Setting("flyout") end,
+            function(v) set("flyout", v) end,
+            { "right", "left", "down", "up" },
+            L("Where the conversation card opens from the strip."))
         y = y - h
         _, h = W:Dropdown(parent, L("Tile click"), y,
             { card = L("Mini window"), one = L("One window"), solo = L("Their window") },
@@ -328,9 +288,57 @@ local function page(pageName, parent, y)
             { "card", "one", "solo" },
             L("Left-click on a chat tile. Mini window is the card beside the chat. One window opens the shared window on that person. Their window opens only that conversation. Click the same tile again to close it."))
         y = y - h
+        _, h = W:Slider(parent, L("Tiles shown"), y, 1, 12, 1,
+            function() return ns.Setting("maxTiles") end,
+            function(v) set("maxTiles", v) end,
+            L("How many conversations can sit on the strip at once."))
+        y = y - h
+        _, h = W:Toggle(parent, L("Preview new whispers"), y,
+            function() return ns.Setting("preview") and true or false end,
+            function(v) set("preview", v and true or false) end,
+            L("Show a short line above the tiles when a whisper arrives."))
+        y = y - h
+        _, h = W:Button(parent, L("Reset position"), y, function()
+            if host.IsSearchPrebuild and host.IsSearchPrebuild() then
+                return
+            end
+            ns.SetSetting("stripPoint", nil)
+            ns.SetSetting("previewPoint", nil)
+        end)
+        y = y - h
+        _, h = W:SectionHeader(parent, L("MINI CARD"), y)
+        y = y - h
+        _, h = W:Slider(parent, L("Card width"), y, 160, 600, 1,
+            function() return ns.Setting("cardWidth") end,
+            function(v) set("cardWidth", v) end)
+        y = y - h
+        _, h = W:Slider(parent, L("Compact height"), y, 180, 700, 1,
+            function() return ns.Setting("cardHeight") end,
+            function(v) set("cardHeight", v) end,
+            L("Height of the card when it opens up or down, when the strip has been moved, and while the Compact look is selected."))
+        y = y - h
+        _, h = W:SectionHeader(parent, L("DEMO"), y)
+        y = y - h
+        _, h = W:WideDualButton(parent, L("Play demo"), L("Clear demo"), y,
+            function()
+                if host.IsSearchPrebuild and host.IsSearchPrebuild() then
+                    return
+                end
+                ns.PlayDemo()
+            end,
+            function()
+                if host.IsSearchPrebuild and host.IsSearchPrebuild() then
+                    return
+                end
+                if ns.ClearDemo() then
+                    ns.Print("Demo cleared.")
+                end
+            end)
+        y = y - h
+    elseif pageName == "Chat & Alerts" then
         _, h = W:SectionHeader(parent, L("HISTORY"), y)
         y = y - h
-        _, h = W:Button(parent, L("History"), y, function()
+        _, h = W:Button(parent, L("Open History"), y, function()
             if host.IsSearchPrebuild and host.IsSearchPrebuild() then
                 return
             end
@@ -391,18 +399,6 @@ local function page(pageName, parent, y)
             function(v) set("flashTaskbar", v and true or false) end,
             L("When a whisper arrives and WoW is in the background, the game icon flashes on the taskbar. It stays still while the game window is in front."))
         y = y - h
-        _, h = W:SectionHeader(parent, L("SENDING"), y)
-        y = y - h
-        _, h = W:Toggle(parent, L("Open when you send"), y,
-            function() return ns.Setting("popOnSend") ~= false end,
-            function(v) set("popOnSend", v and true or false) end,
-            L("Out of combat, a whisper you send brings that conversation forward. Separate windows opens theirs. Stays closed during combat."))
-        y = y - h
-        _, h = W:Toggle(parent, L("Drag window from anywhere"), y,
-            function() return ns.Setting("dragAnywhere") == true end,
-            function(v) set("dragAnywhere", v and true or false) end,
-            L("Click and drag anywhere inside a whisper window to move it, not just the top bar."))
-        y = y - h
         _, h = W:SectionHeader(parent, L("AWAY"), y)
         y = y - h
         _, h = W:Toggle(parent, L("Away reply"), y,
@@ -410,6 +406,7 @@ local function page(pageName, parent, y)
             function(v) set("awayOn", v and true or false) end,
             L("While you are flagged Away, reply once every 15 minutes. Set the text with /ww away your message."))
         y = y - h
+    elseif pageName == "Peer Link" then
         _, h = W:SectionHeader(parent, L("WHISPERWELL LINK"), y)
         y = y - h
         _, h = W:Toggle(parent, L("Whisperwell Link"), y,
@@ -427,12 +424,14 @@ local function page(pageName, parent, y)
             function(v) set("peerNudge", v and true or false) end,
             L("Let linked peers send a rate-limited chime to get your attention."))
         y = y - h
+        _, h = W:SectionHeader(parent, L("PEER STYLE"), y)
+        y = y - h
         _, h = W:Toggle(parent, L("Use peer's font"), y,
             function() return ns.Setting("peerApplyFont") ~= false end,
             function(v) set("peerApplyFont", v and true or false) end,
             L("Show a linked peer's chosen bundled font in their conversation."))
         y = y - h
-        _, h = W:Dropdown(parent, L("Your whisper font"), y,
+        _, h = W:Dropdown(parent, L("Default whisper font"), y,
             {
                 [""] = L("Default"),
                 blizzard = L("Blizzard"),
@@ -449,8 +448,8 @@ local function page(pageName, parent, y)
             end,
             { "", "blizzard", "chat", "skurri", "morpheus" })
         y = y - h
-    elseif pageName == "Look" then
-        _, h = W:SectionHeader(parent, L("LOOK"), y)
+    elseif pageName == "Appearance" then
+        _, h = W:SectionHeader(parent, L("THEME"), y)
         y = y - h
         _, h = W:Dropdown(parent, L("Window theme"), y,
             {
@@ -468,7 +467,7 @@ local function page(pageName, parent, y)
             { "AUTO", "BLIZZARD", "ELVUI", "ELLESMERE", "GW2", "W2UI", "REALUI", "MINIMAL" },
             L("Auto keeps the EllesmereUI skin. Blizzard Style and Classic WoW UI use Blizzard's panel instead. The WoW Forever chat look stays on the EllesmereUI skin. ElvUI, GW2 UI, and W2UI use that addon's own colors when it is installed. The preview above follows this."))
         y = y - h
-        _, h = W:Dropdown(parent, L("Look"), y,
+        _, h = W:Dropdown(parent, L("Style"), y,
             {
                 match = L("Match EllesmereUI"),
                 soft = L("Soft"),
@@ -542,7 +541,7 @@ function ns.InstallOptions()
                 key = "General",
                 title = "Whisperwell",
                 description = L("Whisper conversations beside your chat."),
-                pages = { "Display", "Window", "Behavior", "Look", "Changes" },
+                pages = { "Windows", "Strip", "Chat & Alerts", "Peer Link", "Appearance", "Changes" },
                 buildPage = function(pageName, parent, yOffset)
                     return page(pageName, parent, yOffset)
                 end,
