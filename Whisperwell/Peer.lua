@@ -1588,7 +1588,75 @@ local function onGroupMessage(kind, parts, sender)
     return false
 end
 
+-- Update check (guild channel only). Its messages use protocol "2", which
+-- builds before 1.3.1 drop at Decode, so they never count as peer traffic.
+-- VQ asks the guild for versions; VER answers it. A build that hears a newer
+-- version tells its own user once per session.
+local VER_PROTO = "2"
+local VER_REPLY_GAP = 60
+local lastVerReplyAt = nil
+local verNoticeShown = false
+
+local function myVersion()
+    return (ns.Version and ns.Version()) or ns.VERSION
+end
+
+local function sendGuild(payload)
+    if not (IsInGuild and IsInGuild()) then
+        return false
+    end
+    if C_ChatInfo and type(C_ChatInfo.SendAddonMessage) == "function" then
+        return ns.SafeCall("Peer.SendVersion", C_ChatInfo.SendAddonMessage, PREFIX, payload, "GUILD") and true or false
+    end
+    return false
+end
+
+function ns.Peer.AnnounceVersion()
+    if InCombatLockdown and InCombatLockdown() then
+        return false
+    end
+    return sendGuild(VER_PROTO .. "|VQ|" .. myVersion())
+end
+
+local function replyVersion()
+    local now = GetTime and GetTime() or 0
+    if lastVerReplyAt and now - lastVerReplyAt < VER_REPLY_GAP then
+        return
+    end
+    lastVerReplyAt = now
+    sendGuild(VER_PROTO .. "|VER|" .. myVersion())
+end
+
+local function noticeNewer(newer)
+    if verNoticeShown or not ns.Print then
+        return
+    end
+    verNoticeShown = true
+    ns.Print(ns.Lf("Whisperwell %1$s is out. You are on %2$s. Update from CurseForge or GitHub to get the latest fixes.", newer, myVersion()))
+end
+
+-- Returns true when the payload was an update-check message.
+function ns.Peer.OnVersion(channel, payload)
+    if channel ~= "GUILD" or type(payload) ~= "string" or not ns.Plain(payload) then
+        return false
+    end
+    local kind, v = string.match(payload, "^2|(%u+)|(%d+%.%d+%.%d+)$")
+    if not kind or not v or #v > 12 or not ns.VersionNewer then
+        return false
+    end
+    local mine = myVersion()
+    if ns.VersionNewer(v, mine) then
+        noticeNewer(v)
+    elseif ns.VersionNewer(mine, v) and kind == "VQ" then
+        replyVersion()
+    end
+    return true
+end
+
 function ns.Peer.OnMessage(channel, sender, payload, bnGameId)
+    if channel == "GUILD" and ns.Peer.OnVersion(channel, payload) then
+        return true
+    end
     if not ns.Peer.Enabled() then
         return false
     end
@@ -1759,6 +1827,10 @@ function ns.Peer.Init()
     if C_Timer and type(C_Timer.After) == "function" then
         C_Timer.After(8, function()
             ns.Peer.SyncGroups()
+        end)
+        -- Ask the guild for versions once the game has settled.
+        C_Timer.After(20, function()
+            ns.Peer.AnnounceVersion()
         end)
     end
 end

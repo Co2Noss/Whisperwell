@@ -256,4 +256,5 @@ ns.RegisterLocale("esMX", {
     ["Up to 10 snippets. Empty rows are dropped when you save. Clearing every row restores the defaults."] = "Hasta 10 textos. Las filas vac\195\173as se eliminan al guardar. Si todas las filas est\195\161n vac\195\173as, se restauran los textos predeterminados.",
     ["Save"] = "Guardar",
     ["Reset to defaults"] = "Restablecer valores predeterminados",
+    ["Whisperwell %1$s is out. You are on %2$s. Update from CurseForge or GitHub to get the latest fixes."] = "Ya est\195\161 disponible Whisperwell %1$s. Tienes %2$s. Actualiza desde CurseForge o GitHub para obtener las \195\186ltimas correcciones.",
 })

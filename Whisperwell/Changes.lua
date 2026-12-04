@@ -2,7 +2,7 @@ local addonName, ns = ...
 
 -- The version this build reports. A packaged build replaces the placeholder in
 -- the .toc. That stamp wins only when it is the same version or newer.
-ns.VERSION = "1.3.0"
+ns.VERSION = "1.3.1"
 
 local function versionParts(v)
     local major, minor, patch = string.match(tostring(v or ""), "(%d+)%.(%d+)%.(%d+)")
@@ -20,6 +20,7 @@ local function versionNewer(a, b)
     end
     return a3 > b3
 end
+ns.VersionNewer = versionNewer
 
 function ns.Version()
     local v = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(addonName, "Version")
@@ -37,10 +38,14 @@ end
 -- versions are kept. The first entry is the version this build reports.
 ns.CHANGES = {
     {
-        version = "1.3.0",
+        version = "1.3.1",
         current = true,
         tag = "Major Update",
         features = {
+            {
+                title = "Update Notice",
+                desc = "Know when a newer Whisperwell is out. At login, Whisperwell asks your guild which versions are running, and you get one chat line if a newer build is out.",
+            },
             {
                 title = "Tab Autocomplete",
                 desc = "Dimmed suggestions appear as you type common WoW words and phrases. Press Tab to complete. It also learns the words you use most. Manage learned words, build a never-suggest list, or turn it off in Chat & Alerts.",

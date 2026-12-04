@@ -681,6 +681,44 @@ check("peer encode/decode round-trip", decKind == "HELLO" and decParts[4] == "ff
 check("peer decode rejects secret payload", ns.Peer.Decode("__secret__") == nil)
 check("peer decode rejects bad version", ns.Peer.Decode("9|HELLO") == nil)
 
+-- Update check (v1.3.1): guild VQ/VER messages, throttled replies, one notice per session.
+do
+    local guildSent = {}
+    local origChatInfo = C_ChatInfo
+    local origGuild = IsInGuild
+    local origPrint = ns.Print
+    local printed = {}
+    C_ChatInfo = {
+        RegisterAddonMessagePrefix = function() return true end,
+        SendAddonMessage = function(prefix, msg, chan)
+            if chan == "GUILD" then
+                guildSent[#guildSent + 1] = msg
+            end
+            return true
+        end,
+    }
+    IsInGuild = function() return true end
+    ns.Print = function(msg) printed[#printed + 1] = msg end
+
+    check("update check ignores non-guild channels", ns.Peer.OnVersion("WHISPER", "2|VER|9.9.9") == false)
+    check("update check ignores malformed versions", ns.Peer.OnVersion("GUILD", "2|VER|x") == false)
+    check("older builds drop update messages (protocol 2)", ns.Peer.Decode("2|VER|1.3.1") == nil)
+    check("update check reports older guildmate query as handled",
+        ns.Peer.OnMessage("GUILD", "Oldguy-Area52", "2|VQ|1.2.3") == true)
+    check("query from an older build gets one reply with our version",
+        #guildSent == 1 and guildSent[1] == "2|VER|" .. ns.Version())
+    ns.Peer.OnMessage("GUILD", "Oldguy-Area52", "2|VQ|1.2.3")
+    check("replies are throttled", #guildSent == 1)
+    check("a newer version notice is shown", ns.Peer.OnMessage("GUILD", "Newer-Area52", "2|VER|9.9.9") == true
+        and #printed == 1 and string.find(printed[1], "9.9.9", 1, true) ~= nil)
+    ns.Peer.OnMessage("GUILD", "Newer-Area52", "2|VER|9.9.9")
+    check("update notice shows once per session", #printed == 1)
+
+    C_ChatInfo = origChatInfo
+    IsInGuild = origGuild
+    ns.Print = origPrint
+end
+
 local peerSent = {}
 C_ChatInfo = {
     RegisterAddonMessagePrefix = function() return true end,

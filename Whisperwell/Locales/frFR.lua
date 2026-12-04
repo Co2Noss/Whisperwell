@@ -256,4 +256,5 @@ ns.RegisterLocale("frFR", {
     ["Up to 10 snippets. Empty rows are dropped when you save. Clearing every row restores the defaults."] = "Jusqu'\195\160 10 mod\195\168les. Les lignes vides sont supprim\195\169es \195\160 l'enregistrement. Si toutes les lignes sont vides, les mod\195\168les par d\195\169faut sont restaur\195\169s.",
     ["Save"] = "Enregistrer",
     ["Reset to defaults"] = "R\195\169tablir les valeurs par d\195\169faut",
+    ["Whisperwell %1$s is out. You are on %2$s. Update from CurseForge or GitHub to get the latest fixes."] = "Whisperwell %1$s est disponible. Vous utilisez %2$s. Mettez \195\160 jour depuis CurseForge ou GitHub pour obtenir les derni\195\168res corrections.",
 })

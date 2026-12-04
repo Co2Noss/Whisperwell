@@ -256,4 +256,5 @@ ns.RegisterLocale("ptBR", {
     ["Up to 10 snippets. Empty rows are dropped when you save. Clearing every row restores the defaults."] = "At\195\169 10 respostas. Linhas vazias s\195\163o removidas ao salvar. Se todas estiverem vazias, as respostas padr\195\163o s\195\163o restauradas.",
     ["Save"] = "Salvar",
     ["Reset to defaults"] = "Restaurar padr\195\181es",
+    ["Whisperwell %1$s is out. You are on %2$s. Update from CurseForge or GitHub to get the latest fixes."] = "Whisperwell %1$s j\195\161 est\195\161 dispon\195\173vel. Voc\195\170 est\195\161 na vers\195\163o %2$s. Atualize pelo CurseForge ou GitHub para ter as \195\186ltimas corre\195\167\195\181es.",
 })

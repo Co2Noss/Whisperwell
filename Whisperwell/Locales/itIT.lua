@@ -256,4 +256,5 @@ ns.RegisterLocale("itIT", {
     ["Up to 10 snippets. Empty rows are dropped when you save. Clearing every row restores the defaults."] = "Fino a 10 testi. Le righe vuote vengono rimosse al salvataggio. Se tutte le righe sono vuote, vengono ripristinati i testi predefiniti.",
     ["Save"] = "Salva",
     ["Reset to defaults"] = "Ripristina predefiniti",
+    ["Whisperwell %1$s is out. You are on %2$s. Update from CurseForge or GitHub to get the latest fixes."] = "Whisperwell %1$s \195\168 disponibile. Tu usi %2$s. Aggiorna da CurseForge o GitHub per avere le ultime correzioni.",
 })
