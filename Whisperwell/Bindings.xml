@@ -1,5 +1,5 @@
 <Bindings>
-    <Binding name="WHISPERWELL_TOGGLE" header="WHISPERWELL">
-        if WhisperwellToggle then WhisperwellToggle() end
+    <Binding name="WHISPERWELL_TOGGLE" category="BINDING_HEADER_WHISPERWELL" runOnUp="false">
+        WhisperwellToggle();
     </Binding>
 </Bindings>

@@ -2,7 +2,7 @@ local addonName, ns = ...
 
 -- The version this build reports. A packaged build replaces the placeholder in
 -- the .toc. That stamp wins only when it is the same version or newer.
-ns.VERSION = "1.3.1"
+ns.VERSION = "1.3.2"
 
 local function versionParts(v)
     local major, minor, patch = string.match(tostring(v or ""), "(%d+)%.(%d+)%.(%d+)")
@@ -38,8 +38,16 @@ end
 -- versions are kept. The first entry is the version this build reports.
 ns.CHANGES = {
     {
-        version = "1.3.1",
+        version = "1.3.2",
         current = true,
+        tag = "Hotfix",
+        features = {},
+        fixes = {
+            "Keybinds: Toggle Whisperwell now appears in WoW's Key Bindings menu, and the Bindings file no longer logs unrecognized XML warnings at login.",
+        },
+    },
+    {
+        version = "1.3.1",
         tag = "Major Update",
         features = {
             {
@@ -223,14 +231,6 @@ ns.CHANGES = {
         notes = {
             "/ww debug reports addon state for troubleshooting.",
             "The site and CurseForge page gained a troubleshooter.",
-        },
-    },
-    {
-        version = "0.6",
-        tag = "Patch",
-        notes = {
-            "Demo whispers use realistic lines.",
-            "The site gallery shows all seven themes, and the settings preview follows the live font.",
         },
     },
 }
