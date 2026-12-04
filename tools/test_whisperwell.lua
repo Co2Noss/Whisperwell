@@ -226,6 +226,9 @@ check("toc lists live 12.1.7", string.find(tocText, "120107", 1, true) ~= nil)
 check("toc lists 12.2", string.find(tocText, "120200", 1, true) ~= nil)
 check("toc drops 12.1.5", string.find(tocText, "120105", 1, true) == nil)
 check("toc keeps Forever", string.find(tocText, "16001", 1, true) ~= nil)
+-- Bindings.xml loads from the addon folder on its own. Listing it in the TOC
+-- sends it through the UI XML parser, which warns on every <Binding>.
+check("toc does not list Bindings.xml", string.find(tocText, "Bindings.xml", 1, true) == nil)
 check("retail Thrall-Area 52", ns.ToonKey("Thrall-Area 52") == "Thrall-Area52")
 check("retail rejects a space in the base name", ns.ToonKey("First Last") == nil)
 check("retail same realm shows the base name", ns.DisplayName({ name = "Thrall-Area52" }) == "Thrall")

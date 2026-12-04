@@ -1,5 +1,5 @@
 <Bindings>
-    <Binding name="WHISPERWELL_TOGGLE" category="BINDING_HEADER_WHISPERWELL" runOnUp="false">
+    <Binding name="WHISPERWELL_TOGGLE" category="BINDING_HEADER_WHISPERWELL">
         WhisperwellToggle();
     </Binding>
 </Bindings>

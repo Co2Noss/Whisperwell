@@ -43,7 +43,7 @@ ns.CHANGES = {
         tag = "Hotfix",
         features = {},
         fixes = {
-            "Keybinds: Toggle Whisperwell now appears in WoW's Key Bindings menu, and the Bindings file no longer logs unrecognized XML warnings at login.",
+            "Keybinds: Toggle Whisperwell now appears in WoW's Key Bindings menu without unrecognized XML warnings at login. This fixes the warnings 1.3.1 introduced.",
         },
     },
     {

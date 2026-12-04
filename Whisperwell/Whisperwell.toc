@@ -35,4 +35,3 @@ History.lua
 Preview.lua
 Changes.lua
 Options.lua
-Bindings.xml
