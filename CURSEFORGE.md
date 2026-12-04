@@ -19,6 +19,8 @@ Whisperwell keeps your whispers beside EllesmereUI chat, instead of leaving them
 
 ![The whisper strip beside chat](https://raw.githubusercontent.com/Co2Noss/Whisperwell/main/screenshots/strip.png)
 
+![Mini window and new-whisper notice beside EllesmereUI chat](https://raw.githubusercontent.com/Co2Noss/Whisperwell/main/screenshots/mini-window.png)
+
 Up to six tiles sit beside your chat frame. Each one shows that person's class icon and an unread count. Hover over chat and the recent tiles rise. Unread tiles stay up.
 
 - Left-click a tile to open it, and click again to close.

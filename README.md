@@ -109,6 +109,8 @@ The strip beside chat. Tiles use the class icon, and the count is unread whisper
 
 ![Whisper strip](screenshots/strip.png)
 
+![Mini window and new-whisper notice](screenshots/mini-window.png)
+
 ## Looks and type
 
 The window theme can stay on EllesmereUI, or follow Blizzard, ElvUI, GW2 UI, W2UI, RealUI, or a minimal look. Auto uses Blizzard's panel when chat is set to Blizzard Style or Classic WoW UI. Whisperwell then has its own looks on top of that chrome: Match EllesmereUI, Soft, Compact, Class, and Inset. On the Ellesmere theme the window, the card, the strip tiles, and the emoji grid use a small rounded corner. Soft fade, on the Look page, starts off and fades those windows in and out. Unread strip tiles stay visible. Sender names follow chat's class-color setting. A preview of the window sits at the top of the settings and follows those choices. The Changes tab is the changelog.

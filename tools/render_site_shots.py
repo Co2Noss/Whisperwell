@@ -538,6 +538,117 @@ def debug_window():
     return image
 
 
+def mini_window():
+    w, h = 920, 420
+    image = Image.new("RGBA", (w, h), (10, 14, 21, 255))
+    draw = ImageDraw.Draw(image, "RGBA")
+    p = PALETTES["ELLESMERE"]
+    bg, panel, border = solid(p["bg"]), solid(p["panel"]), solid(p["border"])
+    text, muted, accent = solid(p["text"]), solid(p["muted"]), solid(p["accent"])
+
+    # 1. Fake EllesmereUI chat window on the left
+    cx, cy, cw, ch = 22, 84, 410, 310
+    rr(draw, (cx, cy, cx + cw, cy + ch), 8, (14, 18, 24, 240), border, 1)
+    # Chat tabs bar
+    tab_y = cy - 28
+    tabs = [("General", True), ("Combat Log", False), ("Guild", False)]
+    tx = cx + 4
+    for tname, active in tabs:
+        tw = int(draw.textlength(tname, font=font(13, active))) + 22
+        rr(draw, (tx, tab_y, tx + tw, cy - 2), 6, panel if active else (14, 18, 24, 210), accent if active else border, 1)
+        label(draw, (tx + 11, tab_y + 5), tname, font(13, active), accent if active else muted)
+        tx += tw + 6
+
+    chat_lines = [
+        ("[Guild] ", (64, 255, 64), "Vesper: ", CLASS_RGB["warlock"], "anyone down for a +10 Priory?"),
+        ("[Guild] ", (64, 255, 64), "Kael: ", CLASS_RGB["paladin"], "I can tank after this delve"),
+        ("[2. Trade] ", (255, 192, 192), "Thorn: ", CLASS_RGB["druid"], "LF max rank leather bracers"),
+        ("[Party] ", (170, 170, 255), "Liriel: ", CLASS_RGB["mage"], "summon stone is clear"),
+        ("[Guild] ", (64, 255, 64), "Vesper: ", CLASS_RGB["warlock"], "omw to Dornogal portal"),
+    ]
+    ly = cy + 16
+    for ch_tag, ch_col, sender, s_col, msg in chat_lines:
+        label(draw, (cx + 14, ly), ch_tag, font(13), ch_col)
+        ox = cx + 14 + int(draw.textlength(ch_tag, font=font(13)))
+        label(draw, (ox, ly), sender, font(13, True), s_col)
+        ox += int(draw.textlength(sender, font=font(13, True)))
+        label(draw, (ox, ly), msg, font(13), text)
+        ly += 24
+    # Chat input bar
+    rr(draw, (cx + 12, cy + ch - 38, cx + cw - 12, cy + ch - 12), 6, FIELD, border, 1)
+    label(draw, (cx + 22, cy + ch - 32), "Say or /g...", font(13), muted)
+
+    # 2. Mini Whisperwell new-whisper notice pill floating above the strip
+    nx, ny, nw, nh = cx + cw + 14, 22, 344, 42
+    rr(draw, (nx, ny, nx + nw, ny + nh), 8, (17, 23, 30, 248), accent, 1)
+    draw.rectangle((nx + 1, ny + 6, nx + 4, ny + nh - 6), fill=CLASS_RGB["druid"])
+    paste(image, icon("druid", 24), (nx + 12, ny + 9))
+    label(draw, (nx + 44, ny + 6), "Thorn", font(13, True), CLASS_RGB["druid"])
+    label(draw, (nx + 92, ny + 7), "just now", font(11), muted)
+    label(draw, (nx + 44, ny + 22), "can you craft max rank bracers? :D", font(12), text)
+
+    # 3. Whisperwell side strip vertically beside the chat frame
+    sx = cx + cw + 14
+    sy = cy + 6
+    tsize = 44
+    tgap = 8
+    strip_tiles = [
+        ("logo", 3, EDGE, False),
+        ("mage", 2, CLASS_RGB["mage"], True),
+        ("druid", 1, CLASS_RGB["druid"], False),
+        ("warlock", None, None, False),
+        ("paladin", None, None, False),
+    ]
+    for kind, count, color, selected in strip_tiles:
+        rr(draw, (sx, sy, sx + tsize, sy + tsize), 8, (20, 24, 30, 245), accent if selected else EDGE, 2 if selected else 1)
+        if kind == "logo":
+            paste(image, logo(tsize - 8), (sx + 4, sy + 4))
+        else:
+            paste(image, icon(kind, tsize - 12), (sx + 6, sy + 6))
+        if count:
+            fnum = font(12, True)
+            s_cnt = str(count)
+            cw_n = int(draw.textlength(s_cnt, font=fnum))
+            bx = sx + tsize - cw_n - 5
+            by = sy + tsize - 16
+            draw.rectangle((bx - 2, by, bx + cw_n + 2, by + 13), fill=(8, 8, 10, 200))
+            label(draw, (bx, by - 1), s_cnt, fnum, color)
+        sy += tsize + tgap
+
+    # 4. Mini window flyout card right beside the strip (for Liriel)
+    mx, my, mw, mh = sx + tsize + 14, cy, 382, 310
+    rr(draw, (mx, my, mx + mw, my + mh), 8, bg, accent, 1)
+    # Mini window header
+    rr(draw, (mx + 1, my + 1, mx + mw - 1, my + 34), 7, panel, None, 0)
+    draw.rectangle((mx + 1, my + 34, mx + mw - 1, my + 35), fill=border)
+    paste(image, icon("mage", 20), (mx + 12, my + 7))
+    label(draw, (mx + 38, my + 8), "Liriel", font(15, True), CLASS_RGB["mage"])
+    label(draw, (mx + mw - 24, my + 7), "x", font(15, True), muted)
+
+    # Mini window messages
+    msgs = [
+        ("4:28 PM", "Liriel", CLASS_RGB["mage"], "got room for a +10? need lust"),
+        ("4:29 PM", "You", accent, "yep! sending inv right now"),
+        ("4:29 PM", "Liriel", CLASS_RGB["mage"], "awesome, omw to stone"),
+    ]
+    my_line = my + 50
+    for ts, who, wcol, body in msgs:
+        label(draw, (mx + 14, my_line), ts, font(12), muted)
+        ox = mx + 14 + int(draw.textlength(ts + " ", font=font(12)))
+        label(draw, (ox, my_line), who + " ", font(13, True), wcol)
+        ox += int(draw.textlength(who + " ", font=font(13, True)))
+        label(draw, (ox, my_line), body, font(13), text)
+        my_line += 26
+
+    # Mini window reply box
+    rr(draw, (mx + 12, my + mh - 42, mx + mw - 42, my + mh - 12), 6, FIELD, border, 1)
+    label(draw, (mx + 22, my + mh - 34), "Reply to Liriel...", font(13), muted)
+    rr(draw, (mx + mw - 36, my + mh - 42, mx + mw - 12, my + mh - 12), 6, panel, border, 1)
+    label(draw, (mx + mw - 28, my + mh - 35), "+", font(14, True), accent)
+
+    return image
+
+
 def main():
     SITE.mkdir(parents=True, exist_ok=True)
     SHOTS.mkdir(parents=True, exist_ok=True)
@@ -545,6 +656,7 @@ def main():
         "one-window.png": one_window(),
         "separate-windows.png": separate_windows(),
         "peer-link.png": peer_link(),
+        "mini-window.png": mini_window(),
         "strip.png": strip(),
         "debug.png": debug_window(),
     }
