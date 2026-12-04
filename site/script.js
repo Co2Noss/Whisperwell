@@ -158,7 +158,7 @@
   if (!input || !out || !issueBtn) return;
 
   var SAMPLE = [
-    'Whisperwell 1.2 | WoW 12.1.7 (120107) | Forever=false',
+    'Whisperwell 1.3.0 | WoW 12.1.7 (120107) | Forever=false',
     'AddOns: EllesmereUI=true EllesmereUIChat=true EUIStandaloneChat=false',
     'Host=EllesmereUI ChatReady=true ChatFrame1=true',
     'Init: skin=true options=true unlock=true',
@@ -170,6 +170,68 @@
     'Notice: strip=default preview=saved',
     "  RegisterSkin: attempt to call field 'OnLooksChanged' (a nil value)"
   ].join('\n');
+
+  var DISCORD_URL = 'https://discord.gg/wyGwzUSb6k';
+  var ISSUE_URL = 'https://github.com/Co2Noss/Whisperwell/issues/new';
+
+  // Known Whisperwell error patterns with plain-English explanations and fixes.
+  var KNOWN_ERRORS = [
+    {
+      match: /ADDON_ACTION_FORBIDDEN|protected function/i,
+      title: 'Blocked by WoW',
+      why: 'WoW blocked Whisperwell from calling a protected game action (for example, Invite on Retail 12.1.7). Nothing is broken on your side.',
+      fix: 'Whisperwell opens the /ginvite copy box instead. Update to the latest version if this still appears.'
+    },
+    {
+      match: /attempt to (index|call|concatenate|compare|perform arithmetic on) .*nil/i,
+      title: 'Missing value at load time',
+      why: 'A Whisperwell part expected a frame or setting that was not ready yet, usually right after login or a UI reload.',
+      fix: 'Run /reload once. If it comes back after a reload, send this report.'
+    },
+    {
+      match: /SelectPage|EllesmereUI_Panel/i,
+      title: 'Settings tab jump',
+      why: 'Opening a Settings tab from a changelog link hit an EllesmereUI settings call that did not match.',
+      fix: 'Update to Whisperwell 1.3.0 or newer, then /reload.'
+    },
+    {
+      match: /RegisterSkin|OnLooksChanged/i,
+      title: 'EllesmereUI skin not ready',
+      why: 'Whisperwell could not attach its window skin to EllesmereUI, so windows may look plain.',
+      fix: 'Make sure EllesmereUI and EllesmereUI Chat are up to date, then /reload.'
+    }
+  ];
+
+  function explainError(line) {
+    for (var i = 0; i < KNOWN_ERRORS.length; i++) {
+      if (KNOWN_ERRORS[i].match.test(line)) {
+        return KNOWN_ERRORS[i];
+      }
+    }
+    return null;
+  }
+
+  // Finding with inline Discord and GitHub links, used when an error is not recognized.
+  function addHelpFinding(cls, text) {
+    var div = document.createElement('div');
+    div.className = 'finding ' + cls;
+    div.appendChild(document.createTextNode(text + ' Send the full /ww debug report on '));
+    var discord = document.createElement('a');
+    discord.href = DISCORD_URL;
+    discord.target = '_blank';
+    discord.rel = 'noopener';
+    discord.textContent = 'Discord';
+    div.appendChild(discord);
+    div.appendChild(document.createTextNode(' or open a '));
+    var issue = document.createElement('a');
+    issue.href = ISSUE_URL;
+    issue.target = '_blank';
+    issue.rel = 'noopener';
+    issue.textContent = 'GitHub issue';
+    div.appendChild(issue);
+    div.appendChild(document.createTextNode('.'));
+    out.appendChild(div);
+  }
 
   function kv(text, key) {
     var m = text.match(new RegExp('\\b' + key + '=([^\\s|]+)'));
@@ -218,10 +280,29 @@
       addFinding('finding-warn', 'Some init hooks did not run (skin=' + skin + ', options=' + opts + ', unlock=' + unlock + '). Try /reload; if it persists, open an issue below.');
     }
 
-    if (errs > 0 || errLines.length > 0) {
-      addFinding('finding-err', 'Captured ' + Math.max(errs, errLines.length) + ' error(s): ' + (errLines.map(function (l) { return l.trim(); }).join(' | ') || 'see log'));
-    } else if (ready === 'true') {
-      addFinding('finding-ok', 'No host call errors were recorded in this session.');
+    var luaErrLines = errLines.filter(function (l) {
+      return /^lua:\s*/i.test(l.trim());
+    });
+    var otherErrLines = errLines.filter(function (l) {
+      return !/^lua:\s*/i.test(l.trim());
+    });
+
+    luaErrLines.concat(otherErrLines).forEach(function (raw) {
+      var text = raw.trim().replace(/^lua:\s*/i, '');
+      var known = explainError(text);
+      if (known) {
+        addFinding('finding-err', known.title + ': ' + known.why + ' Fix: ' + known.fix);
+      } else {
+        addHelpFinding('finding-err', 'Whisperwell did not recognize this error: ' + text.slice(0, 160) + '.');
+      }
+    });
+    if (errs > 0 && errLines.length === 0) {
+      addFinding(
+        'finding-err',
+        'Debug log reports ' + errs + ' error(s), but the error lines were not included. Copy the full /ww debug output and paste it into Discord or GitHub Issues so we can fix it.'
+      );
+    } else if (errs === 0 && errLines.length === 0 && ready === 'true') {
+      addFinding('finding-ok', 'No host or Lua errors were recorded in this session.');
     }
 
     var peerOn = kv(raw, 'on');

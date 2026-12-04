@@ -10,6 +10,7 @@ ns.DEFAULTS = {
     cardHeight = 220,
     preview = true,
     maxTiles = 6,
+    stripOverflow = "wrap",
     maxConvos = 30,
     maxLines = 80,
     awayOn = false,
@@ -20,6 +21,7 @@ ns.DEFAULTS = {
     font = "__global",
     messageSize = 12,
     nameSize = 14,
+    singleEmojiSize = 28,
     outline = "__global",
     windows = "one",
     showLogo = true,
@@ -38,6 +40,11 @@ ns.DEFAULTS = {
     popOnSend = true,
     flashTaskbar = true,
     dragAnywhere = false,
+    autocomplete = true,
+    quickRepliesOn = true,
+    windowScale = 100,
+    soundChannel = "Master",
+    autoOpen = false,
     showMinimap = true,
     showStrip = true,
     showGear = true,
@@ -45,6 +52,171 @@ ns.DEFAULTS = {
 }
 
 ns.convos = {}
+
+-- Native WoW Key Bindings menu labels and handler (Bindings.xml).
+BINDING_HEADER_WHISPERWELL = "Whisperwell"
+BINDING_NAME_WHISPERWELL_TOGGLE = "Toggle Whisperwell"
+function WhisperwellToggle()
+    if ns.Hub and ns.Hub.Toggle then
+        ns.Hub.Toggle()
+    end
+end
+
+function ns.GetDraft(key)
+    if type(key) ~= "string" or key == "" or type(WhisperwellDB) ~= "table" then
+        return ""
+    end
+    local drafts = WhisperwellDB.drafts
+    if type(drafts) ~= "table" then
+        return ""
+    end
+    local v = drafts[key]
+    return type(v) == "string" and v or ""
+end
+
+function ns.SetDraft(key, text)
+    if type(key) ~= "string" or key == "" or type(WhisperwellDB) ~= "table" then
+        return
+    end
+    if type(WhisperwellDB.drafts) ~= "table" then
+        WhisperwellDB.drafts = {}
+    end
+    if type(text) == "string" and text ~= "" then
+        WhisperwellDB.drafts[key] = text
+    else
+        WhisperwellDB.drafts[key] = nil
+    end
+end
+
+local DEFAULT_QUICK_REPLIES = {
+    "On my way!",
+    "One sec!",
+    "In a key, brb",
+    "Inv please",
+    "Thanks for the group!",
+}
+
+function ns.QuickReplies()
+    if type(WhisperwellDB) == "table" and type(WhisperwellDB.quickReplies) == "table" and #WhisperwellDB.quickReplies > 0 then
+        return WhisperwellDB.quickReplies
+    end
+    local copy = {}
+    for i = 1, #DEFAULT_QUICK_REPLIES do
+        copy[i] = DEFAULT_QUICK_REPLIES[i]
+    end
+    if type(WhisperwellDB) == "table" then
+        WhisperwellDB.quickReplies = copy
+    end
+    return copy
+end
+
+function ns.SetQuickReplies(list)
+    if type(WhisperwellDB) ~= "table" or type(list) ~= "table" then
+        return
+    end
+    local out = {}
+    for i = 1, #list do
+        local s = type(list[i]) == "string" and string.match(list[i], "^%s*(.-)%s*$") or ""
+        if s ~= "" then
+            out[#out + 1] = s
+            if #out >= 10 then break end
+        end
+    end
+    WhisperwellDB.quickReplies = out
+end
+
+function ns.DefaultQuickReplies()
+    local copy = {}
+    for i = 1, #DEFAULT_QUICK_REPLIES do
+        copy[i] = DEFAULT_QUICK_REPLIES[i]
+    end
+    return copy
+end
+
+-- Splits a long message into chunks <= limit bytes (max 4), preferring word
+-- boundaries and never splitting inside a WoW |H...|h...|h hyperlink.
+function ns.SplitMessage(text, limit)
+    limit = tonumber(limit) or 255
+    if type(text) ~= "string" or text == "" then
+        return {}
+    end
+    if #text <= limit then
+        return { text }
+    end
+    -- Tokenize into hyperlinks (atomic) and plain text segments.
+    local tokens = {}
+    local pos = 1
+    while pos <= #text do
+        local s1, e1 = string.find(text, "|c%x%x%x%x%x%x%x%x|H.-|h.-|h|r", pos)
+        local s2, e2 = string.find(text, "|cn[%w_]+:|H.-|h.-|h|r", pos)
+        local s, e
+        if s1 and (not s2 or s1 <= s2) then
+            s, e = s1, e1
+        elseif s2 then
+            s, e = s2, e2
+        else
+            s, e = string.find(text, "|H.-|h.-|h", pos)
+        end
+        if s then
+            if s > pos then
+                tokens[#tokens + 1] = { text = string.sub(text, pos, s - 1), link = false }
+            end
+            tokens[#tokens + 1] = { text = string.sub(text, s, e), link = true }
+            pos = e + 1
+        else
+            tokens[#tokens + 1] = { text = string.sub(text, pos), link = false }
+            break
+        end
+    end
+    local parts = {}
+    local cur = ""
+    local function flush()
+        local trimmed = string.match(cur, "^%s*(.-)%s*$")
+        if trimmed and trimmed ~= "" then
+            parts[#parts + 1] = trimmed
+        end
+        cur = ""
+    end
+    for i = 1, #tokens do
+        local tok = tokens[i]
+        if tok.link then
+            if #cur + #tok.text > limit and cur ~= "" then
+                flush()
+                if #parts >= 4 then break end
+            end
+            cur = cur .. tok.text
+        else
+            local seg = tok.text
+            while #seg > 0 and #parts < 4 do
+                local room = limit - #cur
+                if #seg <= room then
+                    cur = cur .. seg
+                    seg = ""
+                elseif room <= 0 then
+                    flush()
+                else
+                    local cut = room
+                    local spaceAt = string.match(string.sub(seg, 1, room), "^.*()%s+")
+                    if spaceAt and spaceAt > 1 then
+                        cut = spaceAt - 1
+                    elseif cur ~= "" then
+                        flush()
+                        cut = 0
+                    end
+                    if cut > 0 then
+                        cur = cur .. string.sub(seg, 1, cut)
+                        seg = string.gsub(string.sub(seg, cut + 1), "^%s+", "")
+                        flush()
+                    end
+                end
+            end
+        end
+    end
+    if cur ~= "" and #parts < 4 then
+        flush()
+    end
+    return parts
+end
 ns.listeners = {}
 ns.seq = 0
 ns.awaySent = {}
@@ -241,6 +413,72 @@ function ns.RecordError(where, msg)
         ns.debugErrors[#ns.debugErrors + 1] = tostring(where or "call") .. ": " .. tostring(msg)
     end
 end
+
+local function cleanErrorText(s)
+    s = tostring(s or "")
+    s = s:gsub("[\r\n]+", " ")
+    s = s:gsub("%s+", " ")
+    return s:match("^%s*(.-)%s*$") or ""
+end
+
+function ns.RecordLuaError(err, stack)
+    local msg = cleanErrorText(err)
+    if stack == nil and type(debugstack) == "function" then
+        stack = debugstack(3)
+    end
+    local stackStr = tostring(stack or "")
+    local hasInMsg = string.find(msg:lower(), "whisperwell", 1, true) ~= nil
+    local hasInStack = string.find(stackStr:lower(), "whisperwell", 1, true) ~= nil
+    if not hasInMsg and not hasInStack then
+        return false
+    end
+
+    local summary = msg ~= "" and msg or "unknown lua error"
+    local file, line = stackStr:match("[Ww]hisperwell[/\\]([^:\"%]]+%.lua)[\"%]]*:(%d+)")
+    if file and line then
+        local loc = file .. ":" .. line
+        if not string.find(summary, loc, 1, true) then
+            summary = summary .. " @ Whisperwell/" .. loc
+        end
+    end
+    if #summary > 200 then
+        summary = summary:sub(1, 197) .. "..."
+    end
+
+    local entry = "lua: " .. summary
+    for i = 1, #ns.debugErrors do
+        if ns.debugErrors[i] == entry then
+            return false
+        end
+    end
+    ns.RecordError("lua", summary)
+    return true
+end
+
+local luaErrorHooked = false
+local bugGrabberHooked = false
+local bugGrabberOwner = {}
+
+local function installLuaErrorHooks()
+    if not luaErrorHooked and type(hooksecurefunc) == "function" and type(_G.CallErrorHandler) == "function" then
+        luaErrorHooked = true
+        hooksecurefunc("CallErrorHandler", function(err)
+            ns.RecordLuaError(err)
+        end)
+    end
+    if not bugGrabberHooked and type(_G.BugGrabber) == "table" and type(_G.BugGrabber.RegisterCallback) == "function" then
+        bugGrabberHooked = true
+        pcall(_G.BugGrabber.RegisterCallback, bugGrabberOwner, "BugGrabber_BugGrabbed", function(_, errObj)
+            if type(errObj) == "table" then
+                ns.RecordLuaError(errObj.message, errObj.stack)
+            else
+                ns.RecordLuaError(errObj)
+            end
+        end)
+    end
+end
+
+installLuaErrorHooks()
 
 function ns.SafeCall(where, fn, ...)
     local ok, a, b, c = pcall(fn, ...)
@@ -943,7 +1181,113 @@ function ns.EscapePipes(text)
     return (string.gsub(text, "|", "||"))
 end
 
-function ns.Emote(text)
+-- Allowlist of standard WoW game hyperlink types that may be preserved in
+-- chat lines when wrapped in a valid color escape (|cAARRGGBB or |cnName:).
+local SAFE_LINK_TYPES = {
+    item = true,
+    spell = true,
+    enchant = true,
+    quest = true,
+    achievement = true,
+    talent = true,
+    pvptal = true,
+    trade = true,
+    currency = true,
+    battlepet = true,
+    battlePetAbil = true,
+    keystone = true,
+    mythicPlus = true,
+    journal = true,
+    transmogappearance = true,
+    transmogillusion = true,
+    transmogset = true,
+    mount = true,
+    outfit = true,
+    conduit = true,
+    mawpower = true,
+    azessence = true,
+    apower = true,
+    garrfollower = true,
+    garrmission = true,
+    garrfollowerability = true,
+    instancelock = true,
+    clubTicket = true,
+    worldmap = true,
+    warbandScene = true,
+    perksActivity = true,
+    housing = true,
+}
+
+-- Returns true when a ScrollingMessageFrame hyperlink data string
+-- (e.g. "item:245769:...") has a safe game link type and non-empty payload.
+function ns.IsGameLink(link)
+    if type(link) ~= "string" then
+        return false
+    end
+    local linkType, payload = string.match(link, "^([%a%d_]+):([^|\r\n]+)$")
+    return linkType ~= nil and SAFE_LINK_TYPES[linkType] == true and payload ~= ""
+end
+
+-- Finds the next valid colored WoW game hyperlink at or after pos.
+-- Returns startPos, endPos, label (raw text between |h and |h|r) or nil.
+local function findGameLink(text, pos)
+    local search = pos or 1
+    while search <= #text do
+        local cStart = string.find(text, "|c", search, true)
+        if not cStart then
+            return nil
+        end
+        local hStart, hEnd, linkType, payload = string.find(
+            text, "^|c%x%x%x%x%x%x%x%x|H([%a%d_]+):([^|\r\n]+)|h", cStart
+        )
+        if not hStart then
+            hStart, hEnd, linkType, payload = string.find(
+                text, "^|cn[%w_]+:|H([%a%d_]+):([^|\r\n]+)|h", cStart
+            )
+        end
+        if hStart and SAFE_LINK_TYPES[linkType] and payload ~= "" then
+            local closeStart, closeEnd = string.find(text, "|h|r", hEnd + 1, true)
+            if closeStart then
+                local label = string.sub(text, hEnd + 1, closeStart - 1)
+                if label ~= "" and not string.find(label, "[\r\n]") then
+                    -- Allow only plain text and WoW atlas icons (e.g. crafted quality) inside the label.
+                    local stripped = string.gsub(label, "|A:[%w%-%_%.:]+|a", "")
+                    if not string.find(stripped, "|", 1, true) then
+                        return cStart, closeEnd, label
+                    end
+                end
+            end
+        end
+        search = cStart + 2
+    end
+    return nil
+end
+
+-- Replaces valid WoW game hyperlinks with their plain display text (e.g.
+-- "[Aln'hara Lantern]") for transports that cannot carry pipe escapes.
+function ns.StripLinks(text)
+    if type(text) ~= "string" or text == "" then
+        return text or ""
+    end
+    local out, pos = {}, 1
+    while pos <= #text do
+        local s, e, label = findGameLink(text, pos)
+        if not s then
+            out[#out + 1] = string.sub(text, pos)
+            break
+        end
+        if s > pos then
+            out[#out + 1] = string.sub(text, pos, s - 1)
+        end
+        local clean = string.gsub(label, "|A:[%w%-%_%.:]+|a", "")
+        clean = string.gsub(clean, "%s+([%)%]])", "%1")
+        out[#out + 1] = clean
+        pos = e + 1
+    end
+    return table.concat(out)
+end
+
+local function emotePlain(text)
     if type(text) ~= "string" or text == "" then
         return text or ""
     end
@@ -968,6 +1312,26 @@ function ns.Emote(text)
         end
     end
     return out
+end
+
+function ns.Emote(text)
+    if type(text) ~= "string" or text == "" then
+        return text or ""
+    end
+    local out, pos = {}, 1
+    while pos <= #text do
+        local s, e = findGameLink(text, pos)
+        if not s then
+            out[#out + 1] = emotePlain(string.sub(text, pos))
+            break
+        end
+        if s > pos then
+            out[#out + 1] = emotePlain(string.sub(text, pos, s - 1))
+        end
+        out[#out + 1] = string.sub(text, s, e)
+        pos = e + 1
+    end
+    return table.concat(out)
 end
 
 -- Links. A web address in a whisper becomes a link that opens the copy dialog.
@@ -1068,12 +1432,59 @@ function ns.LinkifyText(text, trusted)
     return table.concat(out)
 end
 
--- What a chat line shows: emoticons first, then links.
+-- If trimmed text is a single known emoji token (shortcode or emoticon) with
+-- no other text, returns its emoji file name; otherwise returns nil.
+local function singleEmoji(text)
+    if type(text) ~= "string" then
+        return nil
+    end
+    local trimmed = string.match(text, "^%s*(.-)%s*$")
+    if trimmed == "" then
+        return nil
+    end
+    local escaped = ns.EscapePipes(trimmed)
+    for i = 1, #EMOTES do
+        if escaped == EMOTES[i][1] then
+            return EMOTES[i][2]
+        end
+    end
+    return nil
+end
+
+function ns.SingleEmojiSize()
+    local sz = tonumber(ns.Setting("singleEmojiSize")) or 28
+    if sz < 16 then
+        sz = 16
+    elseif sz > 48 then
+        sz = 48
+    end
+    return sz
+end
+
+-- What a chat line shows: valid game hyperlinks preserved, plain segments get emoticons and URL links.
 function ns.RenderLine(text, trusted)
     if type(text) ~= "string" then
         return ""
     end
-    return ns.LinkifyText(ns.Emote(text), trusted)
+    local solo = singleEmoji(text)
+    if solo then
+        local sz = ns.SingleEmojiSize()
+        return "|TInterface\\AddOns\\Whisperwell\\Media\\Emoji\\" .. solo .. ".tga:" .. sz .. ":" .. sz .. "|t"
+    end
+    local out, pos = {}, 1
+    while pos <= #text do
+        local s, e = findGameLink(text, pos)
+        if not s then
+            out[#out + 1] = ns.LinkifyText(emotePlain(string.sub(text, pos)), trusted)
+            break
+        end
+        if s > pos then
+            out[#out + 1] = ns.LinkifyText(emotePlain(string.sub(text, pos, s - 1)), trusted)
+        end
+        out[#out + 1] = string.sub(text, s, e)
+        pos = e + 1
+    end
+    return table.concat(out)
 end
 
 function ns.DisplayName(c)
@@ -1453,6 +1864,10 @@ function ns.Add(c, text, me)
         if ns.Hub and ns.Hub.Focus then
             ns.Hub.Focus(c.key)
         end
+    elseif not me and not c.demo and ns.Setting("autoOpen") == true and not ns.IsOpen(c.key) and not InCombatLockdown() then
+        if ns.Hub and ns.Hub.Focus then
+            ns.Hub.Focus(c.key)
+        end
     end
 end
 
@@ -1584,21 +1999,37 @@ function ns.Send(c, text)
     end
     if c.group then
         if ns.Peer and ns.Peer.SendGroupMessage then
+            if ns.Complete and ns.Complete.Learn then
+                ns.Complete.Learn(text)
+            end
             return ns.Peer.SendGroupMessage(c, text)
         end
+        return false
+    end
+    local parts = ns.SplitMessage(text, 255)
+    if #parts == 0 then
         return false
     end
     if c.bn then
         if not (C_BattleNet and C_BattleNet.SendWhisper) then
             return false
         end
-        C_BattleNet.SendWhisper(c.bn, text)
+        for i = 1, #parts do
+            C_BattleNet.SendWhisper(c.bn, parts[i])
+        end
     elseif C_ChatInfo and type(C_ChatInfo.SendChatMessage) == "function" then
-        C_ChatInfo.SendChatMessage(text, "WHISPER", nil, c.name)
+        for i = 1, #parts do
+            C_ChatInfo.SendChatMessage(parts[i], "WHISPER", nil, c.name)
+        end
     elseif type(SendChatMessage) == "function" then
-        SendChatMessage(text, "WHISPER", nil, c.name)
+        for i = 1, #parts do
+            SendChatMessage(parts[i], "WHISPER", nil, c.name)
+        end
     else
         return false
+    end
+    if ns.Complete and ns.Complete.Learn then
+        ns.Complete.Learn(text)
     end
     return true
 end
@@ -1959,8 +2390,8 @@ function ns.ShowGuildInvite(c)
     return true
 end
 
--- WoW Forever blocks C_GuildInfo.Invite / GuildInvite from addons, so open a
--- pre-selected /ginvite command to copy there. On retail, fire the invite directly.
+-- Both Retail (Midnight 12.1.7+) and WoW Forever protect C_GuildInfo.Invite /
+-- GuildInvite from addons, so open a pre-selected /ginvite command to copy.
 function ns.GuildInvite(c)
     if not ns.ShowGuildInvite(c) then
         return false
@@ -1968,19 +2399,6 @@ function ns.GuildInvite(c)
     local target = ns.FriendName(c) or c.name
     if type(target) ~= "string" or target == "" then
         return false
-    end
-    if ns.IsForever() then
-        showText("/ginvite " .. target, ns.L("Invite to guild"),
-            ns.L("Press Ctrl+C, then paste in chat to invite."))
-        return true
-    end
-    if C_GuildInfo and type(C_GuildInfo.Invite) == "function" then
-        C_GuildInfo.Invite(target)
-        return true
-    end
-    if type(GuildInvite) == "function" then
-        GuildInvite(target)
-        return true
     end
     showText("/ginvite " .. target, ns.L("Invite to guild"),
         ns.L("Press Ctrl+C, then paste in chat to invite."))
@@ -2024,17 +2442,36 @@ local function soundPath(path, fallback)
     return path
 end
 
+local function soundChannelName()
+    local ch = ns.Setting("soundChannel")
+    if ch == "SFX" or ch == "Master" then
+        return ch
+    end
+    return "Master"
+end
+
 function ns.PlayFile(path, fallback)
     path = soundPath(path, fallback)
     if not path or type(PlaySoundFile) ~= "function" then
         return
     end
-    pcall(PlaySoundFile, path, "Master")
+    pcall(PlaySoundFile, path, soundChannelName())
 end
 
-function ns.OpenSettings()
+function ns.OpenSettings(pageName)
     local host = ns.Host()
-    if host and host.OpenPlugin then
+    if not host then
+        return
+    end
+    if type(pageName) == "string" and pageName ~= "" then
+        if type(host.OpenPlugin) == "function" then
+            host.OpenPlugin("Whisperwell", "General", pageName)
+        elseif type(host.ShowModule) == "function" then
+            host:ShowModule("Whisperwell", pageName)
+        end
+        return
+    end
+    if type(host.OpenPlugin) == "function" then
         host.OpenPlugin("Whisperwell")
     end
 end
@@ -2088,12 +2525,12 @@ function ns.PlayWhisperSound(which)
     end
     if choice == "whisper" then
         local id = SOUNDKIT and SOUNDKIT.TELL_MESSAGE or 3081
-        pcall(PlaySound, id, "Master")
+        pcall(PlaySound, id, soundChannelName())
         return
     end
     if choice == "click" then
         local id = SOUNDKIT and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or 856
-        pcall(PlaySound, id, "Master")
+        pcall(PlaySound, id, soundChannelName())
         return
     end
     if choice == "custom" then

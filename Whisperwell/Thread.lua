@@ -2,6 +2,132 @@ local _, ns = ...
 
 ns.Thread = {}
 
+-- Track Whisperwell reply EditBoxes so Shift-clicking items/spells/quests/achievements
+-- inserts the link into whichever Whisperwell box currently has focus.
+local activeInputs = {}
+local linkHooked = false
+local lastFocusedInput = nil
+local lastFocusLostAt = nil
+local lastInsertTime = nil
+local lastInsertText = nil
+
+local function isBlizzardChatActive()
+    if ChatFrameUtil and type(ChatFrameUtil.GetActiveWindow) == "function" then
+        if ChatFrameUtil.GetActiveWindow() then
+            return true
+        end
+    end
+    if type(ChatEdit_GetActiveWindow) == "function" then
+        if ChatEdit_GetActiveWindow() then
+            return true
+        end
+    end
+    return false
+end
+
+local function isTrackedInput(box)
+    if not box then return false end
+    for i = 1, #activeInputs do
+        if activeInputs[i] == box then
+            return true
+        end
+    end
+    return false
+end
+
+local function boxVisible(box)
+    if not box then return false end
+    if box.IsVisible then
+        return box:IsVisible() and true or false
+    end
+    if box.IsShown then
+        return box:IsShown() and true or false
+    end
+    return true
+end
+
+local function installLinkHook()
+    if linkHooked then return end
+    linkHooked = true
+    local function tryInsert(text)
+        if type(text) ~= "string" or text == "" then
+            return false
+        end
+        local now = type(GetTime) == "function" and GetTime() or nil
+        if now and lastInsertTime == now and lastInsertText == text then
+            return false
+        end
+        if isBlizzardChatActive() then
+            return false
+        end
+        local target = nil
+        local kbFocus = type(GetCurrentKeyBoardFocus) == "function" and GetCurrentKeyBoardFocus() or nil
+        if kbFocus then
+            if isTrackedInput(kbFocus) and boxVisible(kbFocus) and kbFocus.Insert then
+                target = kbFocus
+            else
+                -- Another non-Whisperwell EditBox (e.g. search/macro/AH) has focus.
+                return false
+            end
+        end
+        if not target then
+            for i = 1, #activeInputs do
+                local box = activeInputs[i]
+                if box and boxVisible(box) and box.HasFocus and box:HasFocus() and box.Insert then
+                    target = box
+                    break
+                end
+            end
+        end
+        if not target and lastFocusedInput and boxVisible(lastFocusedInput) and lastFocusedInput.Insert
+            and now and lastFocusLostAt and (now - lastFocusLostAt) <= 0.25 then
+            target = lastFocusedInput
+            if target.SetFocus then
+                target:SetFocus()
+            end
+        end
+        if not target then
+            return false
+        end
+        lastInsertTime = now
+        lastInsertText = text
+        target:Insert(text)
+        if target.wwSaveDraft then
+            target.wwSaveDraft(target)
+        end
+        return true
+    end
+    if type(hooksecurefunc) == "function" then
+        if ChatFrameUtil and type(ChatFrameUtil.InsertLink) == "function" then
+            hooksecurefunc(ChatFrameUtil, "InsertLink", tryInsert)
+        end
+        if type(ChatEdit_InsertLink) == "function" then
+            hooksecurefunc("ChatEdit_InsertLink", tryInsert)
+        end
+        if type(HandleModifiedItemClick) == "function" then
+            hooksecurefunc("HandleModifiedItemClick", function(link)
+                if type(IsModifiedClick) == "function" and IsModifiedClick("CHATLINK") then
+                    tryInsert(link)
+                end
+            end)
+        end
+    end
+end
+
+local function dateLabel(ts)
+    if type(ts) ~= "number" or type(date) ~= "function" then
+        return nil
+    end
+    local day = date("%Y-%m-%d", ts)
+    local now = time()
+    if day == date("%Y-%m-%d", now) then
+        return ns.L("Today")
+    elseif day == date("%Y-%m-%d", now - 86400) then
+        return ns.L("Yesterday")
+    end
+    return date("%b %d, %Y", ts)
+end
+
 local ACTIONS = "Interface\\AddOns\\Whisperwell\\Media\\Actions\\"
 
 -- Which header icon actions apply to this conversation right now.
@@ -123,6 +249,175 @@ local function paintGradient(tex, r, g, b, topA, botA)
     else
         tex:SetColorTexture(r, g, b, (topA + botA) * 0.5)
     end
+end
+
+-- Untainted player-link overlay (matches WIM's InlineHyperlinkFrameTemplate
+-- pattern): hovering a player or BNplayer link in the log places an invisible
+-- InlineHyperlinkFrameTemplate copy of that line over it so clicks (right-click
+-- menu / Guild Invite, Shift-click into /ginvite or /invite) land on Blizzard's
+-- own untainted link handler instead of addon code.
+local linkProxy = nil
+local hoveredLine = {}
+
+local function clearHoveredLine()
+    hoveredLine.display, hoveredLine.region, hoveredLine.text = nil, nil, nil
+end
+
+local function isSecret(v)
+    return type(issecretvalue) == "function" and issecretvalue(v)
+end
+
+local function linkProxyWanted()
+    local display, region = hoveredLine.display, hoveredLine.region
+    if not display or not region or not display:IsVisible() or not region:IsVisible() then
+        return false
+    end
+    local text = region:GetText()
+    return not isSecret(text) and text == hoveredLine.text
+end
+
+local function hideLinkProxy()
+    if linkProxy then
+        linkProxy:Hide()
+    end
+end
+
+local function getLinkProxy()
+    if linkProxy ~= nil then
+        return linkProxy or nil
+    end
+    linkProxy = false
+    if type(InlineHyperlinkFrame_OnClick) ~= "function" then
+        return nil
+    end
+    local ok, frame = pcall(CreateFrame, "Frame", nil, UIParent, "InlineHyperlinkFrameTemplate")
+    if not ok or not frame then
+        return nil
+    end
+    frame:Hide()
+    frame:EnableMouse(true)
+    frame:SetAlpha(0)
+    local noop = function() end
+    frame.tooltipFrame = {
+        SetOwner = noop, ClearAllPoints = noop, SetPoint = noop,
+        SetHyperlink = noop, Hide = noop,
+    }
+    local highlight = frame:CreateTexture(nil, "BACKGROUND")
+    highlight:SetAllPoints(frame)
+    highlight:SetColorTexture(1, 1, 1, 0.08)
+    frame.line = frame:CreateFontString(nil, "ARTWORK")
+    frame.line:SetAllPoints(frame)
+    frame.line:SetAlpha(0.01)
+    frame:SetScript("OnHide", function()
+        clearHoveredLine()
+    end)
+    frame:SetScript("OnHyperlinkLeave", function(self)
+        self:Hide()
+    end)
+    linkProxy = frame
+    return frame
+end
+
+local function copyHoveredLine(frame, display, region, text)
+    text = string.gsub(text, "|H(B?N?player):([^:]+):(-%d+)|h", "|H%1:%2:0|h")
+    local line = frame.line
+    line:SetTextColor(region:GetTextColor())
+    line:SetFontObject(region:GetFontObject() or ChatFontNormal)
+    local font, size, flags = region:GetFont()
+    if font then
+        line:SetFont(font, size, flags or "")
+    end
+    line:SetJustifyH(region:GetJustifyH())
+    line:SetJustifyV(region:GetJustifyV())
+    if region.GetSpacing and line.SetSpacing then
+        line:SetSpacing(region:GetSpacing())
+    end
+    if region.CanWordWrap and line.SetWordWrap then
+        line:SetWordWrap(region:CanWordWrap())
+    end
+    if region.CanNonSpaceWrap and line.SetNonSpaceWrap then
+        line:SetNonSpaceWrap(region:CanNonSpaceWrap())
+    end
+    if region.CanIndentedWordWrap and line.SetIndentedWordWrap then
+        line:SetIndentedWordWrap(region:CanIndentedWordWrap())
+    end
+    if region.GetTextScale and line.SetTextScale then
+        line:SetTextScale(region:GetTextScale())
+    end
+    line:SetText(text)
+    frame:SetParent(display)
+    frame:SetFrameStrata(display:GetFrameStrata())
+    frame:SetFrameLevel(display:GetFrameLevel() + 50)
+    frame:ClearAllPoints()
+    frame:SetAllPoints(region)
+end
+
+local function showLinkProxy()
+    if not linkProxyWanted() then
+        hideLinkProxy()
+        return
+    end
+    local frame = getLinkProxy()
+    if not frame then
+        return
+    end
+    if pcall(copyHoveredLine, frame, hoveredLine.display, hoveredLine.region, hoveredLine.text) then
+        frame:Show()
+    else
+        frame:Hide()
+    end
+end
+
+local function onPlayerLinkEnter(display, link, region)
+    if not isSecret(link) and type(link) == "string"
+        and (string.match(link, "^player:") or string.match(link, "^BNplayer:"))
+        and type(region) == "table" and region.GetText then
+        local lineText = region:GetText()
+        if not isSecret(lineText) and type(lineText) == "string" then
+            hoveredLine.display, hoveredLine.region, hoveredLine.text = display, region, lineText
+            showLinkProxy()
+            return true
+        end
+    end
+    clearHoveredLine()
+    hideLinkProxy()
+    return false
+end
+
+local function onPlayerLinkLeave()
+    if linkProxy and linkProxy:IsShown() and linkProxy:IsMouseOver() then
+        return
+    end
+    clearHoveredLine()
+    hideLinkProxy()
+end
+
+local linkProxyWatcher = CreateFrame("Frame")
+if linkProxyWatcher and linkProxyWatcher.RegisterEvent then
+    linkProxyWatcher:RegisterEvent("MODIFIER_STATE_CHANGED")
+    linkProxyWatcher:SetScript("OnEvent", showLinkProxy)
+end
+
+local function formatPlayerLink(c, line, who)
+    if not c or c.demo or not who or who == "" or line.me or line.notice then
+        return who
+    end
+    if c.bn then
+        if type(c.bn) == "number" and not string.find(who, "[|:]") then
+            return "|HBNplayer:" .. who .. ":" .. tostring(c.bn) .. ":0|h" .. who .. "|h"
+        end
+        return who
+    end
+    local target
+    if c.group and type(line.sender) == "string" and line.sender ~= "" then
+        target = line.sender
+    else
+        target = ns.FriendName(c) or c.name
+    end
+    if type(target) == "string" and target ~= "" and not string.find(target, "[|:]") then
+        return "|Hplayer:" .. target .. ":0|h" .. who .. "|h"
+    end
+    return who
 end
 
 function ns.Thread.New(parent, underBar, bare)
@@ -311,26 +606,149 @@ function ns.Thread.New(parent, underBar, bare)
     input:SetAutoFocus(false)
     input:SetHeight(22)
     input:SetPoint("BOTTOMLEFT", host, "BOTTOMLEFT", 8, 8)
-    input:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", -34, 8)
-    input:SetMaxLetters(255)
+    input:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", -60, 8)
+    input:SetMaxLetters(800)
+    activeInputs[#activeInputs + 1] = input
+    installLinkHook()
+
+    -- Inline dimmed ghost text for Tab autocomplete + hidden width measurer.
+    local measure = input:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    measure:SetPoint("LEFT", input, "LEFT", 0, 0)
+    measure:Hide()
+    local ghost = input:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    ghost:SetPoint("LEFT", input, "LEFT", 8, 0)
+    ghost:SetJustifyH("LEFT")
+    ghost:SetTextColor(0.65, 0.72, 0.76, 0.45)
+    ghost:Hide()
+    local ghostSuffix = nil
+
+    local charCount = host:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    charCount:SetPoint("BOTTOMRIGHT", input, "TOPRIGHT", -2, 2)
+    charCount:SetTextColor(0.62, 0.68, 0.72, 0.9)
+    charCount:Hide()
+
+    local function syncGhostFont()
+        if input.GetFont then
+            local ok, f, s, fl = pcall(input.GetFont, input)
+            if ok and f and s then
+                if measure.SetFont then pcall(measure.SetFont, measure, f, s, fl) end
+                if ghost.SetFont then pcall(ghost.SetFont, ghost, f, s, fl) end
+            end
+        end
+    end
+
+    local function clearGhost()
+        ghostSuffix = nil
+        ghost:SetText("")
+        ghost:Hide()
+    end
+
+    local function updateGhost()
+        local txt = input:GetText() or ""
+        if #txt > 200 then
+            charCount:SetText(tostring(#txt) .. " / 800")
+            if #txt > 255 then
+                charCount:SetTextColor(0.95, 0.75, 0.35, 0.95)
+            else
+                charCount:SetTextColor(0.62, 0.68, 0.72, 0.9)
+            end
+            charCount:Show()
+        else
+            charCount:Hide()
+        end
+        if not (ns.Complete and ns.Complete.Suggest) or ns.Setting("autocomplete") == false then
+            clearGhost()
+            return
+        end
+        local pos = input.GetCursorPosition and input:GetCursorPosition() or #txt
+        if pos ~= #txt or #txt < 2 then
+            clearGhost()
+            return
+        end
+        local suffix = ns.Complete.Suggest(txt)
+        if not suffix or suffix == "" then
+            clearGhost()
+            return
+        end
+        syncGhostFont()
+        measure:SetText(txt)
+        local w = measure.GetStringWidth and measure:GetStringWidth() or 0
+        local maxW = (input.GetWidth and input:GetWidth() or 200) - 16
+        if w + 12 >= maxW then
+            clearGhost()
+            return
+        end
+        ghostSuffix = suffix
+        ghost:ClearAllPoints()
+        ghost:SetPoint("LEFT", input, "LEFT", 8 + w, 0)
+        ghost:SetPoint("RIGHT", input, "RIGHT", -6, 0)
+        ghost:SetText(suffix)
+        ghost:Show()
+    end
+
     input:SetScript("OnEnterPressed", function(self)
         local c = thread.key and ns.Get(thread.key)
         if c and ns.Send(c, self:GetText() or "") then
             if ns.Peer and ns.Peer.NotifyTyping then
                 ns.Peer.NotifyTyping(c, false)
             end
+            if ns.SetDraft then
+                ns.SetDraft(c.key, "")
+            end
+            clearGhost()
             self:SetText("")
         end
     end)
+    input:SetScript("OnTabPressed", function(self)
+        if ghostSuffix and ghostSuffix ~= "" then
+            local nextText = (self:GetText() or "") .. ghostSuffix
+            clearGhost()
+            self:SetText(nextText)
+            if self.SetCursorPosition then
+                self:SetCursorPosition(#nextText)
+            end
+            if thread.key and ns.SetDraft then
+                ns.SetDraft(thread.key, nextText)
+            end
+        end
+    end)
     input:SetScript("OnTextChanged", function(self, userInput)
+        updateGhost()
         if not userInput then return end
+        local txt = self:GetText() or ""
+        if thread.key and ns.SetDraft then
+            ns.SetDraft(thread.key, txt)
+        end
         local c = thread.key and ns.Get(thread.key)
         if c and ns.Peer and ns.Peer.NotifyTyping then
-            local txt = self:GetText()
-            ns.Peer.NotifyTyping(c, type(txt) == "string" and txt ~= "")
+            ns.Peer.NotifyTyping(c, txt ~= "")
+        end
+    end)
+    input.wwSaveDraft = function(self)
+        local txt = self:GetText() or ""
+        if thread.key and ns.SetDraft then
+            ns.SetDraft(thread.key, txt)
+        end
+    end
+    input:SetScript("OnCursorChanged", function()
+        updateGhost()
+    end)
+    input:SetScript("OnEditFocusGained", function(self)
+        lastFocusedInput = self
+        lastFocusLostAt = nil
+    end)
+    input:SetScript("OnEditFocusLost", function(self)
+        clearGhost()
+        if lastFocusedInput == self then
+            lastFocusLostAt = type(GetTime) == "function" and GetTime() or nil
         end
     end)
     input:SetScript("OnEscapePressed", function(self)
+        clearGhost()
+        if lastFocusedInput == self then
+            lastFocusedInput = nil
+            lastFocusLostAt = nil
+        end
         if thread.emojiCatch then
             if thread.emojiCatch.wwDismiss then
                 thread.emojiCatch.wwDismiss()
@@ -341,6 +759,51 @@ function ns.Thread.New(parent, underBar, bare)
         self:ClearFocus()
     end)
     ns.TrackEdit(input)
+
+    local quickBtn = CreateFrame("Button", nil, host)
+    quickBtn:SetSize(22, 22)
+    quickBtn:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", -34, 8)
+    quickBtn:Hide()
+    local quickLabel = quickBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    quickLabel:SetPoint("CENTER")
+    quickLabel:SetText("+")
+    quickLabel:SetTextColor(0.90, 0.75, 0.44, 1)
+    quickBtn:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(ns.L("Quick replies"), 1, 1, 1, 1, true)
+        GameTooltip:SetFrameStrata("TOOLTIP")
+        GameTooltip:Show()
+    end)
+    quickBtn:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
+    quickBtn:SetScript("OnClick", function(self)
+        local c = thread.key and ns.Get(thread.key)
+        if not c or not MenuUtil or not MenuUtil.CreateContextMenu then return end
+        local list = ns.QuickReplies and ns.QuickReplies() or {}
+        MenuUtil.CreateContextMenu(self, function(_, root)
+            root:CreateTitle(ns.L("Quick replies"))
+            for i = 1, #list do
+                local snippet = list[i]
+                root:CreateButton(snippet, function()
+                    if IsShiftKeyDown and IsShiftKeyDown() then
+                        input:SetText(snippet)
+                        input:SetFocus()
+                    else
+                        ns.Send(c, snippet)
+                    end
+                end)
+            end
+        end)
+    end)
+    thread.quickBtn = quickBtn
+    -- Settings toggle: show or hide the + button in an open conversation right away.
+    ns.OnChange(function(_, what)
+        if what == "settings" and thread.input and thread.input:IsShown() then
+            quickBtn:SetShown(ns.Setting("quickRepliesOn") ~= false)
+        end
+    end)
+    thread.clearGhost = clearGhost
 
     local emojiBtn = CreateFrame("Button", nil, host)
     emojiBtn:SetSize(22, 22)
@@ -484,6 +947,10 @@ function ns.Thread.New(parent, underBar, bare)
         showEmoji()
     end)
     host:SetScript("OnHide", function()
+        if lastFocusedInput == input then
+            lastFocusedInput = nil
+            lastFocusLostAt = nil
+        end
         dropEmoji()
     end)
     thread.emojiBtn = emojiBtn
@@ -559,14 +1026,27 @@ function ns.Thread.New(parent, underBar, bare)
     end
     thread.reactPop = reactPop
 
-    -- Only our own web-address and peer-reaction links exist in this log (incoming pipes are escaped),
-    -- so nothing else is passed to SetItemRef.
-    log:SetScript("OnHyperlinkEnter", function(self, link)
+    -- Handle player links (via untainted proxy), peer-reaction links, safe WoW game hyperlinks, and web-address links.
+    log:SetScript("OnHyperlinkEnter", function(self, link, _, region)
+        if onPlayerLinkEnter(self, link, region) then
+            return
+        end
         if type(link) == "string" and string.sub(link, 1, 18) == "whisperwell:react:" then
             GameTooltip:SetOwner(self, "ANCHOR_CURSOR")
             GameTooltip:SetText(ns.L("Click to react."), 1, 1, 1, 1, true)
             GameTooltip:SetFrameStrata("TOOLTIP")
             GameTooltip:Show()
+            return
+        end
+        if ns.IsGameLink and ns.IsGameLink(link) then
+            GameTooltip:SetOwner(self, "ANCHOR_CURSOR")
+            GameTooltip:SetFrameStrata("TOOLTIP")
+            local ok = pcall(GameTooltip.SetHyperlink, GameTooltip, link)
+            if ok then
+                GameTooltip:Show()
+            else
+                GameTooltip:Hide()
+            end
             return
         end
         if not ns.LinkUrl(link) then
@@ -584,9 +1064,10 @@ function ns.Thread.New(parent, underBar, bare)
         GameTooltip:Show()
     end)
     log:SetScript("OnHyperlinkLeave", function()
+        onPlayerLinkLeave()
         GameTooltip:Hide()
     end)
-    log:SetScript("OnHyperlinkClick", function(_, link)
+    log:SetScript("OnHyperlinkClick", function(_, link, text, button)
         if type(link) == "string" and string.sub(link, 1, 18) == "whisperwell:react:" then
             local seq = tonumber(string.sub(link, 19))
             if seq then
@@ -601,6 +1082,12 @@ function ns.Thread.New(parent, underBar, bare)
                     reactPop:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
                 end
                 reactPop:Show()
+            end
+            return
+        end
+        if ns.IsGameLink and ns.IsGameLink(link) then
+            if type(SetItemRef) == "function" then
+                pcall(SetItemRef, link, text, button)
             end
             return
         end
@@ -624,6 +1111,12 @@ function ns.Thread.New(parent, underBar, bare)
 
     function thread:SetKey(key)
         self.key = key
+        if self.clearGhost then
+            self.clearGhost()
+        end
+        if self.input and ns.GetDraft then
+            self.input:SetText(key and ns.GetDraft(key) or "")
+        end
         local c = key and ns.Get(key)
         if c then
             ns.Read(c)
@@ -692,7 +1185,10 @@ function ns.Thread.New(parent, underBar, bare)
         self.header:SetShown(not self.bare)
         self.header:SetHeight(self.bare and 1 or (ns.Setting("look") == "compact" and 22 or 28))
         self.input:SetPoint("BOTTOMLEFT", self.host, "BOTTOMLEFT", pad, pad)
-        self.input:SetPoint("BOTTOMRIGHT", self.host, "BOTTOMRIGHT", -(pad + 26), pad)
+        self.input:SetPoint("BOTTOMRIGHT", self.host, "BOTTOMRIGHT", -(pad + 52), pad)
+        if self.quickBtn then
+            self.quickBtn:SetPoint("BOTTOMRIGHT", self.host, "BOTTOMRIGHT", -(pad + 26), pad)
+        end
         self.emojiBtn:SetPoint("BOTTOMRIGHT", self.host, "BOTTOMRIGHT", -pad, pad)
         if self.bare then
             self.log:SetPoint("TOPLEFT", self.host, "TOPLEFT", pad, -4)
@@ -709,6 +1205,9 @@ function ns.Thread.New(parent, underBar, bare)
         self.log:SetFrameLevel(baseLevel + 4)
         if self.input and self.input.SetFrameLevel then
             self.input:SetFrameLevel(baseLevel + 4)
+        end
+        if self.quickBtn and self.quickBtn.SetFrameLevel then
+            self.quickBtn:SetFrameLevel(baseLevel + 4)
         end
         if self.emojiBtn and self.emojiBtn.SetFrameLevel then
             self.emojiBtn:SetFrameLevel(baseLevel + 4)
@@ -733,6 +1232,7 @@ function ns.Thread.New(parent, underBar, bare)
             self:RefreshStatus(nil, false, nil)
             self.empty:Show()
             self.input:Hide()
+            if self.quickBtn then self.quickBtn:Hide() end
             self.emojiBtn:Hide()
             if self.emojiCatch.wwDrop then
                 self.emojiCatch.wwDrop()
@@ -742,6 +1242,7 @@ function ns.Thread.New(parent, underBar, bare)
             return
         end
         self.input:Show()
+        if self.quickBtn then self.quickBtn:SetShown(ns.Setting("quickRepliesOn") ~= false) end
         self.emojiBtn:Show()
         self.empty:Hide()
         local linked = ns.Peer and ns.Peer.IsLinked(c) and true or false
@@ -828,6 +1329,7 @@ function ns.Thread.New(parent, underBar, bare)
         local lookSetting = ns.Setting("look") or ""
         local clockSetting = ns.Setting("clock") or "24"
         local sizeSetting = ns.Setting("messageSize") or 12
+        local emojiSizeSetting = ns.SingleEmojiSize and ns.SingleEmojiSize() or 28
         local outlineSetting = ns.Setting("outline") or ""
         local myHex = ns.Peer and ns.Peer.CleanHex(ns.Setting("peerColor") or "") or ""
         local peerHex = peerInfo and peerInfo.color or ""
@@ -844,6 +1346,7 @@ function ns.Thread.New(parent, underBar, bare)
             and self.renderedLook == lookSetting
             and self.renderedClock == clockSetting
             and self.renderedSize == sizeSetting
+            and self.renderedEmojiSize == emojiSizeSetting
             and self.renderedOutline == outlineSetting
             and self.renderedMaxLines == cap
             and self.renderedMyHex == myHex
@@ -866,6 +1369,7 @@ function ns.Thread.New(parent, underBar, bare)
         self.renderedLook = lookSetting
         self.renderedClock = clockSetting
         self.renderedSize = sizeSetting
+        self.renderedEmojiSize = emojiSizeSetting
         self.renderedOutline = outlineSetting
         self.renderedMaxLines = cap
         self.renderedMyHex = myHex
@@ -894,8 +1398,19 @@ function ns.Thread.New(parent, underBar, bare)
         if #c.msgs > cap then
             startAt = #c.msgs - cap + 1
         end
+        local prevDay = nil
         for i = startAt, #c.msgs do
             local line = c.msgs[i]
+            if type(line.t) == "number" and type(date) == "function" then
+                local day = date("%Y-%m-%d", line.t)
+                if day ~= prevDay then
+                    prevDay = day
+                    local lbl = dateLabel(line.t)
+                    if lbl then
+                        self.log:AddMessage("|cff6e7c85--- " .. lbl .. " ---|r")
+                    end
+                end
+            end
             local nr, ng, nb
             local lr, lg, lb
             if line.hist or line.notice then
@@ -942,9 +1457,10 @@ function ns.Thread.New(parent, underBar, bare)
                     end
                 end
             end
+            local whoText = formatPlayerLink(c, line, who)
             self.log:AddMessage(when .. string.format(
                 "|cff%s%s|r |cff%s%s|r%s",
-                ns.Hex(nr, ng, nb), who, bodyHex, body, tail
+                ns.Hex(nr, ng, nb), whoText, bodyHex, body, tail
             ))
         end
         if scroll then

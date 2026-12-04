@@ -6,10 +6,9 @@
 
 <p align="center"><strong>Whispers, next to the chat.</strong></p>
 
-<p align="center">Version 1.2.3 (Beta)</p>
+<p align="center">Version 1.3.0</p>
 
-> **v1.2 Beta — Testers & Feedback Wanted!**
-> User-to-user **Peer Link** and **Whisperwell-only group chats** (with offline message relay) are brand new and in early beta. If you and a friend try them out, feedback and bug reports are very much appreciated — use `/ww debug` and open a [GitHub issue](https://github.com/Co2Noss/Whisperwell/issues) or join our [Discord](https://discord.gg/wyGwzUSb6k)!
+> **v1.3.0 — Major Update.** Autocomplete, Quick Replies, long whispers, shift-click linking, and more. **Peer Link** and **Whisperwell-only group chats** are still in beta. If you and a friend try them out, feedback is appreciated: use `/ww debug` and open a [GitHub issue](https://github.com/Co2Noss/Whisperwell/issues) or join our [Discord](https://discord.gg/wyGwzUSb6k)!
 
 <p align="center">
   A side strip and a whisper window for EllesmereUI on retail World of Warcraft and WoW Forever.<br>
@@ -19,9 +18,21 @@
 <p align="center">
   <a href="https://github.com/Co2Noss/Whisperwell"><img src="https://img.shields.io/github/stars/Co2Noss/Whisperwell?style=for-the-badge&label=GitHub%20Stars%20%E2%AD%90&logo=github&color=yellow" alt="GitHub Stars"></a>
   <a href="https://www.curseforge.com/wow/addons/whisperwell"><img src="https://cf.way2muchnoise.eu/full_1840958_Downloads.svg?badge_style=for_the_badge" alt="CurseForge Downloads"></a>
-  <a href="https://github.com/Co2Noss/Whisperwell/releases"><img src="https://img.shields.io/badge/version-1.2.3-0cd29f?style=for-the-badge" alt="Version 1.2.3"></a>
+  <a href="https://github.com/Co2Noss/Whisperwell/releases"><img src="https://img.shields.io/badge/version-1.3.0-0cd29f?style=for-the-badge" alt="Version 1.3.0"></a>
   <a href="https://discord.gg/wyGwzUSb6k"><img src="https://img.shields.io/badge/Discord-Join%20Server-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Join Discord"></a>
 </p>
+
+## What's new in 1.3.0
+
+- **Tab autocomplete:** dimmed suggestions appear as you type common WoW words. Press Tab to complete. It learns the words you use. Manage it in Chat & Alerts.
+- **Quick Replies:** a + button beside the emoji button sends saved snippets in one click. Shift-click to edit first. Edit up to 10 in Chat & Alerts.
+- **Long whispers up to 800 characters**, split on word boundaries without breaking links.
+- **Shift-click linking:** items, spells, quests, and achievements insert into a Whisperwell reply box.
+- **Drafts & date dividers:** unsent text is kept per conversation. Today and Yesterday dividers mark each day.
+- **Window scale (75% to 150%),** a Master or SFX sound channel, and out-of-combat auto-open.
+- **Strip overflow:** Wrap, +N tile, or Scroll when tiles do not fit.
+- **Toggle keybind** in WoW's Key Bindings menu. Right-click the icon beside chat to open Settings.
+- **Fixes:** Guild Invite on Retail opens a copyable `/ginvite` box instead of an addon-blocked error. Window drag and saved positions are steadier. The mini card closes with the trash icon.
 
 ## Download
 

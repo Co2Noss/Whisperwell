@@ -258,6 +258,33 @@ local trailLine = ns.RenderLine("go to https://example.com.", true)
 check("trailing period stays outside the link", string.find(trailLine, "|Hwhisperwell:url:https://example.com|h", 1, true) ~= nil and string.find(trailLine, "|r|h.", 1, true) ~= nil)
 check("www address is linked", string.find(ns.RenderLine("www.example.com", false), "|Hwhisperwell:url:www.example.com|h", 1, true) ~= nil)
 check("plain text is not linked", string.find(ns.RenderLine("hello there", false), "|H", 1, true) == nil)
+check("single shortcode emoji renders at default 28x28 in RenderLine",
+    ns.RenderLine(":fire:", false) == "|TInterface\\AddOns\\Whisperwell\\Media\\Emoji\\fire.tga:28:28|t")
+check("single shortcode emoji with surrounding spaces renders at default 28x28 in RenderLine",
+    ns.RenderLine("  :partying:  ", true) == "|TInterface\\AddOns\\Whisperwell\\Media\\Emoji\\partying.tga:28:28|t")
+check("single emoticon renders at default 28x28 in RenderLine",
+    ns.RenderLine(":)", false) == "|TInterface\\AddOns\\Whisperwell\\Media\\Emoji\\smile.tga:28:28|t")
+check("single neutral emoticon renders at default 28x28 in RenderLine",
+    ns.RenderLine(":|", false) == "|TInterface\\AddOns\\Whisperwell\\Media\\Emoji\\neutral.tga:28:28|t")
+ns.SetSetting("singleEmojiSize", 36)
+check("singleEmojiSize setting updates RenderLine",
+    ns.RenderLine(":fire:", false) == "|TInterface\\AddOns\\Whisperwell\\Media\\Emoji\\fire.tga:36:36|t")
+ns.SetSetting("singleEmojiSize", 10)
+check("singleEmojiSize clamps minimum to 16",
+    ns.SingleEmojiSize() == 16 and ns.RenderLine(":fire:", false) == "|TInterface\\AddOns\\Whisperwell\\Media\\Emoji\\fire.tga:16:16|t")
+ns.SetSetting("singleEmojiSize", 99)
+check("singleEmojiSize clamps maximum to 48",
+    ns.SingleEmojiSize() == 48 and ns.RenderLine(":fire:", false) == "|TInterface\\AddOns\\Whisperwell\\Media\\Emoji\\fire.tga:48:48|t")
+ns.SetSetting("singleEmojiSize", 28)
+local textWithEmoji = ns.RenderLine("hello :)", false)
+check("text plus emoji stays at normal inline size in RenderLine",
+    string.find(textWithEmoji, "smile.tga:", 1, true) ~= nil and string.find(textWithEmoji, ":28:28|t", 1, true) == nil)
+local multiEmoji = ns.RenderLine(":) :)", false)
+check("multiple emojis stay at normal inline size in RenderLine",
+    string.find(multiEmoji, "smile.tga:", 1, true) ~= nil and string.find(multiEmoji, ":28:28|t", 1, true) == nil)
+local inlineEmote = ns.Emote(":)")
+check("ns.Emote stays at normal inline size for list previews",
+    string.find(inlineEmote, "smile.tga:", 1, true) ~= nil and string.find(inlineEmote, ":28:28|t", 1, true) == nil)
 check("LinkUrl reads our links", ns.LinkUrl("whisperwell:url:https://a.bc") == "https://a.bc")
 check("LinkUrl ignores item links", ns.LinkUrl("item:1234") == nil)
 check("LinkUrl ignores nil", ns.LinkUrl(nil) == nil)
@@ -343,8 +370,14 @@ local report = ns.DebugReport()
 check("DebugReport includes addon and error", string.find(report, "Whisperwell", 1, true) ~= nil and string.find(report, "probe: ", 1, true) ~= nil)
 check("DebugReport includes peer link state", string.find(report, "Peer Link: on=", 1, true) ~= nil and string.find(report, "prefix=", 1, true) ~= nil)
 check("changelog puts the current version first", ns.CHANGES[1].version == ns.VERSION and ns.CHANGES[1].current == true)
-check("changelog keeps at most four versions", #ns.CHANGES <= 4)
+check("changelog keeps the last ten versions", #ns.CHANGES == 10 and ns.CHANGES[10].version == "0.6")
 check("version falls back to the build constant without a toc value", ns.Version() == ns.VERSION)
+local savedAddOns = C_AddOns
+C_AddOns = { GetAddOnMetadata = function() return "1.2.3" end }
+check("newer build constant beats a stale toc version", ns.Version() == ns.VERSION)
+C_AddOns = { GetAddOnMetadata = function() return "@project-version@" end }
+check("placeholder toc uses the build constant", ns.Version() == ns.VERSION)
+C_AddOns = savedAddOns
 check("DebugReport includes trusted, history, and notice", string.find(report, "Trusted contacts: ", 1, true) ~= nil and string.find(report, "History: ready", 1, true) ~= nil and string.find(report, "Notice: strip=", 1, true) ~= nil)
 local debugOk, debugErr = pcall(SlashCmdList.WHISPERWELL, "debug")
 check("debug slash works without chat", debugOk == true)
@@ -543,8 +576,8 @@ do
     check("notice without a conversation creates none", ns.convos[ns.ToonKey("Stranger-Area52")] == nil)
 end
 
--- Guild invite: fires C_GuildInfo.Invite directly on retail, and opens the copyable
--- /ginvite dialog on WoW Forever without calling the protected API.
+-- Guild invite: opens the copyable /ginvite dialog on both Retail (Midnight 12.1.7+)
+-- and WoW Forever without calling the protected C_GuildInfo.Invite / GuildInvite API.
 local invitedTarget = nil
 C_GuildInfo = { Invite = function(who) invitedTarget = who end }
 GuildInvite = function(who) invitedTarget = who end
@@ -553,7 +586,7 @@ CanGuildInvite = function() return true end
 retail()
 check("guild invite allowed on retail", ns.ShowGuildInvite({ name = "Ada-Area52" }) == true)
 invitedTarget = nil
-check("guild invite fires C_GuildInfo.Invite directly on retail", ns.GuildInvite({ name = "Ada-Area52" }) == true and invitedTarget == "Ada-Area52")
+check("guild invite opens copy dialog on retail without calling protected API", ns.GuildInvite({ name = "Ada-Area52" }) == true and invitedTarget == nil)
 forever()
 check("guild invite allowed on Forever", ns.ShowGuildInvite({ name = "Ada-Area52" }) == true)
 invitedTarget = nil
@@ -571,6 +604,38 @@ if type(evHandler) == "function" then
     evHandler(ns.eventFrame, "ADDON_ACTION_BLOCKED", "Whisperwell", "CastSpell()")
     check("debug records Whisperwell ADDON_ACTION_BLOCKED", #ns.debugErrors == 2 and string.find(ns.debugErrors[2], "ADDON_ACTION_BLOCKED", 1, true) ~= nil)
 end
+ns.debugErrors = {}
+
+-- RecordLuaError captures uncaught Lua errors involving Whisperwell and deduplicates them.
+check(
+    "RecordLuaError ignores unrelated addon errors",
+    ns.RecordLuaError("Interface/AddOns/OtherAddon/Foo.lua:12: attempt to index nil", "Interface/AddOns/OtherAddon/Foo.lua:12: in function 'Bar'") == false
+        and #ns.debugErrors == 0
+)
+check(
+    "RecordLuaError records errors mentioning Whisperwell in message",
+    ns.RecordLuaError("Interface/AddOns/Whisperwell/Core.lua:99: bad argument\nsecond line", "") == true
+        and #ns.debugErrors == 1
+        and string.find(ns.debugErrors[1], "^lua: ", 1) ~= nil
+        and string.find(ns.debugErrors[1], "\n", 1, true) == nil
+)
+check(
+    "RecordLuaError records errors mentioning Whisperwell in stack trace",
+    ns.RecordLuaError(
+        "Interface/AddOns/EllesmereUI/EllesmereUI_Panel.lua:510: attempt to index local 'page' (a nil value)",
+        "Interface/AddOns/EllesmereUI/EllesmereUI_Panel.lua:510: in function 'SelectPage'\nInterface/AddOns/Whisperwell/Options.lua:42: in function 'OpenOptions'"
+    ) == true
+        and #ns.debugErrors == 2
+        and string.find(ns.debugErrors[2], "Whisperwell/Options.lua:42", 1, true) ~= nil
+)
+check(
+    "RecordLuaError deduplicates repeated identical errors",
+    ns.RecordLuaError(
+        "Interface/AddOns/EllesmereUI/EllesmereUI_Panel.lua:510: attempt to index local 'page' (a nil value)",
+        "Interface/AddOns/EllesmereUI/EllesmereUI_Panel.lua:510: in function 'SelectPage'\nInterface/AddOns/Whisperwell/Options.lua:42: in function 'OpenOptions'"
+    ) == false
+        and #ns.debugErrors == 2
+)
 ns.debugErrors = {}
 
 -- StackChrome raises solo title buttons above wwHead so they stay clickable.
@@ -1147,6 +1212,267 @@ for i = 1, #catalogs do
         end
     end
 end
+-- Phase 1 (v1.3): Tab autocomplete, drafts, quick replies, and hyperlink-safe long-whisper splitting.
+do
+    check("Complete.Suggest matches curated WoW phrase prefix", ns.Complete.Suggest("on my ") == "way")
+    check("Complete.Suggest matches curated WoW word prefix", ns.Complete.Suggest("achiev") == "ement")
+    check("Complete.Suggest ignores slash commands", ns.Complete.Suggest("/ww") == nil)
+    ns.Complete.Learn("heading to silvermoon sanctuary with my guildmates")
+    check("Complete.Learn prioritizes learned frequent words", ns.Complete.Suggest("sanct") == "uary")
+    ns.SetSetting("autocomplete", false, true)
+    check("autocomplete off disables suggestions", ns.Complete.Suggest("summ") == nil)
+    ns.SetSetting("autocomplete", true, true)
+
+    -- Learned-word management and never-suggest blocklist
+    ns.Complete.ClearLearned()
+    check("ClearLearned empties learned words", #ns.Complete.LearnedList() == 0)
+    ns.Complete.Learn("sanctuary sanctuary guildmates alpha")
+    local learned = ns.Complete.LearnedList()
+    check("LearnedList sorts by count descending then alphabetical",
+        #learned == 3 and learned[1].word == "sanctuary" and learned[1].count == 2
+        and learned[2].word == "alpha" and learned[3].word == "guildmates")
+    ns.Complete.RemoveLearned("GUILDMATES")
+    check("RemoveLearned deletes a learned word case-insensitively", #ns.Complete.LearnedList() == 2 and ns.Complete.Suggest("guildm") == nil)
+
+    check("IgnoreWord rejects short or invalid input",
+        ns.Complete.IgnoreWord("a") == false and ns.Complete.IgnoreWord("bad word!") == false)
+    check("IgnoreWord normalizes, blocks, and removes from learned vocab",
+        ns.Complete.IgnoreWord("  Sanctuary ") == true and ns.Complete.Suggest("sanct") == nil and #ns.Complete.LearnedList() == 1)
+    ns.Complete.Learn("sanctuary sanctuary")
+    check("ignored words are never re-learned", ns.Complete.Suggest("sanct") == nil and #ns.Complete.LearnedList() == 1)
+    check("IgnoreWord blocks curated WORDS",
+        ns.Complete.IgnoreWord("achievement") == true and ns.Complete.Suggest("achiev") == nil)
+    check("IgnoreWord blocks curated PHRASES by last word",
+        ns.Complete.IgnoreWord("way") == true and ns.Complete.Suggest("on my ") == "alt"
+        and ns.Complete.IgnoreWord("alt") == true and ns.Complete.Suggest("on my ") == nil)
+    local ignored = ns.Complete.IgnoredList()
+    check("IgnoredList returns alphabetically sorted blocked words",
+        #ignored == 4 and ignored[1] == "achievement" and ignored[2] == "alt" and ignored[3] == "sanctuary" and ignored[4] == "way")
+    ns.Complete.UnignoreWord("achievement")
+    ns.Complete.UnignoreWord("alt")
+    ns.Complete.UnignoreWord("way")
+    ns.Complete.UnignoreWord("sanctuary")
+    check("UnignoreWord restores suggestions",
+        #ns.Complete.IgnoredList() == 0 and ns.Complete.Suggest("achiev") == "ement" and ns.Complete.Suggest("on my ") == "way")
+    local vocabMgrOk, vocabMgrErr = pcall(ns.Complete.OpenManager)
+    if not vocabMgrOk then say(tostring(vocabMgrErr)) end
+    check("Complete.OpenManager opens cleanly", vocabMgrOk == true)
+    ns.Complete.ClearLearned()
+
+    ns.SetDraft("char:draft-area52", "half typed message")
+    check("SetDraft and GetDraft persist per-conversation drafts", ns.GetDraft("char:draft-area52") == "half typed message")
+    ns.SetDraft("char:draft-area52", "")
+    check("clearing draft removes it", ns.GetDraft("char:draft-area52") == "")
+
+    local qr = ns.QuickReplies()
+    check("QuickReplies seeds default snippets", type(qr) == "table" and #qr >= 5)
+    check("quick replies button is on by default", ns.Setting("quickRepliesOn") ~= false)
+    ns.SetQuickReplies({ "  first  ", "", "second" })
+    local qrTrim = ns.QuickReplies()
+    check("SetQuickReplies trims text and drops empty rows", #qrTrim == 2 and qrTrim[1] == "first" and qrTrim[2] == "second")
+    local qrMany = {}
+    for i = 1, 12 do qrMany[i] = "snippet " .. i end
+    ns.SetQuickReplies(qrMany)
+    check("SetQuickReplies caps the list at 10 snippets", #ns.QuickReplies() == 10)
+    ns.SetQuickReplies({})
+    check("clearing every snippet restores the defaults", #ns.QuickReplies() == #ns.DefaultQuickReplies() and #ns.DefaultQuickReplies() >= 5)
+    local qrOk, qrErr = pcall(ns.OpenQuickReplyEditor)
+    if not qrOk then say(tostring(qrErr)) end
+    check("OpenQuickReplyEditor opens cleanly", qrOk == true)
+
+    local link = "|cffa335ee|Hitem:19019::::::::70:::::|h[Thunderfury, Blessed Blade of the Windseeker]|h|r"
+    local longText = string.rep("word ", 48) .. link .. " " .. string.rep("more ", 20)
+    local chunks = ns.SplitMessage(longText, 255)
+    check("SplitMessage splits long text into multiple chunks <= 255 bytes", #chunks >= 2 and #chunks[1] <= 255 and #chunks[2] <= 255)
+    local joined = table.concat(chunks, " ")
+    check("SplitMessage never splits inside a WoW hyperlink", string.find(joined, link, 1, true) ~= nil)
+
+    check("stripOverflow defaults to wrap", ns.Setting("stripOverflow") == "wrap")
+    local pw = ns.Side.LayoutPlan(9, 4, "wrap", 0)
+    check("Side.LayoutPlan wrap computes multiple lines", pw.lines == 3 and pw.perLine == 4 and pw.visible == 9 and pw.overflow == 0)
+    local po = ns.Side.LayoutPlan(9, 4, "overflow", 0)
+    check("Side.LayoutPlan overflow reserves one slot for +N", po.visible == 3 and po.overflow == 6 and po.lines == 1 and po.perLine == 4)
+    local ps = ns.Side.LayoutPlan(9, 4, "scroll", 10, 3)
+    check("Side.LayoutPlan scroll clamps offset and sets start", ps.scrolling == true and ps.visible == 3 and ps.maxOffset == 6 and ps.offset == 6 and ps.start == 7)
+    local pfit = ns.Side.LayoutPlan(3, 4, "overflow", 0)
+    check("Side.LayoutPlan does not overflow when all tiles fit", pfit.visible == 3 and pfit.overflow == 0 and pfit.scrolling == false and pfit.lines == 1)
+
+    -- Changelog page links and ns.OpenSettings(pageName)
+    local validPages = {
+        ["Windows"] = true,
+        ["Strip"] = true,
+        ["Chat & Alerts"] = true,
+        ["Peer Link"] = true,
+        ["Appearance"] = true,
+        ["Changes"] = true,
+    }
+    local linkedCount = 0
+    local allPagesValid = true
+    local sawTabAutoPage = false
+    for i = 1, #ns.CHANGES do
+        local feats = ns.CHANGES[i].features or {}
+        for j = 1, #feats do
+            local f = feats[j]
+            if f.page ~= nil then
+                linkedCount = linkedCount + 1
+                if not validPages[f.page] then
+                    allPagesValid = false
+                end
+                if f.title == "Tab Autocomplete" and f.page == "Chat & Alerts" then
+                    sawTabAutoPage = true
+                end
+            end
+        end
+    end
+    check("changelog features map to valid settings tabs", linkedCount >= 4 and allPagesValid and sawTabAutoPage)
+
+    local prevHost = ns.host
+    local openedPlugin, openedModule, openedPage, selectedPage
+    ns.host = {
+        OpenPlugin = function(plugin, modKey, pg)
+            openedPlugin = plugin
+            openedModule = modKey
+            openedPage = pg
+        end,
+        SelectPage = function(pg)
+            selectedPage = pg
+        end,
+    }
+    ns.OpenSettings()
+    check("OpenSettings without page opens Whisperwell plugin", openedPlugin == "Whisperwell" and openedPage == nil and selectedPage == nil)
+    ns.OpenSettings("Chat & Alerts")
+    check("OpenSettings with page targets the requested settings tab",
+        openedPlugin == "Whisperwell" and openedModule == "General" and openedPage == "Chat & Alerts" and selectedPage == nil)
+
+    -- Bubble right-click opens Settings, left-click toggles Hub
+    local bubble = _G.WhisperwellBubble
+    if bubble and bubble._scripts and bubble._scripts.OnClick then
+        openedPlugin, openedPage, selectedPage = nil, nil, nil
+        local hubToggled = 0
+        local prevToggle = ns.Hub and ns.Hub.Toggle
+        if ns.Hub then
+            ns.Hub.Toggle = function() hubToggled = hubToggled + 1 end
+        end
+        bubble._scripts.OnClick(bubble, "RightButton")
+        check("right-clicking bubble opens Settings", openedPlugin == "Whisperwell" and hubToggled == 0)
+        openedPlugin = nil
+        bubble._scripts.OnClick(bubble, "LeftButton")
+        check("left-clicking bubble toggles Hub", hubToggled == 1 and openedPlugin == nil)
+        if ns.Hub then
+            ns.Hub.Toggle = prevToggle
+        end
+    end
+    ns.host = prevHost
+end
+
+-- Game hyperlinks: valid item links survive send and render; fake links stay escaped; group wire strips pipes.
+do
+    local modernLink = "|cnIQ4:|Hitem:245769::::::::90:267::13:8:12214|h(Aln'hara Lantern |A:Professions-ChatIcon-Quality-Tier5:17:15::1|a)|h|r"
+    local legacyLink = "|cffa335ee|Hitem:19019:0:0:0|h[Thunderfury]|h|r"
+    local sentWhisper = nil
+    local prevSendChat = C_ChatInfo.SendChatMessage
+    C_ChatInfo.SendChatMessage = function(msg)
+        sentWhisper = msg
+    end
+    local target = { key = "c:linkpal-area52", name = "Linkpal-Area52", msgs = {} }
+    local ok = ns.Send(target, "check " .. modernLink)
+    C_ChatInfo.SendChatMessage = prevSendChat
+    check("ns.Send passes valid modern item link unchanged", ok == true and sentWhisper == ("check " .. modernLink))
+    check("RenderLine preserves modern item link with atlas icon",
+        ns.RenderLine("check " .. modernLink, true) == ("check " .. modernLink))
+    check("RenderLine preserves legacy hex item link",
+        ns.RenderLine("got " .. legacyLink, false) == ("got " .. legacyLink))
+    check("SplitMessage keeps modern |cn item link atomic",
+        #ns.SplitMessage(string.rep("a", 200) .. " " .. modernLink, 255) == 2
+        and ns.SplitMessage(string.rep("a", 200) .. " " .. modernLink, 255)[2] == modernLink)
+
+    -- Unsafe / fake links remain escaped
+    check("fake uncolored item link is still escaped in RenderLine",
+        ns.RenderLine("|Hitem:1|h[x]|h", true) == "||Hitem:1||h[x]||h")
+    check("fake whisperwell hyperlink is escaped",
+        string.find(ns.RenderLine("|cffa335ee|Hwhisperwell:url:https://evil.test|h[click]|h|r", true), "||Hwhisperwell:", 1, true) ~= nil)
+    check("item link with injected texture tag is escaped",
+        string.find(ns.RenderLine("|cffa335ee|Hitem:123|h[bad |TInterface\\Icons\\x:0|t]|h|r", true), "||TInterface", 1, true) ~= nil)
+
+    -- Peer/group wire transport strips pipes to plain display text while keeping link locally
+    check("StripLinks turns modern item link into plain text without pipes",
+        ns.StripLinks("check " .. modernLink) == "check (Aln'hara Lantern)")
+    check("StripLinks turns legacy item link into bracketed name",
+        ns.StripLinks(legacyLink) == "[Thunderfury]")
+
+    ns.Peer.ResetForTest()
+    ns.SetSetting("peerLink", true, true)
+    local wirePayloads = {}
+    local prevAddon = C_ChatInfo.SendAddonMessage
+    C_ChatInfo.SendAddonMessage = function(_, msg)
+        wirePayloads[#wirePayloads + 1] = msg
+    end
+    local peer = { key = "c:linkpeer-area52", name = "Linkpeer-Area52", msgs = {} }
+    ns.Peer.OnMessage("WHISPER", "Linkpeer-Area52", ns.Peer.Encode("HELLO", "1.2", "", "", ""))
+    local grp = ns.Peer.CreateGroup("Link Room", peer)
+    ns.Peer.OnMessage("WHISPER", "Linkpeer-Area52", ns.Peer.Encode("GRP_HELLO", grp.groupId, grp.secret))
+    wirePayloads = {}
+    local okGrp = ns.Send(grp, "look " .. modernLink)
+    check("group send keeps valid item link locally on sender side",
+        okGrp == true and #grp.msgs == 1 and grp.msgs[1].text == ("look " .. modernLink))
+    local decodedKind, decodedParts = ns.Peer.Decode(wirePayloads[1] or "")
+    check("group wire payload strips hyperlink to plain text with no raw codes",
+        decodedKind == "GRP_MSG" and decodedParts[6] == "look (Aln'hara Lantern)"
+        and string.find(decodedParts[6], "|H", 1, true) == nil)
+    ns.Peer.LeaveGroup(grp)
+    C_ChatInfo.SendAddonMessage = prevAddon
+    ns.Peer.ResetForTest()
+
+    -- ns.IsGameLink allowlist helper
+    check("IsGameLink accepts safe item link data",
+        ns.IsGameLink("item:245769::::::::90:267::13:8:12214") == true)
+    check("IsGameLink accepts safe spell link data",
+        ns.IsGameLink("spell:12345") == true)
+    check("IsGameLink rejects whisperwell links",
+        ns.IsGameLink("whisperwell:react:1") == false
+        and ns.IsGameLink("whisperwell:url:https://example.com") == false)
+    check("IsGameLink rejects raw uncolored |Hitem:1|h[x]|h",
+        ns.IsGameLink("|Hitem:1|h[x]|h") == false)
+    check("IsGameLink rejects plain URL",
+        ns.IsGameLink("https://example.com") == false)
+    check("IsGameLink rejects empty payload and non-strings",
+        ns.IsGameLink("item:") == false and ns.IsGameLink(nil) == false)
+
+    -- Thread log OnHyperlinkEnter and OnHyperlinkClick for game links
+    local testThread = ns.Thread.New(UIParent)
+    local onEnter = testThread and testThread.log and testThread.log:GetScript("OnHyperlinkEnter")
+    local onClick = testThread and testThread.log and testThread.log:GetScript("OnHyperlinkClick")
+    check("thread log registers hyperlink enter and click scripts",
+        type(onEnter) == "function" and type(onClick) == "function")
+    if type(onEnter) == "function" and type(onClick) == "function" then
+        local tooltipLink = nil
+        local prevSetHyperlink = GameTooltip.SetHyperlink
+        GameTooltip.SetHyperlink = function(_, link)
+            tooltipLink = link
+        end
+        onEnter(testThread.log, "item:19019:0:0:0")
+        check("OnHyperlinkEnter calls GameTooltip:SetHyperlink for safe item link",
+            tooltipLink == "item:19019:0:0:0")
+        tooltipLink = nil
+        onEnter(testThread.log, "|Hitem:1|h[x]|h")
+        check("OnHyperlinkEnter ignores unsafe link", tooltipLink == nil)
+        GameTooltip.SetHyperlink = prevSetHyperlink
+
+        local refLink, refText, refBtn
+        local prevSetItemRef = _G.SetItemRef
+        _G.SetItemRef = function(link, text, button)
+            refLink, refText, refBtn = link, text, button
+        end
+        onClick(testThread.log, "item:19019:0:0:0", legacyLink, "LeftButton")
+        check("OnHyperlinkClick calls SetItemRef with link, text, and button for safe item link",
+            refLink == "item:19019:0:0:0" and refText == legacyLink and refBtn == "LeftButton")
+        refLink, refText, refBtn = nil, nil, nil
+        onClick(testThread.log, "whisperwell:url:https://example.com", "[https://example.com]", "LeftButton")
+        check("OnHyperlinkClick does not call SetItemRef for non-game links", refLink == nil)
+        _G.SetItemRef = prevSetItemRef
+    end
+end
+
 check("every translated call is in all ten catalogs", gaps == 0)
 
 say(passed .. " passed, " .. failed .. " failed")

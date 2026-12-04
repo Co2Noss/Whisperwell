@@ -8,7 +8,7 @@ local picked
 local confirmClear = 0
 local unreadOnly = false
 local solos = {}
-local titleSolo
+local titleSolo, placeSolo
 local LOGO = "Interface\\AddOns\\Whisperwell\\Media\\logo-ui.png"
 local nextBand = 40
 local topWin
@@ -197,6 +197,113 @@ local function watchClicks(win, node)
     end
 end
 
+local function frameCenter(win)
+    local cx, cy = win:GetCenter()
+    local ux, uy = UIParent:GetCenter()
+    local s, u = win:GetEffectiveScale(), UIParent:GetEffectiveScale()
+    if not cx or not ux or not s or not u or u <= 0 then
+        return nil
+    end
+    return cx * s / u - ux, cy * s / u - uy
+end
+
+local function restoreCenter(win, x, y)
+    if type(x) ~= "number" or type(y) ~= "number" then
+        return
+    end
+    local s = win.GetEffectiveScale and win:GetEffectiveScale()
+    local u = UIParent.GetEffectiveScale and UIParent:GetEffectiveScale()
+    win:ClearAllPoints()
+    if s and u and s > 0 and u > 0 then
+        win:SetPoint("CENTER", UIParent, "CENTER", x * u / s, y * u / s)
+    else
+        win:SetPoint("CENTER", UIParent, "CENTER", x, y)
+    end
+end
+
+local function stopWindowDrag(win)
+    local state = win and win.wwDragState
+    if not state then return end
+    win.wwDragState = nil
+    if win.wwDragDriver then
+        win.wwDragDriver:SetScript("OnUpdate", nil)
+    end
+    if state.onStop then
+        state.onStop()
+    end
+end
+
+local function startWindowDrag(win, onStop)
+    if not win or InCombatLockdown() then return end
+    if win.wwDragState then
+        stopWindowDrag(win)
+    end
+    local cx, cy = win:GetCenter()
+    local ux, uy = UIParent:GetCenter()
+    local s, u = win:GetEffectiveScale(), UIParent:GetEffectiveScale()
+    if not cx or not cy or not ux or not uy or not s or not u or s <= 0 or u <= 0 then
+        return
+    end
+    local mx, my = GetCursorPosition()
+    if type(mx) ~= "number" or type(my) ~= "number" then
+        return
+    end
+    -- Track in UIParent coordinate space so non-100% scale never causes StartMoving jumps.
+    local wx, wy = cx * s / u, cy * s / u
+    local offX = wx - (mx / u)
+    local offY = wy - (my / u)
+    local driver = win.wwDragDriver
+    if not driver then
+        driver = CreateFrame("Frame", nil, win)
+        driver.wwNoClick = true
+        win.wwDragDriver = driver
+    end
+    local state = {
+        onStop = onStop,
+    }
+    win.wwDragState = state
+    driver:SetScript("OnUpdate", function()
+        if win.wwDragState ~= state then
+            driver:SetScript("OnUpdate", nil)
+            return
+        end
+        if InCombatLockdown() or not win:IsShown()
+            or (type(IsMouseButtonDown) == "function" and not IsMouseButtonDown("LeftButton")) then
+            stopWindowDrag(win)
+            return
+        end
+        local curS, curU = win:GetEffectiveScale(), UIParent:GetEffectiveScale()
+        local curUx, curUy = UIParent:GetCenter()
+        if not curS or not curU or curS <= 0 or curU <= 0 or not curUx or not curUy then
+            return
+        end
+        local nx, ny = GetCursorPosition()
+        if type(nx) ~= "number" or type(ny) ~= "number" then
+            return
+        end
+        local tx = nx / curU + offX
+        local ty = ny / curU + offY
+        local uiW, uiH = UIParent:GetWidth(), UIParent:GetHeight()
+        local winW, winH = win:GetWidth(), win:GetHeight()
+        if type(uiW) == "number" and type(uiH) == "number" and uiW > 0 and uiH > 0
+            and type(winW) == "number" and type(winH) == "number" then
+            local hw = (winW * curS / curU) * 0.5
+            local hh = (winH * curS / curU) * 0.5
+            if hw * 2 <= uiW then
+                if tx < hw then tx = hw elseif tx > uiW - hw then tx = uiW - hw end
+            else
+                tx = uiW * 0.5
+            end
+            if hh * 2 <= uiH then
+                if ty < hh then ty = hh elseif ty > uiH - hh then ty = uiH - hh end
+            else
+                ty = uiH * 0.5
+            end
+        end
+        restoreCenter(win, tx - curUx, ty - curUy)
+    end)
+end
+
 local function wireBodyDrag(win, nodes, onStop)
     for i = 1, #nodes do
         local node = nodes[i]
@@ -205,17 +312,12 @@ local function wireBodyDrag(win, nodes, onStop)
                 node:EnableMouse(true)
             end
             node:RegisterForDrag("LeftButton")
-            local moving = false
             node:HookScript("OnDragStart", function()
                 if not ns.Setting("dragAnywhere") or InCombatLockdown() then return end
-                moving = true
-                win:StartMoving()
+                startWindowDrag(win, onStop)
             end)
             node:HookScript("OnDragStop", function()
-                if not moving then return end
-                moving = false
-                win:StopMovingOrSizing()
-                if onStop then onStop() end
+                stopWindowDrag(win)
             end)
         end
     end
@@ -242,36 +344,15 @@ local function listWidth(windowW)
     return lw
 end
 
-local function pinTopLeft(frame)
-    local u = UIParent:GetEffectiveScale()
-    local s = frame:GetEffectiveScale()
-    local left, top = frame:GetLeft(), frame:GetTop()
-    if not u or u <= 0 or not s or not left or not top then
+local function pinTopLeft(win)
+    local s = win:GetEffectiveScale()
+    local left, top = win:GetLeft(), win:GetTop()
+    if not s or s <= 0 or not left or not top then
         return nil
     end
-    left = left * s / u
-    top = top * s / u
-    frame:ClearAllPoints()
-    frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+    win:ClearAllPoints()
+    win:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
     return left, top
-end
-
-local function frameCenter(frame)
-    local cx, cy = frame:GetCenter()
-    local ux, uy = UIParent:GetCenter()
-    local s, u = frame:GetEffectiveScale(), UIParent:GetEffectiveScale()
-    if not cx or not ux or not s or not u or u <= 0 then
-        return nil
-    end
-    return cx * s / u - ux, cy * s / u - uy
-end
-
-local function restoreCenter(frame, x, y)
-    if not x or not y then
-        return
-    end
-    frame:ClearAllPoints()
-    frame:SetPoint("CENTER", UIParent, "CENTER", x, y)
 end
 
 local function dressGrip(parent, minW, minH, maxW, maxH, onSize, onDone)
@@ -298,10 +379,10 @@ local function dressGrip(parent, minW, minH, maxW, maxH, onSize, onDone)
         local left, top = pinTopLeft(parent)
         if not left then return end
         self:SetScript("OnUpdate", function()
-            local u = UIParent:GetEffectiveScale()
-            if not u or u <= 0 then return end
+            local s = parent:GetEffectiveScale()
+            if not s or s <= 0 then return end
             local x, y = GetCursorPosition()
-            x, y = x / u, y / u
+            x, y = x / s, y / s
             local w = x - left
             local h = top - y
             if w < minW then w = minW end
@@ -454,24 +535,21 @@ local function makeRow(parent)
 end
 
 local function place()
-    if not frame then return end
-    frame:ClearAllPoints()
+    if not frame or frame.wwDragState then return end
     local x, y = ns.Setting("hubX"), ns.Setting("hubY")
     if type(x) == "number" and type(y) == "number" then
-        frame:SetPoint("CENTER", UIParent, "CENTER", x, y)
+        restoreCenter(frame, x, y)
     else
-        frame:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
+        restoreCenter(frame, 0, 40)
     end
 end
 
 local function saveSpot()
     if not frame then return end
-    local cx, cy = frame:GetCenter()
-    local ux, uy = UIParent:GetCenter()
-    local s, u = frame:GetEffectiveScale(), UIParent:GetEffectiveScale()
-    if not cx or not ux or not s or not u or u <= 0 then return end
-    ns.SetSetting("hubX", cx * s / u - ux, true)
-    ns.SetSetting("hubY", cy * s / u - uy, true)
+    local x, y = frameCenter(frame)
+    if not x or not y then return end
+    ns.SetSetting("hubX", x, true)
+    ns.SetSetting("hubY", y, true)
 end
 
 local function build()
@@ -518,12 +596,10 @@ local function build()
     drag:SetHeight(28)
     drag:RegisterForDrag("LeftButton")
     drag:SetScript("OnDragStart", function()
-        if InCombatLockdown() then return end
-        frame:StartMoving()
+        startWindowDrag(frame, saveSpot)
     end)
     drag:SetScript("OnDragStop", function()
-        frame:StopMovingOrSizing()
-        saveSpot()
+        stopWindowDrag(frame)
     end)
 
     local left = CreateFrame("Frame", nil, frame)
@@ -706,7 +782,7 @@ local function build()
         if InCombatLockdown() then return end
         GameTooltip:Hide()
         self:SetScript("OnUpdate", function()
-            local scale = UIParent:GetEffectiveScale()
+            local scale = frame:GetEffectiveScale()
             if not scale or scale <= 0 then return end
             local x = GetCursorPosition()
             x = x / scale
@@ -765,6 +841,7 @@ local function build()
         ns.Hub.SyncEscape()
     end)
     frame:HookScript("OnHide", function(self)
+        stopWindowDrag(self)
         self.wwClosing = nil
         ns.Hub.SyncEscape()
     end)
@@ -837,7 +914,9 @@ local function fitList()
 end
 
 function ns.Hub.Apply()
+    local sc = clamp(ns.Setting("windowScale"), 75, 150, 100) / 100
     if frame then
+        if frame.SetScale then frame:SetScale(sc) end
         local w = clamp(ns.Setting("hubW"), 480, 1200, 640)
         local h = clamp(ns.Setting("hubH"), 320, 900, 440)
         frame:SetSize(w, h)
@@ -856,8 +935,12 @@ function ns.Hub.Apply()
     local sw = clamp(ns.Setting("soloW"), 240, 700, 340)
     local sh = clamp(ns.Setting("soloH"), 220, 800, 380)
     for _, solo in pairs(solos) do
+        if solo.frame.SetScale then solo.frame:SetScale(sc) end
         solo.frame:SetSize(sw, sh)
         titleSolo(solo)
+        if solo.frame:IsShown() and not solo.frame.wwDragState then
+            placeSolo(solo)
+        end
     end
 end
 
@@ -1031,6 +1114,12 @@ local function ensureSolo(key)
     local copyI = soloIcon("copy.tga", "Copy conversation", function(c)
         ns.CopyConversation(c)
     end)
+    local function saveSoloSpot()
+        local x, y = frameCenter(win)
+        if not x or not y then return end
+        local spots = soloPosTable()
+        spots[key] = { x = x, y = y }
+    end
     -- Stop left of the action icons so dragging never steals their hovers or clicks.
     local drag = CreateFrame("Button", nil, win)
     drag:SetPoint("TOPLEFT", 0, 0)
@@ -1038,17 +1127,10 @@ local function ensureSolo(key)
     drag:SetHeight(28)
     drag:RegisterForDrag("LeftButton")
     drag:SetScript("OnDragStart", function()
-        if InCombatLockdown() then return end
-        win:StartMoving()
+        startWindowDrag(win, saveSoloSpot)
     end)
     drag:SetScript("OnDragStop", function()
-        win:StopMovingOrSizing()
-        local cx, cy = win:GetCenter()
-        local ux, uy = UIParent:GetCenter()
-        local s, u = win:GetEffectiveScale(), UIParent:GetEffectiveScale()
-        if not cx or not ux or not s or not u or u <= 0 then return end
-        local spots = soloPosTable()
-        spots[key] = { x = cx * s / u - ux, y = cy * s / u - uy }
+        stopWindowDrag(win)
     end)
     win.wwTitleButtons = { close, clearB, historyB, pinB, whoI, guildI, inviteI, copyI }
     local body = CreateFrame("Frame", nil, win)
@@ -1100,14 +1182,7 @@ local function ensureSolo(key)
         end
     end
     watchClicks(win, win)
-    wireBodyDrag(win, { win, body, solo.thread.host, solo.thread.log }, function()
-        local cx, cy = win:GetCenter()
-        local ux, uy = UIParent:GetCenter()
-        local s, u = win:GetEffectiveScale(), UIParent:GetEffectiveScale()
-        if not cx or not ux or not s or not u or u <= 0 then return end
-        local spots = soloPosTable()
-        spots[key] = { x = cx * s / u - ux, y = cy * s / u - uy }
-    end)
+    wireBodyDrag(win, { win, body, solo.thread.host, solo.thread.log }, saveSoloSpot)
     win:HookScript("OnShow", function(self)
         self.wwClosing = nil
         raiseWindow(self)
@@ -1118,6 +1193,7 @@ local function ensureSolo(key)
         ns.Hub.SyncEscape()
     end)
     win:HookScript("OnHide", function(self)
+        stopWindowDrag(self)
         self.wwClosing = nil
         ns.Hub.SyncEscape()
     end)
@@ -1126,13 +1202,13 @@ local function ensureSolo(key)
     return solo
 end
 
-local function placeSolo(solo)
+placeSolo = function(solo)
     local win = solo.frame
-    win:ClearAllPoints()
+    if win.wwDragState then return end
     local spots = soloPosTable()
     local spot = spots[solo.key]
     if type(spot) == "table" and type(spot.x) == "number" and type(spot.y) == "number" then
-        win:SetPoint("CENTER", UIParent, "CENTER", spot.x, spot.y)
+        restoreCenter(win, spot.x, spot.y)
         return
     end
     local n = 0
@@ -1141,7 +1217,7 @@ local function placeSolo(solo)
             n = n + 1
         end
     end
-    win:SetPoint("CENTER", UIParent, "CENTER", 24 * n, 40 - 24 * n)
+    restoreCenter(win, 24 * n, 40 - 24 * n)
 end
 
 function ns.Hub.CloseSolos()

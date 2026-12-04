@@ -37,14 +37,14 @@
   <section class="hero">
     <div class="wrap hero-grid">
       <div class="hero-copy">
-        <p class="eyebrow"><span class="pill">Version 1.2.3 Beta</span> Retail Midnight &amp; WoW Forever</p>
+        <p class="eyebrow"><span class="pill">Version 1.3.0</span> Retail Midnight &amp; WoW Forever</p>
         <h1>Whispers,<br><em>next to the chat.</em></h1>
         <p class="lede">
           Whisperwell keeps a conversation beside EllesmereUI chat, instead of leaving it
           in the default whisper popups. A side strip of recent whispers, and a window
           that holds the whole thread.
         </p>
-        <p class="hero-note"><strong>v1.2 Beta:</strong> User-to-user Peer Link and Whisperwell-only group chats are brand new and in early beta — we need testers, and all feedback or bug reports are appreciated!</p>
+        <p class="hero-note"><strong>v1.3 is out:</strong> autocomplete, Quick Replies, long whispers, shift-click linking, and more. Peer Link and Whisperwell-only group chats are still in beta, and all feedback or bug reports are appreciated!</p>
         <div class="cta-row">
           <a class="btn btn-gold" href="https://www.curseforge.com/wow/addons/whisperwell" target="_blank" rel="noopener"><svg class="icon" width="1em" height="1em" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18.326 9.2145S23.2261 8.4418 24 6.1882h-7.5066V4.4H0l2.0318 2.3576V9.173s5.1267-.2665 7.1098 1.2372c2.7146 2.516-3.053 5.917-3.053 5.917L5.0995 19.6c1.5465-1.4726 4.494-3.3775 9.8983-3.2857-2.0565.65-4.1245 1.6651-5.7344 3.2857h10.9248l-1.0288-3.2726s-7.918-4.6688-.8336-7.1127z"/></svg>Get it on CurseForge</a>
           <a class="btn btn-ghost" href="https://github.com/Co2Noss/Whisperwell/releases" target="_blank" rel="noopener"><svg class="icon" width="1em" height="1em" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>GitHub release</a>
@@ -321,14 +321,14 @@
       <p class="eyebrow">Troubleshoot</p>
       <h2>Check a debug log or report a bug</h2>
       <p class="muted">
-        Type <code>/ww debug</code> in game — it works even when EllesmereUI Chat is not detected.
-        Press <code>Ctrl+C</code> to copy the report, then paste it below for an instant readout or
-        to open a pre-formatted GitHub issue.
+        Type <code>/ww debug</code> in game — it works even when EllesmereUI Chat is not detected
+        and captures Whisperwell Lua errors automatically. Press <code>Ctrl+C</code> to copy the
+        report, then paste it below for an instant readout or to open a pre-formatted GitHub issue.
       </p>
       <div class="debug-grid">
         <div class="debug-box">
           <label class="debug-label" for="debug-input">Paste your <code>/ww debug</code> output</label>
-          <textarea id="debug-input" class="debug-textarea" rows="9" spellcheck="false" placeholder="Whisperwell 1.2 | WoW 12.1.7 (120107) | Forever=false&#10;AddOns: EllesmereUI=true EllesmereUIChat=true EUIStandaloneChat=false&#10;Host=EllesmereUI ChatReady=true ChatFrame1=true&#10;..."></textarea>
+          <textarea id="debug-input" class="debug-textarea" rows="9" spellcheck="false" placeholder="Whisperwell 1.3.0 | WoW 12.1.7 (120107) | Forever=false&#10;AddOns: EllesmereUI=true EllesmereUIChat=true EUIStandaloneChat=false&#10;Host=EllesmereUI ChatReady=true ChatFrame1=true&#10;..."></textarea>
           <label class="debug-label" for="debug-note">What happened? <span class="muted">(optional, included in the GitHub issue)</span></label>
           <input id="debug-note" class="debug-note" type="text" placeholder="e.g. Strip didn't appear after reloading UI">
           <div class="debug-actions">
@@ -341,7 +341,7 @@
           <button class="shot-btn" data-src="assets/debug.png" data-alt="Sample Whisperwell Debug dialog showing version 1.2, addon state, Peer Link status, trusted contacts, and a captured RegisterSkin error">
             <img src="assets/debug.png" alt="Sample Whisperwell Debug dialog with a captured error" width="760" height="440" loading="lazy">
           </button>
-          <figcaption><strong>Sample <code>/ww debug</code> window.</strong> Captured host errors show up at the bottom so you can copy and paste the whole block.</figcaption>
+          <figcaption><strong>Sample <code>/ww debug</code> window.</strong> Captured host and Lua errors show up at the bottom so you can copy and paste the whole block.</figcaption>
         </figure>
       </div>
     </div>
@@ -364,7 +364,7 @@
       <p class="eyebrow">Roadmap</p>
       <h2>What's coming over the next few weeks</h2>
       <p class="muted roadmap-lede">
-        v1.2.3 Beta is live with the 6-tab Settings cleanup and speed pass. Here is the plan for the next milestones &mdash; dates are targets and may shift based on beta feedback.
+        v1.3 is out. Here is the plan for the next milestones &mdash; dates are targets and may shift based on feedback.
       </p>
 
       <div class="roadmap-grid">
@@ -382,25 +382,25 @@
           </ul>
         </article>
 
-        <article class="card roadmap-card is-next">
-          <div class="roadmap-meta">
-            <span class="roadmap-week">Week 2</span>
-            <span class="roadmap-tag tag-next">Up next &middot; v1.3</span>
+<article class="card roadmap-card">
+<div class="roadmap-meta">
+<span class="roadmap-week">Week 2</span>
+<span class="roadmap-tag">Shipped &middot; v1.3</span>
           </div>
           <h3>Tab Autocomplete &amp; Messaging QoL</h3>
           <ul class="roadmap-list">
-            <li><strong>Inline Tab autocomplete</strong> for common WoW retail words &amp; phrases plus local learning, with an instant on/off toggle.</li>
-            <li><strong>Shift-click linking</strong> for items, spells, quests, and achievements directly into Whisperwell.</li>
-            <li><strong>Persisted drafts</strong> per conversation and daily <strong>date separators</strong>.</li>
-            <li><strong>Long whispers</strong> (up to ~800 chars) with hyperlink-safe splitting and Peer Link reassembly.</li>
-            <li><strong>Quick Replies</strong> (10 saved snippets), native WoW keybinding, window scale (75&ndash;150%), Master sound channel, and out-of-combat auto-open.</li>
+            <li><strong>Inline Tab autocomplete</strong> for common WoW words &amp; phrases plus local learning, with an instant toggle and a <strong>Learned words &amp; Never suggest</strong> manager.</li>
+            <li><strong>Shift-click linking</strong> for items, spells, quests, and achievements with clickable links and <strong>hover tooltips</strong> right in the chat log.</li>
+            <li><strong>Strip overflow modes</strong> (Wrap, <code>+N</code> menu tile, or mouse-wheel Scroll) so tiles never run off-screen, plus right-click on the chat icon to open Settings.</li>
+            <li><strong>Persisted drafts</strong> per conversation, daily <strong>date separators</strong>, <strong>long whispers</strong> (up to 800 chars), and <strong>Quick Replies</strong>.</li>
+            <li><strong>Single-emoji sizing</strong> slider (16&ndash;48px), live <strong>Settings preview</strong>, full-row <strong>clickable changelog</strong>, window scale (75&ndash;150%), Master/SFX channel, out-of-combat auto-open, native keybind, and automatic Lua error capture in <code>/ww debug</code>.</li>
           </ul>
         </article>
 
-        <article class="card roadmap-card">
-          <div class="roadmap-meta">
-            <span class="roadmap-week">Week 3</span>
-            <span class="roadmap-tag">Planned &middot; v1.4</span>
+<article class="card roadmap-card is-next">
+<div class="roadmap-meta">
+<span class="roadmap-week">Week 3</span>
+<span class="roadmap-tag tag-next">Next &middot; v1.4</span>
           </div>
           <h3>Presence, Contact Controls &amp; Reply/Quote</h3>
           <ul class="roadmap-list">
@@ -415,10 +415,11 @@
             <span class="roadmap-week">Week 4</span>
             <span class="roadmap-tag">Planned &middot; v1.5</span>
           </div>
-          <h3>Stranger Requests &amp; Spam Blocking</h3>
+          <h3>Privacy Tab, Stranger Requests &amp; Blocking</h3>
           <ul class="roadmap-list">
+            <li>Dedicated <strong>Privacy</strong> Settings tab with fine-grained controls for sending <strong>typing indicators</strong>, <strong>read receipts</strong>, personal <strong>style &amp; mood</strong>, <strong>nudges</strong>, and <strong>group invites</strong>.</li>
             <li>Optional <strong>Stranger Requests</strong> inbox (off by default) with a Requests filter pill and <strong>Accept / Delete / Block</strong> bar.</li>
-            <li><strong>Timed &amp; permanent blocks</strong> (1 day, 1 week, or forever) with combat-safe filtering and an unblock manager in Settings.</li>
+            <li><strong>Timed &amp; permanent blocks</strong> (1 day, 1 week, or forever) with combat-safe filtering and an unblock manager in Privacy.</li>
           </ul>
         </article>
       </div>

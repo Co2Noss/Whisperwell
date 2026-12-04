@@ -27,6 +27,7 @@ Core.lua
 Peer.lua
 Themes.lua
 Look.lua
+Complete.lua
 Thread.lua
 Side.lua
 Hub.lua
@@ -34,3 +35,4 @@ History.lua
 Preview.lua
 Changes.lua
 Options.lua
+Bindings.xml

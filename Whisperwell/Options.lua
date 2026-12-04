@@ -69,10 +69,62 @@ local function soundChoices(which)
     return values, order
 end
 
--- Changes page. Each version is a header that folds its notes open or shut.
--- The newest version starts open. Fold state is kept while the settings are open.
-local HEAD_H = 28
+-- Changes page. EllesmereUI-inspired collapsible release cards with Whisperwell's
+-- Sunwell gold + arcane teal accents. The newest version starts open.
+local HEAD_H = 48
 local changesOpen = {}
+
+local function paintCardChrome(frame, isCurrent)
+    local bg = frame:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints()
+    bg:SetColorTexture(0.06, 0.08, 0.10, 0.88)
+
+    local top = frame:CreateTexture(nil, "BORDER")
+    top:SetPoint("TOPLEFT", 0, 0)
+    top:SetPoint("TOPRIGHT", 0, 0)
+    top:SetHeight(1)
+    top:SetColorTexture(1, 1, 1, 0.09)
+
+    local bot = frame:CreateTexture(nil, "BORDER")
+    bot:SetPoint("BOTTOMLEFT", 0, 0)
+    bot:SetPoint("BOTTOMRIGHT", 0, 0)
+    bot:SetHeight(1)
+    bot:SetColorTexture(1, 1, 1, 0.09)
+
+    local right = frame:CreateTexture(nil, "BORDER")
+    right:SetPoint("TOPRIGHT", 0, 0)
+    right:SetPoint("BOTTOMRIGHT", 0, 0)
+    right:SetWidth(1)
+    right:SetColorTexture(1, 1, 1, 0.09)
+
+    local accent = frame:CreateTexture(nil, "BORDER")
+    accent:SetPoint("TOPLEFT", 0, 0)
+    accent:SetPoint("BOTTOMLEFT", 0, 0)
+    accent:SetWidth(2)
+    if isCurrent then
+        accent:SetColorTexture(0.90, 0.75, 0.44, 0.95)
+    else
+        accent:SetColorTexture(0.39, 0.89, 0.83, 0.45)
+    end
+end
+
+local function addCardText(parent, y, text, fontObj, r, g, b, padLeft, padRight)
+    local fs = parent:CreateFontString(nil, "OVERLAY", fontObj or "GameFontHighlightSmall")
+    fs:SetPoint("TOPLEFT", parent, "TOPLEFT", padLeft or 18, y)
+    fs:SetPoint("RIGHT", parent, "RIGHT", -(padRight or 18), 0)
+    fs:SetJustifyH("LEFT")
+    fs:SetWordWrap(true)
+    fs:SetTextColor(r or 0.76, g or 0.80, b or 0.83, 1)
+    fs:SetText(text)
+    local h = fs:GetStringHeight()
+    if type(h) ~= "number" or h < 14 then
+        h = 16
+    end
+    return h
+end
+
+local pendingFocusPage = nil
+local pendingFocusKey = nil
 
 local function layoutChanges(parent, sections, startY)
     local y = startY
@@ -83,61 +135,162 @@ local function layoutChanges(parent, sections, startY)
             h = HEAD_H + s.bodyH
         end
         s.frame:ClearAllPoints()
-        s.frame:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, y)
-        s.frame:SetPoint("RIGHT", parent, "RIGHT", 0, 0)
+        s.frame:SetPoint("TOPLEFT", parent, "TOPLEFT", 12, y)
+        s.frame:SetPoint("RIGHT", parent, "RIGHT", -12, 0)
         s.frame:SetHeight(h)
         s.body:SetShown(s.open)
-        s.label:SetText((s.open and "- " or "+ ") .. s.version .. (s.current and "  (current)" or ""))
-        y = y - h - 8
+        s.divider:SetShown(s.open)
+        s.chevron:SetText(s.open and "^" or "v")
+        y = y - h - 10
     end
     if parent.SetHeight then
-        parent:SetHeight(math.abs(y))
+        parent:SetHeight(math.abs(y) + 12)
     end
     return y
 end
 
 local function changesPage(parent, y)
-    local intro = blurb(parent, y, "Installed: Whisperwell " .. ns.Version() .. ". The newest changes are first. Older releases fold away, and only the four most recent are kept.")
-    y = y - intro
+    local intro = blurb(parent, y, "Installed: Whisperwell " .. ns.Version() .. ". Newest release first - click any card to expand or collapse.")
+    y = y - intro - 4
     local startY = y
     local sections = {}
     local list = ns.CHANGES or {}
     local width = parent:GetWidth()
     for i = 1, #list do
         local entry = list[i]
+        local isCurrent = entry.current == true
         local frame = CreateFrame("Frame", nil, parent)
-        if type(width) == "number" and width > 0 then
-            frame:SetWidth(width)
+        if type(width) == "number" and width > 24 then
+            frame:SetWidth(width - 24)
         end
+        paintCardChrome(frame, isCurrent)
+
         local header = CreateFrame("Button", nil, frame)
-        header:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+        header:SetPoint("TOPLEFT", frame, "TOPLEFT", 2, 0)
         header:SetPoint("RIGHT", frame, "RIGHT", 0, 0)
         header:SetHeight(HEAD_H)
         header:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
-        local label = header:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-        label:SetPoint("LEFT", header, "LEFT", 18, 0)
+
+        local title = header:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        title:SetPoint("TOPLEFT", header, "TOPLEFT", 16, -9)
+        title:SetText("Whisperwell " .. tostring(entry.version))
+        title:SetTextColor(0.95, 0.97, 0.98, 1)
+
+        if isCurrent then
+            local badge = header:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            badge:SetPoint("LEFT", title, "RIGHT", 8, 0)
+            badge:SetText("Latest")
+            badge:SetTextColor(0.39, 0.89, 0.83, 1)
+        end
+
+        local feats = type(entry.features) == "table" and entry.features or {}
+        local fixes = type(entry.fixes) == "table" and entry.fixes or {}
+        local subParts = {}
+        if type(entry.tag) == "string" and entry.tag ~= "" then
+            subParts[#subParts + 1] = entry.tag
+        end
+        if #feats > 0 then
+            subParts[#subParts + 1] = "Additional Features: " .. tostring(#feats)
+        end
+        if #fixes > 0 then
+            subParts[#subParts + 1] = "Bug Fixes: " .. tostring(#fixes)
+        end
+        local sub = header:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        sub:SetPoint("TOPLEFT", header, "TOPLEFT", 16, -27)
+        sub:SetText(table.concat(subParts, "   "))
+        sub:SetTextColor(0.58, 0.64, 0.68, 1)
+
+        local chevron = header:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        chevron:SetPoint("RIGHT", header, "RIGHT", -16, 0)
+        chevron:SetTextColor(0.68, 0.74, 0.78, 1)
+
+        local divider = frame:CreateTexture(nil, "BORDER")
+        divider:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -HEAD_H)
+        divider:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -16, -HEAD_H)
+        divider:SetHeight(1)
+        divider:SetColorTexture(1, 1, 1, 0.07)
 
         local body = CreateFrame("Frame", nil, frame)
         body:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -HEAD_H)
         body:SetPoint("RIGHT", frame, "RIGHT", 0, 0)
-        if type(width) == "number" and width > 0 then
-            body:SetWidth(width)
+        if type(width) == "number" and width > 24 then
+            body:SetWidth(width - 24)
         end
-        local by = 0
-        for j = 1, #entry.notes do
-            by = by - blurb(body, by, entry.notes[j])
+        local by = -12
+        if #feats > 0 then
+            by = by - addCardText(body, by, "ADDITIONAL FEATURES", "GameFontHighlightSmall", 0.90, 0.75, 0.44, 18) - 8
+            for j = 1, #feats do
+                local f = feats[j]
+                local hasLink = type(f.page) == "string" and f.page ~= ""
+                if hasLink then
+                    local targetPage = f.page
+                    local targetFocus = f.focus
+                    local row = CreateFrame("Button", nil, body)
+                    row:SetPoint("TOPLEFT", body, "TOPLEFT", 8, by + 4)
+                    row:SetPoint("RIGHT", body, "RIGHT", -8, 0)
+                    local hl = row:CreateTexture(nil, "BACKGROUND")
+                    hl:SetAllPoints()
+                    hl:SetColorTexture(1, 1, 1, 0.08)
+                    hl:Hide()
+                    local titleH = addCardText(row, -4, f.title or "", "GameFontHighlight", 0.93, 0.95, 0.96, 10, 10)
+                    local rowH = 4 + titleH + 2
+                    if f.desc and f.desc ~= "" then
+                        local descH = addCardText(row, -rowH, f.desc, "GameFontHighlightSmall", 0.64, 0.70, 0.74, 10, 10)
+                        rowH = rowH + descH + 6
+                    else
+                        rowH = rowH + 4
+                    end
+                    row:SetHeight(rowH)
+                    row:SetScript("OnEnter", function()
+                        hl:Show()
+                    end)
+                    row:SetScript("OnLeave", function()
+                        hl:Hide()
+                    end)
+                    row:SetScript("OnClick", function()
+                        pendingFocusPage = targetPage
+                        pendingFocusKey = targetFocus
+                        ns.OpenSettings(targetPage)
+                    end)
+                    by = by - rowH - 2
+                else
+                    local titleH = addCardText(body, by, f.title or "", "GameFontHighlight", 0.93, 0.95, 0.96, 18, 18)
+                    by = by - titleH - 2
+                    if f.desc and f.desc ~= "" then
+                        by = by - addCardText(body, by, f.desc, "GameFontHighlightSmall", 0.64, 0.70, 0.74, 18) - 10
+                    else
+                        by = by - 6
+                    end
+                end
+            end
         end
+        if #fixes > 0 then
+            if #feats > 0 then
+                by = by - 4
+            end
+            by = by - addCardText(body, by, "BUG FIXES", "GameFontHighlightSmall", 0.39, 0.89, 0.83, 18) - 8
+            for j = 1, #fixes do
+                by = by - addCardText(body, by, "-  " .. fixes[j], "GameFontHighlightSmall", 0.72, 0.77, 0.81, 22) - 6
+            end
+        end
+        if #feats == 0 and #fixes == 0 and type(entry.notes) == "table" then
+            for j = 1, #entry.notes do
+                by = by - addCardText(body, by, "-  " .. entry.notes[j], "GameFontHighlightSmall", 0.72, 0.77, 0.81, 22) - 6
+            end
+        end
+        by = by - 10
 
         local open = changesOpen[entry.version]
         if open == nil then
-            open = entry.current == true
+            open = isCurrent
         end
         local s = {
             frame = frame,
             body = body,
-            label = label,
+            divider = divider,
+            chevron = chevron,
             version = entry.version,
-            current = entry.current == true,
+            current = isCurrent,
             bodyH = math.abs(by),
             open = open,
         }
@@ -151,11 +304,105 @@ local function changesPage(parent, y)
     return layoutChanges(parent, sections, startY)
 end
 
+local focusOverlay = nil
+local focusGen = 0
+
+local function flashSetting(parent, topY, height, widget)
+    if not parent or type(topY) ~= "number" or type(height) ~= "number" or height <= 0 then
+        return
+    end
+    focusGen = focusGen + 1
+    local gen = focusGen
+    local function run()
+        if focusGen ~= gen then return end
+        if not focusOverlay then
+            focusOverlay = CreateFrame("Frame", nil, parent)
+            if focusOverlay.EnableMouse then focusOverlay:EnableMouse(false) end
+            focusOverlay.bg = focusOverlay:CreateTexture(nil, "OVERLAY")
+            focusOverlay.bg:SetAllPoints()
+            focusOverlay.bar = focusOverlay:CreateTexture(nil, "OVERLAY")
+            focusOverlay.bar:SetWidth(4)
+            focusOverlay.bar:SetPoint("TOPLEFT", focusOverlay, "TOPLEFT", 0, 0)
+            focusOverlay.bar:SetPoint("BOTTOMLEFT", focusOverlay, "BOTTOMLEFT", 0, 0)
+        else
+            focusOverlay:SetParent(parent)
+        end
+        local ar, ag, ab = ns.Accent()
+        focusOverlay.bg:SetColorTexture(ar, ag, ab, 0.30)
+        focusOverlay.bar:SetColorTexture(ar, ag, ab, 1.0)
+        focusOverlay:ClearAllPoints()
+        if type(widget) == "table" and widget.GetObjectType then
+            focusOverlay:SetPoint("TOPLEFT", widget, "TOPLEFT", -4, 2)
+            focusOverlay:SetPoint("BOTTOMRIGHT", widget, "BOTTOMRIGHT", 4, -2)
+        else
+            focusOverlay:SetPoint("TOPLEFT", parent, "TOPLEFT", 4, topY)
+            focusOverlay:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -4, topY)
+            focusOverlay:SetHeight(height)
+        end
+        focusOverlay:SetFrameLevel((parent:GetFrameLevel() or 1) + 50)
+        focusOverlay:Show()
+
+        local sf = parent.GetParent and parent:GetParent()
+        if sf and type(sf.SetVerticalScroll) == "function" then
+            local scrollY = math.max(0, math.abs(topY) - 60)
+            pcall(sf.SetVerticalScroll, sf, scrollY)
+        end
+
+        if C_Timer and C_Timer.After then
+            C_Timer.After(0.30, function()
+                if focusGen == gen and focusOverlay then focusOverlay:Hide() end
+            end)
+            C_Timer.After(0.46, function()
+                if focusGen == gen and focusOverlay then focusOverlay:Show() end
+            end)
+            C_Timer.After(0.82, function()
+                if focusGen == gen and focusOverlay then focusOverlay:Hide() end
+            end)
+        end
+    end
+    if C_Timer and C_Timer.After then
+        C_Timer.After(0, run)
+    else
+        run()
+    end
+end
+
 local function page(pageName, parent, y)
     local host = ns.Host()
-    local W = host and host.Widgets
-    if not W then
+    local rawW = host and host.Widgets
+    if not rawW then
         return 0
+    end
+    local W = rawW
+    local isSearchPrebuild = host.IsSearchPrebuild and host.IsSearchPrebuild()
+    local targetLabel = (not isSearchPrebuild and pendingFocusKey and pendingFocusPage == pageName)
+        and L(pendingFocusKey) or nil
+    local focusY, focusH, focusWidget = nil, nil, nil
+    if targetLabel then
+        pendingFocusPage = nil
+        pendingFocusKey = nil
+        W = setmetatable({}, {
+            __index = function(_, k)
+                local fn = rawW[k]
+                if type(fn) ~= "function" then
+                    return fn
+                end
+                if k == "SectionHeader" or k == "Toggle" or k == "Slider" or k == "Dropdown" or k == "Button" then
+                    return function(_, p, lbl, wy, ...)
+                        local w, wh = fn(rawW, p, lbl, wy, ...)
+                        if not focusY and lbl == targetLabel and type(wy) == "number" and type(wh) == "number" then
+                            focusY = wy
+                            focusH = wh
+                            focusWidget = w
+                        end
+                        return w, wh
+                    end
+                end
+                return function(_, ...)
+                    return fn(rawW, ...)
+                end
+            end,
+        })
     end
     local function set(key, value)
         if host.IsSearchPrebuild and host.IsSearchPrebuild() then
@@ -164,6 +411,13 @@ local function page(pageName, parent, y)
         ns.SetSetting(key, value)
     end
     local _, h
+    if (pageName == "Windows" or pageName == "Appearance") and not isSearchPrebuild and ns.SettingsPreviewHeader then
+        local pw = parent and parent.GetWidth and parent:GetWidth() or nil
+        h = ns.SettingsPreviewHeader(parent, pw, y)
+        y = y - h
+    elseif ns.HideSettingsPreview then
+        ns.HideSettingsPreview(parent)
+    end
     if pageName == "Windows" then
         _, h = W:SectionHeader(parent, L("LAYOUT"), y)
         y = y - h
@@ -183,6 +437,11 @@ local function page(pageName, parent, y)
             function() return ns.Setting("dragAnywhere") == true end,
             function(v) set("dragAnywhere", v and true or false) end,
             L("Click and drag anywhere inside a whisper window to move it, not just the top bar."))
+        y = y - h
+        _, h = W:Slider(parent, L("Window scale"), y, 75, 150, 5,
+            function() return ns.Setting("windowScale") or 100 end,
+            function(v) set("windowScale", v) end,
+            L("Scale of the whisper window, separate windows, and mini card (75% to 150%)."))
         y = y - h
         _, h = W:SectionHeader(parent, L("CONTROLS"), y)
         y = y - h
@@ -293,6 +552,13 @@ local function page(pageName, parent, y)
             function(v) set("maxTiles", v) end,
             L("How many conversations can sit on the strip at once."))
         y = y - h
+        _, h = W:Dropdown(parent, L("Strip overflow"), y,
+            { wrap = L("Wrap"), overflow = L("+N tile"), scroll = L("Scroll") },
+            function() return ns.Setting("stripOverflow") or "wrap" end,
+            function(v) set("stripOverflow", v) end,
+            { "wrap", "overflow", "scroll" },
+            L("What to do when more tiles are open than fit on screen. Wrap adds another row or column. +N tile groups the rest into a menu. Scroll adds arrows and mouse-wheel scrolling."))
+        y = y - h
         _, h = W:Toggle(parent, L("Preview new whispers"), y,
             function() return ns.Setting("preview") and true or false end,
             function(v) set("preview", v and true or false) end,
@@ -398,6 +664,50 @@ local function page(pageName, parent, y)
             function() return ns.Setting("flashTaskbar") ~= false end,
             function(v) set("flashTaskbar", v and true or false) end,
             L("When a whisper arrives and WoW is in the background, the game icon flashes on the taskbar. It stays still while the game window is in front."))
+        y = y - h
+        _, h = W:Dropdown(parent, L("Sound channel"), y,
+            { Master = L("Master"), SFX = L("SFX") },
+            function() return ns.Setting("soundChannel") or "Master" end,
+            function(v) set("soundChannel", v) end,
+            { "Master", "SFX" },
+            L("Master plays whisper alerts even when in-game sound effects are muted."))
+        y = y - h
+        _, h = W:Toggle(parent, L("Auto-open on incoming whisper"), y,
+            function() return ns.Setting("autoOpen") == true end,
+            function(v) set("autoOpen", v and true or false) end,
+            L("Out of combat, automatically open the whisper window when a new whisper arrives."))
+        y = y - h
+        _, h = W:SectionHeader(parent, L("AUTOCOMPLETE"), y)
+        y = y - h
+        _, h = W:Toggle(parent, L("Tab autocomplete"), y,
+            function() return ns.Setting("autocomplete") ~= false end,
+            function(v) set("autocomplete", v and true or false) end,
+            L("Suggest common WoW words and phrases as you type. Press Tab to complete."))
+        y = y - h
+        _, h = W:Button(parent, L("Manage autocomplete words"), y, function()
+            if host.IsSearchPrebuild and host.IsSearchPrebuild() then
+                return
+            end
+            if ns.Complete and ns.Complete.OpenManager then
+                ns.Complete.OpenManager()
+            end
+        end)
+        y = y - h
+        _, h = W:SectionHeader(parent, L("QUICK REPLIES"), y)
+        y = y - h
+        _, h = W:Toggle(parent, L("Quick replies button"), y,
+            function() return ns.Setting("quickRepliesOn") ~= false end,
+            function(v) set("quickRepliesOn", v and true or false) end,
+            L("Show the + button beside the emoji button. Its menu sends saved snippets in one click."))
+        y = y - h
+        _, h = W:Button(parent, L("Edit quick replies"), y, function()
+            if host.IsSearchPrebuild and host.IsSearchPrebuild() then
+                return
+            end
+            if ns.OpenQuickReplyEditor then
+                ns.OpenQuickReplyEditor()
+            end
+        end, L("Up to 10 snippets. Empty rows are dropped when you save. Clearing every row restores the defaults."))
         y = y - h
         _, h = W:SectionHeader(parent, L("AWAY"), y)
         y = y - h
@@ -508,6 +818,11 @@ local function page(pageName, parent, y)
             function() return ns.Setting("nameSize") end,
             function(v) set("nameSize", v) end)
         y = y - h
+        _, h = W:Slider(parent, L("Single emoji size"), y, 16, 48, 2,
+            function() return ns.SingleEmojiSize() end,
+            function(v) set("singleEmojiSize", v) end,
+            L("Size in pixels when a message is just a single emoji."))
+        y = y - h
         _, h = W:Dropdown(parent, L("Outline"), y,
             {
                 __global = L("Match EllesmereUI"),
@@ -521,6 +836,9 @@ local function page(pageName, parent, y)
         y = y - h
     elseif pageName == "Changes" then
         y = changesPage(parent, y)
+    end
+    if focusY and focusH then
+        flashSetting(parent, focusY, focusH, focusWidget)
     end
     return math.abs(y)
 end
@@ -545,12 +863,6 @@ function ns.InstallOptions()
                 buildPage = function(pageName, parent, yOffset)
                     return page(pageName, parent, yOffset)
                 end,
-                getHeaderBuilder = function()
-                    if host.IsSearchPrebuild and host.IsSearchPrebuild() then
-                        return nil
-                    end
-                    return ns.SettingsPreviewHeader
-                end,
                 onReset = function()
                     local current = ns.Host()
                     if current and current.IsSearchPrebuild and current.IsSearchPrebuild() then
@@ -564,6 +876,469 @@ function ns.InstallOptions()
             },
         },
     })
+end
+
+-- Dedicated popup window for managing learned autocomplete words and the
+-- never-suggest blocklist.
+local vocabFrame
+local learnedRows = {}
+local ignoredRows = {}
+
+local function makeSmallButton(parent, label, width, onClick)
+    local btn = CreateFrame("Button", nil, parent)
+    btn:SetSize(width, 20)
+    local bg = btn:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints()
+    bg:SetColorTexture(1, 1, 1, 0.08)
+    btn.bg = bg
+    local fs = btn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    fs:SetPoint("CENTER")
+    fs:SetText(label)
+    fs:SetTextColor(0.86, 0.90, 0.92, 1)
+    if ns.TrackFont then ns.TrackFont(fs, "message") end
+    btn.label = fs
+    btn:SetScript("OnEnter", function()
+        bg:SetColorTexture(0.39, 0.89, 0.83, 0.22)
+        fs:SetTextColor(1, 1, 1, 1)
+    end)
+    btn:SetScript("OnLeave", function()
+        bg:SetColorTexture(1, 1, 1, 0.08)
+        fs:SetTextColor(0.86, 0.90, 0.92, 1)
+    end)
+    btn:SetScript("OnClick", onClick)
+    return btn
+end
+
+local function refreshVocabManager()
+    if not vocabFrame or not ns.Complete then
+        return
+    end
+    local learned = ns.Complete.LearnedList()
+    local ignored = ns.Complete.IgnoredList()
+
+    vocabFrame.learnedHead:SetText(L("Learned words") .. " (" .. tostring(#learned) .. ")")
+    vocabFrame.ignoredHead:SetText(L("Never suggest") .. " (" .. tostring(#ignored) .. ")")
+    vocabFrame.learnedEmpty:SetShown(#learned == 0)
+    vocabFrame.ignoredEmpty:SetShown(#ignored == 0)
+
+    local rowH = 24
+    for i = 1, #learned do
+        local entry = learned[i]
+        local row = learnedRows[i]
+        if not row then
+            row = CreateFrame("Frame", nil, vocabFrame.learnedList)
+            row:SetHeight(rowH)
+            local bg = row:CreateTexture(nil, "BACKGROUND")
+            bg:SetAllPoints()
+            row.bg = bg
+
+            local del = makeSmallButton(row, "x", 20, function(self)
+                local w = self:GetParent().word
+                if w then
+                    ns.Complete.RemoveLearned(w)
+                    refreshVocabManager()
+                end
+            end)
+            del:SetPoint("RIGHT", row, "RIGHT", -2, 0)
+
+            local blk = makeSmallButton(row, L("Block"), 44, function(self)
+                local w = self:GetParent().word
+                if w then
+                    ns.Complete.IgnoreWord(w)
+                    refreshVocabManager()
+                end
+            end)
+            blk:SetPoint("RIGHT", del, "LEFT", -4, 0)
+
+            local cnt = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            cnt:SetPoint("RIGHT", blk, "LEFT", -6, 0)
+            cnt:SetTextColor(0.58, 0.64, 0.68, 1)
+            if ns.TrackFont then ns.TrackFont(cnt, "message") end
+            row.cnt = cnt
+
+            local nameFs = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            nameFs:SetPoint("LEFT", row, "LEFT", 6, 0)
+            nameFs:SetPoint("RIGHT", cnt, "LEFT", -6, 0)
+            nameFs:SetJustifyH("LEFT")
+            nameFs:SetWordWrap(false)
+            if ns.TrackFont then ns.TrackFont(nameFs, "message") end
+            row.nameFs = nameFs
+
+            learnedRows[i] = row
+        end
+        row.word = entry.word
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", vocabFrame.learnedList, "TOPLEFT", 0, -((i - 1) * rowH))
+        row:SetPoint("RIGHT", vocabFrame.learnedList, "RIGHT", 0, 0)
+        row.bg:SetColorTexture(1, 1, 1, (i % 2 == 0) and 0.04 or 0.01)
+        row.nameFs:SetText(entry.word)
+        row.cnt:SetText("x" .. tostring(entry.count))
+        row:Show()
+    end
+    for i = #learned + 1, #learnedRows do
+        learnedRows[i]:Hide()
+    end
+    vocabFrame.learnedList:SetHeight(math.max(1, #learned * rowH))
+
+    for i = 1, #ignored do
+        local word = ignored[i]
+        local row = ignoredRows[i]
+        if not row then
+            row = CreateFrame("Frame", nil, vocabFrame.ignoredList)
+            row:SetHeight(rowH)
+            local bg = row:CreateTexture(nil, "BACKGROUND")
+            bg:SetAllPoints()
+            row.bg = bg
+
+            local del = makeSmallButton(row, "x", 20, function(self)
+                local w = self:GetParent().word
+                if w then
+                    ns.Complete.UnignoreWord(w)
+                    refreshVocabManager()
+                end
+            end)
+            del:SetPoint("RIGHT", row, "RIGHT", -2, 0)
+
+            local nameFs = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            nameFs:SetPoint("LEFT", row, "LEFT", 6, 0)
+            nameFs:SetPoint("RIGHT", del, "LEFT", -6, 0)
+            nameFs:SetJustifyH("LEFT")
+            nameFs:SetWordWrap(false)
+            if ns.TrackFont then ns.TrackFont(nameFs, "message") end
+            row.nameFs = nameFs
+
+            ignoredRows[i] = row
+        end
+        row.word = word
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", vocabFrame.ignoredList, "TOPLEFT", 0, -((i - 1) * rowH))
+        row:SetPoint("RIGHT", vocabFrame.ignoredList, "RIGHT", 0, 0)
+        row.bg:SetColorTexture(1, 1, 1, (i % 2 == 0) and 0.04 or 0.01)
+        row.nameFs:SetText(word)
+        row:Show()
+    end
+    for i = #ignored + 1, #ignoredRows do
+        ignoredRows[i]:Hide()
+    end
+    vocabFrame.ignoredList:SetHeight(math.max(1, #ignored * rowH))
+end
+
+local function ensureVocabManager()
+    if vocabFrame then
+        return vocabFrame
+    end
+    local win = CreateFrame("Frame", "WhisperwellVocabFrame", UIParent)
+    win:SetSize(560, 390)
+    win:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
+    win:SetFrameStrata("FULLSCREEN_DIALOG")
+    if win.SetFrameLevel then
+        win:SetFrameLevel(100)
+    end
+    win:EnableMouse(true)
+    win:SetMovable(true)
+    if win.SetClampedToScreen then
+        win:SetClampedToScreen(true)
+    end
+    win:Hide()
+    if ns.RegisterWindow then
+        ns.RegisterWindow(win)
+    end
+    if type(UISpecialFrames) == "table" then
+        local found = false
+        for i = 1, #UISpecialFrames do
+            if UISpecialFrames[i] == "WhisperwellVocabFrame" then
+                found = true
+                break
+            end
+        end
+        if not found then
+            UISpecialFrames[#UISpecialFrames + 1] = "WhisperwellVocabFrame"
+        end
+    end
+
+    local title = win:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    title:SetPoint("TOPLEFT", 14, -10)
+    title:SetText("Whisperwell - " .. L("Autocomplete Words"))
+    if ns.TrackFont then ns.TrackFont(title, "name") end
+    win.title = title
+
+    local drag = CreateFrame("Button", nil, win)
+    drag:SetPoint("TOPLEFT", 0, 0)
+    drag:SetPoint("TOPRIGHT", -32, 0)
+    drag:SetHeight(28)
+    drag:RegisterForDrag("LeftButton")
+    drag:SetScript("OnDragStart", function()
+        if not (InCombatLockdown and InCombatLockdown()) then
+            win:StartMoving()
+        end
+    end)
+    drag:SetScript("OnDragStop", function()
+        win:StopMovingOrSizing()
+    end)
+
+    local close = CreateFrame("Button", nil, win)
+    close:SetSize(22, 22)
+    close:SetPoint("TOPRIGHT", -6, -4)
+    local closeLabel = close:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    closeLabel:SetPoint("CENTER")
+    closeLabel:SetText("x")
+    close.label = closeLabel
+    if ns.TrackFont then ns.TrackFont(closeLabel, "name") end
+    if ns.TrackClose then ns.TrackClose(close) end
+    close:SetScript("OnClick", function() win:Hide() end)
+
+    -- Left column: Learned words
+    local left = CreateFrame("Frame", nil, win)
+    left:SetPoint("TOPLEFT", 12, -36)
+    left:SetPoint("BOTTOMLEFT", 12, 12)
+    left:SetWidth(274)
+
+    local learnedHead = left:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    learnedHead:SetPoint("TOPLEFT", 2, -2)
+    learnedHead:SetTextColor(0.90, 0.75, 0.44, 1)
+    if ns.TrackFont then ns.TrackFont(learnedHead, "name") end
+    win.learnedHead = learnedHead
+
+    local clearBtn = makeSmallButton(left, L("Clear all"), 64, function()
+        if ns.Complete and ns.Complete.ClearLearned then
+            ns.Complete.ClearLearned()
+            refreshVocabManager()
+        end
+    end)
+    clearBtn:SetPoint("TOPRIGHT", left, "TOPRIGHT", 0, 0)
+
+    local learnedScroll = CreateFrame("ScrollFrame", nil, left, "UIPanelScrollFrameTemplate")
+    learnedScroll:SetPoint("TOPLEFT", left, "TOPLEFT", 0, -26)
+    learnedScroll:SetPoint("BOTTOMRIGHT", left, "BOTTOMRIGHT", -22, 0)
+    local learnedChild = CreateFrame("Frame", nil, learnedScroll)
+    learnedChild:SetSize(250, 1)
+    learnedScroll:SetScrollChild(learnedChild)
+    win.learnedList = learnedChild
+
+    local learnedEmpty = left:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    learnedEmpty:SetPoint("CENTER", learnedScroll, "CENTER", 0, 0)
+    learnedEmpty:SetWidth(220)
+    learnedEmpty:SetText(L("No learned words yet."))
+    learnedEmpty:SetTextColor(0.58, 0.64, 0.68, 1)
+    if ns.TrackFont then ns.TrackFont(learnedEmpty, "message") end
+    win.learnedEmpty = learnedEmpty
+
+    -- Right column: Never suggest
+    local right = CreateFrame("Frame", nil, win)
+    right:SetPoint("TOPLEFT", left, "TOPRIGHT", 14, 0)
+    right:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -12, 12)
+
+    local ignoredHead = right:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    ignoredHead:SetPoint("TOPLEFT", 2, -2)
+    ignoredHead:SetTextColor(0.39, 0.89, 0.83, 1)
+    if ns.TrackFont then ns.TrackFont(ignoredHead, "name") end
+    win.ignoredHead = ignoredHead
+
+    local addEdit = CreateFrame("EditBox", nil, right)
+    addEdit:SetFontObject("GameFontHighlight")
+    addEdit:SetAutoFocus(false)
+    addEdit:SetHeight(22)
+    addEdit:SetPoint("TOPLEFT", right, "TOPLEFT", 0, -26)
+    addEdit:SetPoint("TOPRIGHT", right, "TOPRIGHT", -54, -26)
+    addEdit:SetMaxLetters(32)
+    if addEdit.SetTextInsets then addEdit:SetTextInsets(6, 6, 0, 0) end
+    if ns.TrackEdit then ns.TrackEdit(addEdit) end
+
+    local function submitIgnore()
+        local raw = addEdit:GetText()
+        if ns.Complete and ns.Complete.IgnoreWord and ns.Complete.IgnoreWord(raw) then
+            addEdit:SetText("")
+            refreshVocabManager()
+        end
+    end
+    addEdit:SetScript("OnEnterPressed", function(self)
+        submitIgnore()
+        self:ClearFocus()
+    end)
+    addEdit:SetScript("OnEscapePressed", function(self)
+        self:ClearFocus()
+    end)
+
+    local addBtn = makeSmallButton(right, L("Add"), 48, submitIgnore)
+    addBtn:SetHeight(22)
+    addBtn:SetPoint("LEFT", addEdit, "RIGHT", 6, 0)
+
+    local ignoredScroll = CreateFrame("ScrollFrame", nil, right, "UIPanelScrollFrameTemplate")
+    ignoredScroll:SetPoint("TOPLEFT", addEdit, "BOTTOMLEFT", 0, -8)
+    ignoredScroll:SetPoint("BOTTOMRIGHT", right, "BOTTOMRIGHT", -22, 0)
+    local ignoredChild = CreateFrame("Frame", nil, ignoredScroll)
+    ignoredChild:SetSize(224, 1)
+    ignoredScroll:SetScrollChild(ignoredChild)
+    win.ignoredList = ignoredChild
+
+    local ignoredEmpty = right:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    ignoredEmpty:SetPoint("CENTER", ignoredScroll, "CENTER", 0, 0)
+    ignoredEmpty:SetWidth(200)
+    ignoredEmpty:SetText(L("No blocked words."))
+    ignoredEmpty:SetTextColor(0.58, 0.64, 0.68, 1)
+    if ns.TrackFont then ns.TrackFont(ignoredEmpty, "message") end
+    win.ignoredEmpty = ignoredEmpty
+
+    if ns.PaintWindow then
+        ns.PaintWindow(win)
+    end
+    vocabFrame = win
+    return win
+end
+
+-- Quick replies editor: up to 10 snippets, saved through ns.SetQuickReplies.
+local quickFrame
+local quickEdits = {}
+
+local function fillQuickEditor()
+    local list = ns.QuickReplies and ns.QuickReplies() or {}
+    for i = 1, #quickEdits do
+        quickEdits[i]:SetText(list[i] or "")
+        quickEdits[i]:SetCursorPosition(0)
+    end
+end
+
+local function ensureQuickEditor()
+    if quickFrame then
+        return quickFrame
+    end
+    local win = CreateFrame("Frame", "WhisperwellQuickFrame", UIParent)
+    win:SetSize(480, 440)
+    win:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
+    win:SetFrameStrata("FULLSCREEN_DIALOG")
+    if win.SetFrameLevel then
+        win:SetFrameLevel(100)
+    end
+    win:EnableMouse(true)
+    win:SetMovable(true)
+    if win.SetClampedToScreen then
+        win:SetClampedToScreen(true)
+    end
+    win:Hide()
+    if ns.RegisterWindow then
+        ns.RegisterWindow(win)
+    end
+    if type(UISpecialFrames) == "table" then
+        local found = false
+        for i = 1, #UISpecialFrames do
+            if UISpecialFrames[i] == "WhisperwellQuickFrame" then
+                found = true
+                break
+            end
+        end
+        if not found then
+            UISpecialFrames[#UISpecialFrames + 1] = "WhisperwellQuickFrame"
+        end
+    end
+
+    local title = win:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    title:SetPoint("TOPLEFT", 14, -10)
+    title:SetText("Whisperwell - " .. L("Quick replies"))
+    if ns.TrackFont then ns.TrackFont(title, "name") end
+    win.title = title
+
+    local drag = CreateFrame("Button", nil, win)
+    drag:SetPoint("TOPLEFT", 0, 0)
+    drag:SetPoint("TOPRIGHT", -32, 0)
+    drag:SetHeight(28)
+    drag:RegisterForDrag("LeftButton")
+    drag:SetScript("OnDragStart", function()
+        if not (InCombatLockdown and InCombatLockdown()) then
+            win:StartMoving()
+        end
+    end)
+    drag:SetScript("OnDragStop", function()
+        win:StopMovingOrSizing()
+    end)
+
+    local close = CreateFrame("Button", nil, win)
+    close:SetSize(22, 22)
+    close:SetPoint("TOPRIGHT", -6, -4)
+    local closeLabel = close:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    closeLabel:SetPoint("CENTER")
+    closeLabel:SetText("x")
+    close.label = closeLabel
+    if ns.TrackFont then ns.TrackFont(closeLabel, "name") end
+    if ns.TrackClose then ns.TrackClose(close) end
+    close:SetScript("OnClick", function() win:Hide() end)
+
+    local hint = win:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    hint:SetPoint("TOPLEFT", 14, -34)
+    hint:SetWidth(452)
+    hint:SetJustifyH("LEFT")
+    hint:SetText(L("Up to 10 snippets. Empty rows are dropped when you save. Clearing every row restores the defaults."))
+    hint:SetTextColor(0.58, 0.64, 0.68, 1)
+    if ns.TrackFont then ns.TrackFont(hint, "message") end
+
+    quickEdits = {}
+    for i = 1, 10 do
+        local y = -66 - (i - 1) * 32
+        local num = win:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        num:SetPoint("TOPLEFT", 14, y - 5)
+        num:SetText(tostring(i) .. ".")
+        if ns.TrackFont then ns.TrackFont(num, "message") end
+
+        local edit = CreateFrame("EditBox", nil, win)
+        edit:SetFontObject("GameFontHighlight")
+        edit:SetAutoFocus(false)
+        edit:SetHeight(24)
+        edit:SetPoint("TOPLEFT", 36, y)
+        edit:SetPoint("TOPRIGHT", -14, y)
+        edit:SetMaxLetters(120)
+        if edit.SetTextInsets then edit:SetTextInsets(6, 6, 0, 0) end
+        if ns.TrackEdit then ns.TrackEdit(edit) end
+        edit:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+        edit:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+        quickEdits[i] = edit
+    end
+
+    local save = makeSmallButton(win, L("Save"), 96, function()
+        local list = {}
+        for i = 1, #quickEdits do
+            list[#list + 1] = quickEdits[i]:GetText()
+        end
+        if ns.SetQuickReplies then
+            ns.SetQuickReplies(list)
+        end
+        fillQuickEditor()
+        win:Hide()
+    end)
+    save:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -14, 14)
+
+    local reset = makeSmallButton(win, L("Reset to defaults"), 170, function()
+        local defaults = ns.DefaultQuickReplies and ns.DefaultQuickReplies() or {}
+        for i = 1, #quickEdits do
+            quickEdits[i]:SetText(defaults[i] or "")
+            quickEdits[i]:SetCursorPosition(0)
+        end
+    end)
+    reset:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", 14, 14)
+
+    if ns.PaintWindow then
+        ns.PaintWindow(win)
+    end
+    quickFrame = win
+    return win
+end
+
+function ns.OpenQuickReplyEditor()
+    local win = ensureQuickEditor()
+    fillQuickEditor()
+    win:Show()
+    if win.Raise then
+        win:Raise()
+    end
+end
+
+if ns.Complete then
+    function ns.Complete.OpenManager()
+        local win = ensureVocabManager()
+        refreshVocabManager()
+        win:Show()
+        if win.Raise then
+            win:Raise()
+        end
+    end
 end
 
 ns.InstallOptions()

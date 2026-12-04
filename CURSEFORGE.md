@@ -6,8 +6,20 @@
 
 Whisperwell keeps your whispers beside EllesmereUI chat, instead of leaving them in the default whisper popups. A side strip shows your recent conversations, and a whisper window holds the whole thread.
 
-> **Version 1.2.3 Beta — Testers & Feedback Wanted!**
-> This is an early beta build introducing user-to-user **Peer Link** and **Whisperwell-only group chats** (with offline relay sync). We need testers — if you run into anything or have ideas, please grab `/ww debug` and share feedback on [GitHub Issues](https://github.com/Co2Noss/Whisperwell/issues) or [Discord](https://discord.gg/wyGwzUSb6k)!
+> **Version 1.3.0 — Major Update**
+> Peer Link and **Whisperwell-only group chats** (with offline relay sync) are still in beta. We still need testers — if you run into anything or have ideas, please grab `/ww debug` and share feedback on [GitHub Issues](https://github.com/Co2Noss/Whisperwell/issues) or [Discord](https://discord.gg/wyGwzUSb6k)!
+
+## What's new in 1.3.0
+
+- **Tab autocomplete:** dimmed suggestions appear as you type common WoW words. Press Tab to complete. It learns the words you use. Manage it in Chat & Alerts.
+- **Quick Replies:** a + button beside the emoji button sends saved snippets in one click. Shift-click to edit first. Edit up to 10 in Chat & Alerts.
+- **Long whispers up to 800 characters**, split on word boundaries without breaking links.
+- **Shift-click linking:** items, spells, quests, and achievements insert into a Whisperwell reply box.
+- **Drafts & date dividers:** unsent text is kept per conversation. Today and Yesterday dividers mark each day.
+- **Window scale (75% to 150%),** a Master or SFX sound channel, and out-of-combat auto-open.
+- **Strip overflow:** Wrap, +N tile, or Scroll when tiles do not fit.
+- **Toggle keybind** in WoW's Key Bindings menu. Right-click the icon beside chat to open Settings.
+- **Fixes:** Guild Invite on Retail opens a copyable `/ginvite` box instead of an addon-blocked error. Window drag and saved positions are steadier. The mini card closes with the trash icon.
 
 ## Requirements
 

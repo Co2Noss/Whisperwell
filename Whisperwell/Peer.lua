@@ -738,7 +738,13 @@ local function pushMissing(g, to, entries)
     for j = 1, #g.msgs do
         local m = g.msgs[j]
         if m.seq > (have[m.ok] or 0) then
-            local payload = ns.Peer.Encode("GRP_MSG", g.groupId, m.origin, m.seq, m.text)
+            local wireText = ns.StripLinks and ns.StripLinks(m.text) or m.text
+            local overhead = #("1|GRP_MSG|" .. g.groupId .. "|" .. tostring(m.origin or "") .. "|" .. tostring(m.seq) .. "|")
+            local avail = MAX_PAYLOAD - overhead
+            if type(wireText) == "string" and avail >= 1 and #wireText > avail then
+                wireText = string.sub(wireText, 1, avail)
+            end
+            local payload = ns.Peer.Encode("GRP_MSG", g.groupId, m.origin, m.seq, wireText)
             if payload then
                 queueSend(to, payload)
             end
@@ -963,10 +969,14 @@ function ns.Peer.SendGroupMessage(c, text)
         return false
     end
     ensureGroupTables(c)
-    -- Pipes would be rewritten on the wire, so swap them out first.
-    text = string.gsub(text, "[|\r\n]", " ")
-    text = string.match(text, "^%s*(.-)%s*$")
-    if not text or text == "" then
+    -- Keep valid game hyperlinks for local sender display, but strip them to
+    -- plain display text for the pipe-delimited addon wire format.
+    local displayText = string.gsub(text, "[\r\n]", " ")
+    displayText = string.match(displayText, "^%s*(.-)%s*$")
+    local wireText = ns.StripLinks and ns.StripLinks(displayText) or displayText
+    wireText = string.gsub(wireText, "[|\r\n]", " ")
+    wireText = string.match(wireText, "^%s*(.-)%s*$")
+    if not wireText or wireText == "" then
         return false
     end
     local me = myPlayerName()
@@ -981,14 +991,14 @@ function ns.Peer.SendGroupMessage(c, text)
     if avail < 1 then
         return false
     end
-    if #text > avail then
-        text = string.sub(text, 1, avail)
+    if #wireText > avail then
+        wireText = string.sub(wireText, 1, avail)
     end
-    local payload = ns.Peer.Encode("GRP_MSG", c.groupId, me, seq, text)
+    local payload = ns.Peer.Encode("GRP_MSG", c.groupId, me, seq, wireText)
     if not payload then
         return false
     end
-    if not storeMsg(c, me, seq, text, true) then
+    if not storeMsg(c, me, seq, displayText, true) then
         return false
     end
     c.last = time()

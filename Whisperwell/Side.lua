@@ -4,14 +4,27 @@ ns.Side = {}
 
 local GAP = 4
 local AWAKE = 1.5
+local EDGE_MARGIN = 6
+local ARROW_SZ = 16
 
 local ready
 local anchor, row, bubble, card, preview, grip, thread
 local tiles = {}
+local overflowBtn, scrollPrev, scrollNext
+local overflowList = {}
+local scrollOffset = 0
 local awakeUntil = 0
 local cardOpen = false
 local cardKey
 local sizing = false
+
+local function overflowMode()
+    local m = ns.Setting("stripOverflow")
+    if m == "overflow" or m == "scroll" then
+        return m
+    end
+    return "wrap"
+end
 
 local function growDir()
     local grow = ns.Setting("grow")
@@ -107,10 +120,47 @@ local function hovering()
     return false
 end
 
+local function openFromTile(convo)
+    if not convo or not ns.Hub then return end
+    local mode = ns.StripClick()
+    if mode == "one" then
+        ns.Side.Close()
+        if ns.Hub.OneShowing(convo.key) then
+            ns.Hub.Close()
+        else
+            ns.Hub.OpenOne(convo.key)
+        end
+    elseif mode == "solo" then
+        ns.Side.Close()
+        if ns.Hub.SoloShowing(convo.key) then
+            ns.Hub.CloseOne(convo.key)
+        else
+            ns.Hub.OpenSolo(convo.key)
+        end
+    else
+        ns.Side.Toggle(convo.key)
+    end
+end
+
+local function onStripWheel(_, delta)
+    if overflowMode() ~= "scroll" then return end
+    awakeUntil = GetTime() + AWAKE
+    if delta > 0 then
+        scrollOffset = math.max(0, scrollOffset - 1)
+    elseif delta < 0 then
+        scrollOffset = scrollOffset + 1
+    end
+    ns.Side.Refresh()
+end
+
 local function makeTile(parent)
     local button = CreateFrame("Button", nil, parent)
     button:SetSize(34, 34)
     button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    if button.EnableMouseWheel then
+        button:EnableMouseWheel(true)
+        button:SetScript("OnMouseWheel", onStripWheel)
+    end
     local bg = button:CreateTexture(nil, "BACKGROUND")
     bg:SetAllPoints()
     bg:SetColorTexture(0.08, 0.08, 0.09, 0.95)
@@ -144,26 +194,213 @@ local function makeTile(parent)
             ns.OpenMenu(self, convo)
             return
         end
-        local mode = ns.StripClick()
-        if mode == "one" then
-            ns.Side.Close()
-            if ns.Hub.OneShowing(convo.key) then
-                ns.Hub.Close()
-            else
-                ns.Hub.OpenOne(convo.key)
-            end
-        elseif mode == "solo" then
-            ns.Side.Close()
-            if ns.Hub.SoloShowing(convo.key) then
-                ns.Hub.CloseOne(convo.key)
-            else
-                ns.Hub.OpenSolo(convo.key)
-            end
-        else
-            ns.Side.Toggle(convo.key)
-        end
+        openFromTile(convo)
     end)
     return button
+end
+
+local function ensureOverflowBtn(parent)
+    if overflowBtn then return overflowBtn end
+    local btn = CreateFrame("Button", nil, parent)
+    btn:SetSize(34, 34)
+    btn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    if btn.EnableMouseWheel then
+        btn:EnableMouseWheel(true)
+        btn:SetScript("OnMouseWheel", onStripWheel)
+    end
+    local label = btn:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    label:SetPoint("CENTER", 0, 0)
+    btn.label = label
+    ns.TrackFont(label, "tile")
+    btn:SetScript("OnEnter", function(self)
+        awakeUntil = GetTime() + AWAKE
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(ns.Lf("%1$d more conversations", #overflowList))
+        GameTooltip:AddLine(ns.L("Left-click: pick a conversation. Right-click: open whisper window."), 0.8, 0.8, 0.8, true)
+        GameTooltip:Show()
+    end)
+    btn:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+        awakeUntil = GetTime() + AWAKE
+    end)
+    btn:SetScript("OnClick", function(self, mouseButton)
+        if mouseButton == "RightButton" then
+            if ns.Hub and ns.Hub.Toggle then
+                ns.Hub.Toggle()
+            end
+            return
+        end
+        if MenuUtil and MenuUtil.CreateContextMenu then
+            MenuUtil.CreateContextMenu(self, function(_, root)
+                root:CreateTitle(ns.Lf("%1$d more conversations", #overflowList))
+                for i = 1, #overflowList do
+                    local c = overflowList[i]
+                    local title = ns.DisplayName(c)
+                    if (c.unread or 0) > 0 then
+                        title = title .. " (" .. tostring(c.unread) .. ")"
+                    end
+                    root:CreateButton(title, function()
+                        openFromTile(c)
+                    end)
+                end
+                root:CreateDivider()
+                root:CreateButton(ns.L("Open whisper window"), function()
+                    if ns.Hub and ns.Hub.Toggle then
+                        ns.Hub.Toggle()
+                    end
+                end)
+            end)
+        elseif ns.Hub and ns.Hub.Toggle then
+            ns.Hub.Toggle()
+        end
+    end)
+    btn:Hide()
+    overflowBtn = btn
+    return btn
+end
+
+local function makeScrollBtn(parent, step)
+    local btn = CreateFrame("Button", nil, parent)
+    btn:SetSize(34, ARROW_SZ)
+    btn:RegisterForClicks("LeftButtonUp")
+    if btn.EnableMouseWheel then
+        btn:EnableMouseWheel(true)
+        btn:SetScript("OnMouseWheel", onStripWheel)
+    end
+    local label = btn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    label:SetPoint("CENTER", 0, 0)
+    btn.label = label
+    btn:SetScript("OnEnter", function()
+        awakeUntil = GetTime() + AWAKE
+    end)
+    btn:SetScript("OnLeave", function()
+        awakeUntil = GetTime() + AWAKE
+    end)
+    btn:SetScript("OnClick", function()
+        awakeUntil = GetTime() + AWAKE
+        scrollOffset = math.max(0, scrollOffset + step)
+        ns.Side.Refresh()
+    end)
+    btn:Hide()
+    return btn
+end
+
+local function ensureScrollBtns(parent)
+    if not scrollPrev then
+        scrollPrev = makeScrollBtn(parent, -1)
+    end
+    if not scrollNext then
+        scrollNext = makeScrollBtn(parent, 1)
+    end
+    return scrollPrev, scrollNext
+end
+
+local function availableSpan(grow)
+    if not anchor or not UIParent then return nil end
+    local uiW = UIParent.GetWidth and UIParent:GetWidth()
+    local uiH = UIParent.GetHeight and UIParent:GetHeight()
+    if type(uiW) ~= "number" or type(uiH) ~= "number" or uiW <= 0 or uiH <= 0 then
+        return nil
+    end
+    if grow == "down" then
+        local bot = anchor.GetBottom and anchor:GetBottom()
+        if type(bot) ~= "number" then return nil end
+        return (bot - GAP) - EDGE_MARGIN
+    elseif grow == "up" then
+        local top = anchor.GetTop and anchor:GetTop()
+        if type(top) ~= "number" then return nil end
+        return (uiH - (top + GAP)) - EDGE_MARGIN
+    elseif grow == "left" then
+        local left = anchor.GetLeft and anchor:GetLeft()
+        if type(left) ~= "number" then return nil end
+        return (left - GAP) - EDGE_MARGIN
+    else
+        local right = anchor.GetRight and anchor:GetRight()
+        if type(right) ~= "number" then return nil end
+        return (uiW - (right + GAP)) - EDGE_MARGIN
+    end
+end
+
+local function fitCount(avail, tile, fallback)
+    if type(avail) ~= "number" then
+        return fallback
+    end
+    local n = math.floor((avail + GAP) / (tile + GAP))
+    if n < 1 then n = 1 end
+    return n
+end
+
+local function wrapSignFor(grow, tile)
+    local uiW = UIParent and UIParent.GetWidth and UIParent:GetWidth()
+    local uiH = UIParent and UIParent.GetHeight and UIParent:GetHeight()
+    local hasGeo = anchor and type(uiW) == "number" and type(uiH) == "number" and uiW > 0 and uiH > 0
+    if grow == "down" or grow == "up" then
+        local sign = ns.Setting("side") == "left" and -1 or 1
+        if hasGeo then
+            local left = anchor.GetLeft and anchor:GetLeft()
+            local right = anchor.GetRight and anchor:GetRight()
+            if type(left) == "number" and type(right) == "number" then
+                if sign > 0 and right + tile + GAP > uiW - EDGE_MARGIN and left - tile - GAP >= EDGE_MARGIN then
+                    sign = -1
+                elseif sign < 0 and left - tile - GAP < EDGE_MARGIN and right + tile + GAP <= uiW - EDGE_MARGIN then
+                    sign = 1
+                end
+            end
+        end
+        return sign
+    else
+        if hasGeo then
+            local bot = anchor.GetBottom and anchor:GetBottom()
+            if type(bot) == "number" then
+                return bot < (uiH * 0.5) and 1 or -1
+            end
+        end
+        return 1
+    end
+end
+
+function ns.Side.LayoutPlan(total, fit, mode, offset, scrollFit)
+    if mode ~= "overflow" and mode ~= "scroll" then
+        mode = "wrap"
+    end
+    fit = math.max(1, tonumber(fit) or 1)
+    total = math.max(0, tonumber(total) or 0)
+    if total == 0 then
+        return {
+            mode = mode, fit = fit, start = 1, visible = 0, overflow = 0,
+            scrolling = false, offset = 0, maxOffset = 0, lines = 0, perLine = 0,
+        }
+    end
+    if total <= fit then
+        return {
+            mode = mode, fit = fit, start = 1, visible = total, overflow = 0,
+            scrolling = false, offset = 0, maxOffset = 0, lines = 1, perLine = total,
+        }
+    end
+    if mode == "overflow" then
+        local vis = math.max(0, fit - 1)
+        return {
+            mode = mode, fit = fit, start = 1, visible = vis, overflow = total - vis,
+            scrolling = false, offset = 0, maxOffset = 0, lines = 1, perLine = vis + 1,
+        }
+    end
+    if mode == "scroll" then
+        local sfit = math.max(1, tonumber(scrollFit) or math.max(1, fit - 1))
+        local vis = math.min(total, sfit)
+        local maxOff = math.max(0, total - vis)
+        local off = math.floor(tonumber(offset) or 0)
+        if off < 0 then off = 0 end
+        if off > maxOff then off = maxOff end
+        return {
+            mode = mode, fit = fit, start = off + 1, visible = vis, overflow = 0,
+            scrolling = true, offset = off, maxOffset = maxOff, lines = 1, perLine = vis,
+        }
+    end
+    local lines = math.ceil(total / fit)
+    return {
+        mode = "wrap", fit = fit, start = 1, visible = total, overflow = 0,
+        scrolling = false, offset = 0, maxOffset = 0, lines = lines, perLine = fit,
+    }
 end
 
 local function animateWidth(target, done)
@@ -210,6 +447,11 @@ function ns.Side.Place()
     if not ready or not anchor or not bubble or not row or not ChatFrame1 then return end
     if sizing then return end
     local tile = ns.TileSize()
+    if card and card.SetScale then
+        local sc = tonumber(ns.Setting("windowScale")) or 100
+        if sc < 75 then sc = 75 elseif sc > 150 then sc = 150 end
+        card:SetScale(sc / 100)
+    end
     local grow = growDir()
     local fly = cardFlyDir(grow)
     local moved = savedPoint() or unlockAnchored()
@@ -241,27 +483,50 @@ function ns.Side.Place()
     if ns.Side.SyncMinimap then
         ns.Side.SyncMinimap()
     end
+    local lines = row.lines or 1
+    local perLine = row.perLine or row.count or 0
+    local wrapSign = row.wrapSign or 1
+    local scrolling = row.scrolling and true or false
+    local extraWrap = lines > 1 and ((lines - 1) * (tile + GAP)) or 0
     row:ClearAllPoints()
     if grow == "left" then
-        row:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMLEFT", -GAP, 0)
+        if wrapSign < 0 then
+            row:SetPoint("TOPRIGHT", anchor, "TOPLEFT", -GAP, 0)
+        else
+            row:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMLEFT", -GAP, 0)
+        end
     elseif grow == "up" then
-        row:SetPoint("BOTTOMLEFT", anchor, "TOPLEFT", 0, GAP)
+        if wrapSign < 0 then
+            row:SetPoint("BOTTOMRIGHT", anchor, "TOPRIGHT", 0, GAP)
+        else
+            row:SetPoint("BOTTOMLEFT", anchor, "TOPLEFT", 0, GAP)
+        end
     elseif grow == "down" then
-        row:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -GAP)
+        if wrapSign < 0 then
+            row:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -GAP)
+        else
+            row:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -GAP)
+        end
     else
-        row:SetPoint("BOTTOMLEFT", anchor, "BOTTOMRIGHT", GAP, 0)
+        if wrapSign < 0 then
+            row:SetPoint("TOPLEFT", anchor, "TOPRIGHT", GAP, 0)
+        else
+            row:SetPoint("BOTTOMLEFT", anchor, "BOTTOMRIGHT", GAP, 0)
+        end
     end
     if card then
         card:ClearAllPoints()
         local width = cardOpen and cardWidth() or 1
         local besideChat = not moved and (fly == "left" or fly == "right") and ns.Setting("look") ~= "compact"
         local verticalStrip = grow == "down" or grow == "up"
+        local shiftX = (verticalStrip and ((fly == "right" and wrapSign > 0) or (fly == "left" and wrapSign < 0))) and extraWrap or 0
+        local shiftY = ((not verticalStrip) and ((fly == "up" and wrapSign > 0) or (fly == "down" and wrapSign < 0))) and extraWrap or 0
         if besideChat and verticalStrip then
             card:SetHeight(ChatFrame1:GetHeight() or cardHeight())
             if fly == "left" then
-                card:SetPoint("TOPRIGHT", anchor, "TOPLEFT", -GAP, 0)
+                card:SetPoint("TOPRIGHT", anchor, "TOPLEFT", -(GAP + shiftX), 0)
             else
-                card:SetPoint("TOPLEFT", anchor, "TOPRIGHT", GAP, 0)
+                card:SetPoint("TOPLEFT", anchor, "TOPRIGHT", GAP + shiftX, 0)
             end
         elseif besideChat and fly == "left" then
             card:SetPoint("TOPRIGHT", ChatFrame1, "TOPLEFT", -2, 0)
@@ -272,15 +537,15 @@ function ns.Side.Place()
         else
             card:SetHeight(cardHeight())
             if fly == "left" then
-                card:SetPoint("TOPRIGHT", anchor, "TOPLEFT", -GAP, 0)
+                card:SetPoint("TOPRIGHT", anchor, "TOPLEFT", -(GAP + shiftX), 0)
             elseif fly == "up" then
-                card:SetPoint("BOTTOMLEFT", anchor, "TOPLEFT", 0, GAP)
+                card:SetPoint("BOTTOMLEFT", anchor, "TOPLEFT", 0, GAP + shiftY)
             elseif fly == "down" then
-                card:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -GAP)
+                card:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -(GAP + shiftY))
             elseif grow == "up" then
-                card:SetPoint("BOTTOMLEFT", anchor, "BOTTOMRIGHT", GAP, 0)
+                card:SetPoint("BOTTOMLEFT", anchor, "BOTTOMRIGHT", GAP + shiftX, 0)
             else
-                card:SetPoint("TOPLEFT", anchor, "TOPRIGHT", GAP, 0)
+                card:SetPoint("TOPLEFT", anchor, "TOPRIGHT", GAP + shiftX, 0)
             end
         end
         if not card:GetScript("OnUpdate") then
@@ -316,14 +581,49 @@ function ns.Side.Place()
             preview:SetPoint("BOTTOM", anchor, "TOP", 0, 4)
         end
     end
-    local count = row.count or 0
-    local span = count > 0 and (count * tile + (count - 1) * GAP) or 1
+    local primary = perLine > 0 and (perLine * tile + (perLine - 1) * GAP) or 1
+    if scrolling then
+        primary = primary + 2 * (ARROW_SZ + GAP)
+    end
+    local secondary = lines > 0 and (lines * tile + (lines - 1) * GAP) or tile
     if grow == "up" or grow == "down" then
-        row:SetWidth(tile)
-        row:SetHeight(span)
+        row:SetWidth(secondary)
+        row:SetHeight(primary)
     else
-        row:SetHeight(tile)
-        row:SetWidth(span)
+        row:SetHeight(secondary)
+        row:SetWidth(primary)
+    end
+end
+
+local function placeSlot(frame, grow, wrapSign, p, s, tile, lead)
+    frame:ClearAllPoints()
+    local step = tile + GAP
+    local po = (lead or 0) + p * step
+    local so = s * step * wrapSign
+    if grow == "left" then
+        if wrapSign < 0 then
+            frame:SetPoint("TOPRIGHT", row, "TOPRIGHT", -po, so)
+        else
+            frame:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -po, so)
+        end
+    elseif grow == "up" then
+        if wrapSign < 0 then
+            frame:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", so, po)
+        else
+            frame:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", so, po)
+        end
+    elseif grow == "down" then
+        if wrapSign < 0 then
+            frame:SetPoint("TOPRIGHT", row, "TOPRIGHT", so, -po)
+        else
+            frame:SetPoint("TOPLEFT", row, "TOPLEFT", so, -po)
+        end
+    else
+        if wrapSign < 0 then
+            frame:SetPoint("TOPLEFT", row, "TOPLEFT", po, so)
+        else
+            frame:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", po, so)
+        end
     end
 end
 
@@ -342,12 +642,22 @@ function ns.Side.Refresh()
         end
     end
     local tile = ns.TileSize()
-    while #tiles < #shown do
+    local grow = growDir()
+    local mode = overflowMode()
+    local avail = availableSpan(grow)
+    local fit = fitCount(avail, tile, maxTiles)
+    local scrollFit = type(avail) == "number" and fitCount(avail - 2 * (ARROW_SZ + GAP), tile, math.max(1, fit - 1)) or math.max(1, fit - 1)
+    local plan = ns.Side.LayoutPlan(#shown, fit, mode, scrollOffset, scrollFit)
+    scrollOffset = plan.offset
+    local wrapSign = wrapSignFor(grow, tile)
+    local lead = plan.scrolling and (ARROW_SZ + GAP) or 0
+
+    while #tiles < plan.visible do
         tiles[#tiles + 1] = makeTile(row)
     end
     for i = 1, #tiles do
         local button = tiles[i]
-        local c = shown[i]
+        local c = i <= plan.visible and shown[plan.start + i - 1] or nil
         button:SetSize(tile, tile)
         if not c then
             button:Hide()
@@ -355,18 +665,16 @@ function ns.Side.Refresh()
             button.wwKeepVisible = nil
         else
             button.convo = c
-            button:ClearAllPoints()
-            local offset = (i - 1) * (tile + GAP)
-            local grow = growDir()
-            if grow == "left" then
-                button:SetPoint("RIGHT", row, "RIGHT", -offset, 0)
-            elseif grow == "up" then
-                button:SetPoint("BOTTOM", row, "BOTTOM", 0, offset)
-            elseif grow == "down" then
-                button:SetPoint("TOP", row, "TOP", 0, -offset)
+            local idx = i - 1
+            local p, s
+            if plan.mode == "wrap" and plan.lines > 1 then
+                p = idx % plan.fit
+                s = math.floor(idx / plan.fit)
             else
-                button:SetPoint("LEFT", row, "LEFT", offset, 0)
+                p = idx
+                s = 0
             end
+            placeSlot(button, grow, wrapSign, p, s, tile, lead)
             local r, g, b = ns.ClassColor(c.class)
             button.bg:Hide()
             local edge
@@ -398,7 +706,97 @@ function ns.Side.Refresh()
             button:Show()
         end
     end
-    row.count = #shown
+
+    overflowList = {}
+    if plan.overflow > 0 then
+        local hasUnread = false
+        for i = plan.visible + 1, #shown do
+            overflowList[#overflowList + 1] = shown[i]
+            if (shown[i].unread or 0) > 0 then
+                hasUnread = true
+            end
+        end
+        local ob = ensureOverflowBtn(row)
+        ob:SetSize(tile, tile)
+        placeSlot(ob, grow, wrapSign, plan.visible, 0, tile, 0)
+        local ar, ag, ab = ns.Accent()
+        local edge = ns.CornerRadius() > 0 and (hasUnread and { ar, ag, ab, 0.95 } or { 0.35, 0.40, 0.45, 0.85 }) or nil
+        ns.PaintRounded(ob, { 0.08, 0.09, 0.11, 0.95 }, edge)
+        ob.label:SetText("+" .. tostring(plan.overflow))
+        if hasUnread then
+            ob.label:SetTextColor(ar, ag, ab)
+        else
+            ob.label:SetTextColor(0.88, 0.91, 0.94)
+        end
+        ob:Show()
+    elseif overflowBtn then
+        overflowBtn:Hide()
+    end
+
+    if plan.scrolling then
+        local prevB, nextB = ensureScrollBtns(row)
+        local vertical = grow == "down" or grow == "up"
+        local bw = vertical and tile or ARROW_SZ
+        local bh = vertical and ARROW_SZ or tile
+        prevB:SetSize(bw, bh)
+        nextB:SetSize(bw, bh)
+        prevB:ClearAllPoints()
+        nextB:ClearAllPoints()
+        if grow == "down" then
+            prevB:SetPoint("TOP", row, "TOP", 0, 0)
+            nextB:SetPoint("BOTTOM", row, "BOTTOM", 0, 0)
+            prevB.label:SetText("^")
+            nextB.label:SetText("v")
+        elseif grow == "up" then
+            prevB:SetPoint("BOTTOM", row, "BOTTOM", 0, 0)
+            nextB:SetPoint("TOP", row, "TOP", 0, 0)
+            prevB.label:SetText("v")
+            nextB.label:SetText("^")
+        elseif grow == "left" then
+            prevB:SetPoint("RIGHT", row, "RIGHT", 0, 0)
+            nextB:SetPoint("LEFT", row, "LEFT", 0, 0)
+            prevB.label:SetText(">")
+            nextB.label:SetText("<")
+        else
+            prevB:SetPoint("LEFT", row, "LEFT", 0, 0)
+            nextB:SetPoint("RIGHT", row, "RIGHT", 0, 0)
+            prevB.label:SetText("<")
+            nextB.label:SetText(">")
+        end
+        local prevUnread, nextUnread = false, false
+        for i = 1, plan.start - 1 do
+            if (shown[i].unread or 0) > 0 then prevUnread = true break end
+        end
+        for i = plan.start + plan.visible, #shown do
+            if (shown[i].unread or 0) > 0 then nextUnread = true break end
+        end
+        local ar, ag, ab = ns.Accent()
+        ns.PaintRounded(prevB, { 0.08, 0.09, 0.11, 0.9 }, prevUnread and { ar, ag, ab, 0.9 } or nil)
+        ns.PaintRounded(nextB, { 0.08, 0.09, 0.11, 0.9 }, nextUnread and { ar, ag, ab, 0.9 } or nil)
+        if prevUnread then
+            prevB.label:SetTextColor(ar, ag, ab)
+        else
+            prevB.label:SetTextColor(0.85, 0.88, 0.92)
+        end
+        if nextUnread then
+            nextB.label:SetTextColor(ar, ag, ab)
+        else
+            nextB.label:SetTextColor(0.85, 0.88, 0.92)
+        end
+        prevB:SetAlpha(plan.offset > 0 and 1 or 0.35)
+        nextB:SetAlpha(plan.offset < plan.maxOffset and 1 or 0.35)
+        prevB:Show()
+        nextB:Show()
+    else
+        if scrollPrev then scrollPrev:Hide() end
+        if scrollNext then scrollNext:Hide() end
+    end
+
+    row.count = plan.perLine
+    row.perLine = plan.perLine
+    row.lines = plan.lines
+    row.wrapSign = wrapSign
+    row.scrolling = plan.scrolling
     local unread = ns.Unread()
     if unread > 0 then
         bubble.count:SetText(tostring(unread))
@@ -622,7 +1020,12 @@ function ns.Side.Init()
     count:Hide()
     bubble.count = count
     ns.TrackFont(count, "name")
-    bubble:SetScript("OnClick", function()
+    bubble:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    bubble:SetScript("OnClick", function(self, mouseButton)
+        if mouseButton == "RightButton" then
+            ns.OpenSettings()
+            return
+        end
         if ns.Hub and ns.Hub.Toggle then
             ns.Hub.Toggle()
         end
@@ -631,6 +1034,7 @@ function ns.Side.Init()
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText("Whisperwell")
         GameTooltip:AddLine(ns.L("Open the whisper window."), 1, 1, 1, true)
+        GameTooltip:AddLine(ns.L("Right-click: settings."), 1, 1, 1, true)
         GameTooltip:Show()
     end)
     bubble:SetScript("OnLeave", function()
@@ -642,6 +1046,10 @@ function ns.Side.Init()
 
     row = CreateFrame("Frame", nil, anchor)
     row:SetHeight(34)
+    if row.EnableMouseWheel then
+        row:EnableMouseWheel(true)
+        row:SetScript("OnMouseWheel", onStripWheel)
+    end
 
     card = CreateFrame("Frame", "WhisperwellCard", UIParent)
     card:SetFrameStrata("HIGH")
@@ -738,7 +1146,8 @@ function ns.Side.Init()
                 showPreview(c, last.text)
             end
         end
-        if cardOpen and cardKey and not ns.Get(cardKey) then
+        local cardConvo = cardOpen and cardKey and ns.Get(cardKey)
+        if cardOpen and cardKey and (not cardConvo or cardConvo.closed) then
             local nextList = ns.List()
             if nextList[1] then
                 ns.Side.Open(nextList[1].key)

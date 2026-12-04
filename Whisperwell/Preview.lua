@@ -1,7 +1,7 @@
 local _, ns = ...
 
 local LOGO = "Interface\\AddOns\\Whisperwell\\Media\\logo-ui.png"
-local PREVIEW_H = 176
+local PREVIEW_H = 232
 
 local previews = {}
 local owned = {}
@@ -65,7 +65,7 @@ local function buildPreview(header)
     local listBg = list:CreateTexture(nil, "BACKGROUND")
     listBg:SetAllPoints()
     local search = list:CreateTexture(nil, "ARTWORK")
-    search:SetHeight(10)
+    search:SetHeight(16)
     local searchText = addText(list)
     searchText:SetText(ns.L("Search"))
     local clearText = addText(list)
@@ -84,6 +84,7 @@ local function buildPreview(header)
     chat:EnableMouse(false)
     local line1 = addText(chat)
     local line2 = addText(chat)
+    local line3 = addText(chat)
     local reply = chat:CreateTexture(nil, "ARTWORK")
     reply:SetHeight(12)
     box.mock = mock
@@ -102,6 +103,7 @@ local function buildPreview(header)
     box.chat = chat
     box.line1 = line1
     box.line2 = line2
+    box.line3 = line3
     box.reply = reply
     return box
 end
@@ -132,7 +134,7 @@ function ns.RefreshSettingsPreview(box, width)
     end
     local maxW = (type(width) == "number" and width or box:GetWidth() or 560) - 24
     if maxW < 220 then maxW = 220 end
-    local maxH = PREVIEW_H - 12
+    local maxH = PREVIEW_H - 16
     local separate = ns.Setting("windows") == "separate"
     local aspectW = separate and (ns.Setting("soloW") or 340) or (ns.Setting("hubW") or 640)
     local aspectH = separate and (ns.Setting("soloH") or 380) or (ns.Setting("hubH") or 440)
@@ -144,8 +146,8 @@ function ns.RefreshSettingsPreview(box, width)
         mockW = maxW
         mockH = mockW * (aspectH / aspectW)
     end
-    if mockH < 96 then
-        mockH = 96
+    if mockH < 150 then
+        mockH = 150
         mockW = maxH > 0 and math.min(maxW, mockH * (aspectW / aspectH)) or maxW
     end
     local mock = box.mock
@@ -199,8 +201,12 @@ function ns.RefreshSettingsPreview(box, width)
     if hubW < 1 then hubW = 1 end
     local compact = (not separate) and listW < 118
     local listPx = math.floor(mockW * (listW / hubW))
-    if listPx < 28 then listPx = 28 end
-    if listPx > mockW - 80 then listPx = mockW - 80 end
+    if compact then
+        if listPx < 28 then listPx = 28 end
+    elseif listPx < 112 then
+        listPx = 112
+    end
+    if listPx > mockW * 0.5 then listPx = math.floor(mockW * 0.5) end
     local list = box.list
     list:SetShown(not separate)
     box.split:SetShown(not separate)
@@ -278,16 +284,17 @@ function ns.RefreshSettingsPreview(box, width)
                 row.bg:SetPoint("TOPLEFT", row.icon, "TOPLEFT", -1, 1)
                 row.bg:SetPoint("BOTTOMRIGHT", row.icon, "BOTTOMRIGHT", 1, -1)
             else
-                local top = searchOn and 18 or 4
-                local y = -top - ((i - 1) * 24)
+                local rowH = nameSize + msgSize + 12
+                local top = searchOn and 26 or 6
+                local y = -top - ((i - 1) * (rowH + 4))
                 row.bg:SetPoint("TOPLEFT", list, "TOPLEFT", 2, y)
                 row.bg:SetPoint("TOPRIGHT", list, "TOPRIGHT", -2, y)
-                row.bg:SetHeight(22)
-                row.icon:SetSize(14, 14)
-                row.icon:SetPoint("LEFT", row.bg, "LEFT", 3, 0)
-                row.name:SetPoint("TOPLEFT", row.icon, "TOPRIGHT", 3, 1)
+                row.bg:SetHeight(rowH)
+                row.icon:SetSize(18, 18)
+                row.icon:SetPoint("LEFT", row.bg, "LEFT", 4, 0)
+                row.name:SetPoint("TOPLEFT", row.bg, "TOPLEFT", 26, -4)
                 row.name:SetPoint("RIGHT", row.bg, "RIGHT", -2, 0)
-                row.sub:SetPoint("BOTTOMLEFT", row.icon, "BOTTOMRIGHT", 3, -1)
+                row.sub:SetPoint("BOTTOMLEFT", row.bg, "BOTTOMLEFT", 26, 4)
                 row.sub:SetPoint("RIGHT", row.bg, "RIGHT", -2, 0)
             end
             if i == 1 then
@@ -309,13 +316,28 @@ function ns.RefreshSettingsPreview(box, width)
     box.line2:SetPoint("TOPRIGHT", box.line1, "BOTTOMRIGHT", 0, -2)
     box.line2:SetText(ns.Lf("You: %1$s", ns.Emote("Hey :)") or "Hey :)"))
     box.line2:SetTextColor(youR, youG, youB)
+    if box.line3 then
+        local emojiSize = ns.SingleEmojiSize and ns.SingleEmojiSize() or 28
+        ns.ApplyFont(box.line3, msgSize)
+        box.line3:ClearAllPoints()
+        box.line3:SetPoint("TOPLEFT", box.line2, "BOTTOMLEFT", 0, -4)
+        box.line3:SetPoint("TOPRIGHT", box.line2, "BOTTOMRIGHT", 0, -4)
+        box.line3:SetText("|TInterface\\AddOns\\Whisperwell\\Media\\Emoji\\fire.tga:" .. emojiSize .. ":" .. emojiSize .. "|t")
+    end
     paint(box.reply, colors.card or colors.panel or colors.bg)
     box.reply:ClearAllPoints()
     box.reply:SetPoint("BOTTOMLEFT", box.chat, "BOTTOMLEFT", 0, 0)
     box.reply:SetPoint("BOTTOMRIGHT", box.chat, "BOTTOMRIGHT", 0, 0)
 end
 
-function ns.SettingsPreviewHeader(header, width)
+function ns.HideSettingsPreview(header)
+    local box = header and owned[header]
+    if box then
+        box:Hide()
+    end
+end
+
+function ns.SettingsPreviewHeader(header, width, yOffset)
     local box = owned[header]
     if not box then
         box = buildPreview(header)
@@ -324,9 +346,10 @@ function ns.SettingsPreviewHeader(header, width)
     else
         box:SetParent(header)
     end
+    local top = (type(yOffset) == "number" and yOffset or 0) - 4
     box:ClearAllPoints()
-    box:SetPoint("TOPLEFT", header, "TOPLEFT", 8, -4)
-    box:SetPoint("TOPRIGHT", header, "TOPRIGHT", -8, -4)
+    box:SetPoint("TOPLEFT", header, "TOPLEFT", 8, top)
+    box:SetPoint("TOPRIGHT", header, "TOPRIGHT", -8, top)
     box:SetHeight(PREVIEW_H)
     box:Show()
     ns.RefreshSettingsPreview(box, width)
