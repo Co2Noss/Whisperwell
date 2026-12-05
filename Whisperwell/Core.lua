@@ -49,6 +49,13 @@ ns.DEFAULTS = {
     showStrip = true,
     showGear = true,
     minimapAngle = 45,
+    privacySendTyping = true,
+    privacySendSeen = true,
+    privacyShareStyle = true,
+    privacyGroupInvites = "everyone",
+    requestsOn = false,
+    discoveryOn = true,
+    discoverySharing = "everyone",
 }
 
 ns.convos = {}
@@ -333,7 +340,7 @@ local function chatNoticeFrame()
     local frame = CreateFrame("Frame", "WhisperwellChatNotice", UIParent)
     frame:SetSize(280, 148)
     frame:SetPoint("CENTER", UIParent, "CENTER", 0, 80)
-    frame:SetFrameStrata("DIALOG")
+    frame:SetFrameStrata("FULLSCREEN_DIALOG")
     frame:EnableMouse(true)
     if frame.SetClampedToScreen then
         frame:SetClampedToScreen(true)
@@ -550,7 +557,7 @@ function ns.DebugReport()
         "Convos=" .. tostring(convoCount()) .. " Errors=" .. tostring(#ns.debugErrors),
         "Chat queue: waiting=" .. tostring(ns.pendingChat and #ns.pendingChat or 0) .. " dropped=" .. tostring(ns.pendingDropped or 0) .. " locked=" .. tostring(ns.Locked()),
         peerLine(),
-        "Trusted contacts: " .. tostring(trustedCount()) .. " | History: " .. tostring(ns.History and ns.History.Open and "ready" or "missing"),
+        "Trusted contacts: " .. tostring(trustedCount()) .. " | Blocks: " .. tostring(ns.ListBlocks and #ns.ListBlocks() or 0) .. " | History: " .. tostring(ns.History and ns.History.Open and "ready" or "missing"),
         "Notice: strip=" .. (ns.Setting("stripPoint") and "saved" or "default") .. " preview=" .. (ns.Setting("previewPoint") and "saved" or "default"),
     }
     for i = 1, #ns.debugErrors do
@@ -568,7 +575,7 @@ local function debugDialog()
     local frame = CreateFrame("Frame", "WhisperwellDebug", UIParent)
     frame:SetSize(440, 300)
     frame:SetPoint("CENTER", UIParent, "CENTER", 0, 60)
-    frame:SetFrameStrata("DIALOG")
+    frame:SetFrameStrata("FULLSCREEN_DIALOG")
     frame:EnableMouse(true)
     if frame.SetClampedToScreen then
         frame:SetClampedToScreen(true)
@@ -708,7 +715,7 @@ local function linkDialog()
     local frame = CreateFrame("Frame", "WhisperwellLink", UIParent)
     frame:SetSize(420, 190)
     frame:SetPoint("CENTER", UIParent, "CENTER", 0, 60)
-    frame:SetFrameStrata("DIALOG")
+    frame:SetFrameStrata("FULLSCREEN_DIALOG")
     frame:EnableMouse(true)
     if frame.SetClampedToScreen then
         frame:SetClampedToScreen(true)
@@ -832,6 +839,21 @@ function ns.InitDB()
     end
     if type(WhisperwellDB.chars) ~= "table" then
         WhisperwellDB.chars = {}
+    end
+    if type(WhisperwellDB.muted) ~= "table" then
+        WhisperwellDB.muted = {}
+    end
+    if type(WhisperwellDB.nicknames) ~= "table" then
+        WhisperwellDB.nicknames = {}
+    end
+    if type(WhisperwellDB.alerts) ~= "table" then
+        WhisperwellDB.alerts = {}
+    end
+    if type(WhisperwellDB.blocks) ~= "table" then
+        WhisperwellDB.blocks = {}
+    end
+    if type(WhisperwellDB.discoveryHide) ~= "table" then
+        WhisperwellDB.discoveryHide = {}
     end
 end
 
@@ -1034,6 +1056,168 @@ function ns.SetNote(c, text)
         WhisperwellDB.notes[c.name] = text
     end
     ns.Fire(c.key, "note")
+end
+
+local function contactKey(keyOrConvo)
+    local raw
+    if type(keyOrConvo) == "table" then
+        if keyOrConvo.demo then return nil end
+        raw = keyOrConvo.key or (keyOrConvo.bn and ("bn:" .. tostring(keyOrConvo.bn))) or keyOrConvo.name
+    elseif type(keyOrConvo) == "string" then
+        raw = keyOrConvo
+    end
+    if type(raw) ~= "string" or raw == "" then
+        return nil
+    end
+    if string.sub(raw, 1, 3) == "bn:" then
+        return raw
+    end
+    local tk = ns.ToonKey(raw) or raw
+    return string.lower(tk)
+end
+
+function ns.IsMuted(c)
+    local key = contactKey(c)
+    local muted = WhisperwellDB and WhisperwellDB.muted
+    return key ~= nil and type(muted) == "table" and muted[key] == true
+end
+
+function ns.SetMuted(c, on)
+    local key = contactKey(c)
+    if not key then return end
+    ns.InitDB()
+    if on then
+        WhisperwellDB.muted[key] = true
+    else
+        WhisperwellDB.muted[key] = nil
+    end
+    ns.Fire(type(c) == "table" and c.key or key, "convo")
+end
+
+function ns.Nickname(c)
+    local key = contactKey(c)
+    local nicks = WhisperwellDB and WhisperwellDB.nicknames
+    local v = key and type(nicks) == "table" and nicks[key] or nil
+    if type(v) == "string" and v ~= "" then
+        return v
+    end
+    return nil
+end
+
+function ns.SetNickname(c, text)
+    local key = contactKey(c)
+    if not key then return end
+    ns.InitDB()
+    if type(text) == "string" then
+        text = string.match(text, "^%s*(.-)%s*$") or ""
+    else
+        text = ""
+    end
+    if text == "" then
+        WhisperwellDB.nicknames[key] = nil
+    else
+        WhisperwellDB.nicknames[key] = text
+    end
+    ns.Fire(type(c) == "table" and c.key or key, "convo")
+end
+
+function ns.HasAlert(c)
+    local key = contactKey(c)
+    local alerts = WhisperwellDB and WhisperwellDB.alerts
+    return key ~= nil and type(alerts) == "table" and alerts[key] == true
+end
+
+function ns.SetAlert(c, on)
+    local key = contactKey(c)
+    if not key then return end
+    ns.InitDB()
+    if on then
+        WhisperwellDB.alerts[key] = true
+    else
+        WhisperwellDB.alerts[key] = nil
+    end
+    ns.Fire(type(c) == "table" and c.key or key, "convo")
+end
+
+function ns.IsBlocked(keyOrConvo)
+    local key = contactKey(keyOrConvo)
+    if not key then return false end
+    local blocks = WhisperwellDB and WhisperwellDB.blocks
+    if type(blocks) ~= "table" then return false end
+    local entry = blocks[key]
+    if type(entry) ~= "table" then return false end
+    local untilAt = tonumber(entry.untilAt) or 0
+    if untilAt > 0 and untilAt <= time() then
+        blocks[key] = nil
+        return false
+    end
+    return true
+end
+
+function ns.Block(keyOrConvo, durationSec, note)
+    local key = contactKey(keyOrConvo)
+    if not key then return false end
+    ns.InitDB()
+    local now = time()
+    local dur = tonumber(durationSec) or 0
+    local untilAt = dur > 0 and (now + dur) or 0
+    local label = type(keyOrConvo) == "table" and ns.RealName(keyOrConvo) or tostring(keyOrConvo)
+    WhisperwellDB.blocks[key] = {
+        key = key,
+        name = label,
+        at = now,
+        untilAt = untilAt,
+        note = type(note) == "string" and note ~= "" and note or nil,
+    }
+    ns.Fire(type(keyOrConvo) == "table" and keyOrConvo.key or key, "blocks")
+    return true
+end
+
+function ns.Unblock(keyOrConvo)
+    local key = contactKey(keyOrConvo)
+    if not key then return false end
+    local blocks = WhisperwellDB and WhisperwellDB.blocks
+    if type(blocks) ~= "table" or not blocks[key] then
+        return false
+    end
+    blocks[key] = nil
+    ns.Fire(key, "blocks")
+    return true
+end
+
+function ns.ListBlocks()
+    local blocks = WhisperwellDB and WhisperwellDB.blocks
+    if type(blocks) ~= "table" then return {} end
+    local now = time()
+    local out = {}
+    for k, entry in pairs(blocks) do
+        if type(entry) == "table" then
+            local untilAt = tonumber(entry.untilAt) or 0
+            if untilAt > 0 and untilAt <= now then
+                blocks[k] = nil
+            else
+                out[#out + 1] = {
+                    key = k,
+                    name = entry.name or k,
+                    at = entry.at or 0,
+                    untilAt = untilAt,
+                    note = entry.note,
+                }
+            end
+        end
+    end
+    table.sort(out, function(a, b)
+        return (a.at or 0) > (b.at or 0)
+    end)
+    return out
+end
+
+function ns.AcceptRequest(c)
+    if not c or c.demo then return end
+    ns.Trust(c, true)
+    c.request = nil
+    ns.Save(c)
+    ns.Fire(c.key, "convo")
 end
 
 function ns.ShortName(c, limit)
@@ -1382,6 +1566,7 @@ function ns.SetTrusted(c, on)
     end
     ns.Fire(c.key, "trust")
 end
+ns.Trust = ns.SetTrusted
 
 -- True when links from this sender need no warning: a trusted contact, or a
 -- character on your friends list.
@@ -1487,7 +1672,7 @@ function ns.RenderLine(text, trusted)
     return table.concat(out)
 end
 
-function ns.DisplayName(c)
+function ns.RealName(c)
     if not c then return "" end
     if c.bn then
         return c.tag or "Battle.net"
@@ -1516,6 +1701,17 @@ function ns.DisplayName(c)
         return base
     end
     return base .. "-" .. realm
+end
+
+function ns.DisplayName(c)
+    if not c then return "" end
+    if not c.group and not c.demo then
+        local nick = ns.Nickname and ns.Nickname(c)
+        if nick then
+            return nick
+        end
+    end
+    return ns.RealName(c)
 end
 
 function ns.ClassColor(class)
@@ -1832,11 +2028,16 @@ function ns.Add(c, text, me)
     c.closed = nil
     ns.seq = ns.seq + 1
     c.at = ns.seq
+    local pendingQuote = nil
+    if not me and ns.Peer and ns.Peer.ConsumePendingQuote then
+        pendingQuote = ns.Peer.ConsumePendingQuote(c)
+    end
     c.msgs[#c.msgs + 1] = {
         t = time(),
         me = me and true or nil,
         text = text,
         seq = ns.Peer and ns.Peer.NextSeq() or nil,
+        quote = pendingQuote,
     }
     ns.BumpRev(c)
     if ns.Peer and ns.Peer.Greet then
@@ -1854,9 +2055,12 @@ function ns.Add(c, text, me)
     ns.Save(c)
     trim()
     if not c.demo then
-        ns.PlayWhisperSound(me and "out" or "in")
-        if not me then
-            ns.FlashTaskbar()
+        local muted = not me and ns.IsMuted(c)
+        if not muted then
+            ns.PlayWhisperSound(me and "out" or "in")
+            if not me then
+                ns.FlashTaskbar()
+            end
         end
     end
     ns.Fire(c.key, me and "sent" or "heard")
@@ -2062,6 +2266,51 @@ local function maybeAway(c)
 end
 
 -- Returns "done" when the whisper was recorded, "ignored" when it is not one we keep,
+local function isGuildOrGroupMember(key)
+    local want = contactKey(key)
+    if not want then return false end
+    if type(IsInGuild) == "function" and IsInGuild()
+        and type(GetNumGuildMembers) == "function" and type(GetGuildRosterInfo) == "function" then
+        local okN, total = pcall(GetNumGuildMembers)
+        if okN and type(total) == "number" then
+            for i = 1, total do
+                local okG, fullName = pcall(GetGuildRosterInfo, i)
+                if okG and ns.Plain(fullName) and type(fullName) == "string" and fullName ~= "" then
+                    if contactKey(fullName) == want then
+                        return true
+                    end
+                end
+            end
+        end
+    end
+    if type(IsInGroup) == "function" and IsInGroup()
+        and type(GetNumGroupMembers) == "function" and type(UnitFullName) == "function" then
+        local inRaid = type(IsInRaid) == "function" and IsInRaid()
+        local count = GetNumGroupMembers() or 0
+        local prefix = inRaid and "raid" or "party"
+        local maxIdx = inRaid and count or (count - 1)
+        for i = 1, maxIdx do
+            local okU, n, r = pcall(UnitFullName, prefix .. i)
+            if okU and ns.Plain(n) and type(n) == "string" and n ~= "" then
+                local full = (ns.Plain(r) and type(r) == "string" and r ~= "") and (n .. "-" .. r) or n
+                if contactKey(full) == want then
+                    return true
+                end
+            end
+        end
+    end
+    return false
+end
+
+local function isKnownContact(c)
+    if not c then return true end
+    if c.bn then return true end
+    if ns.IsTrusted(c) then return true end
+    if ns.IsFriend(c) then return true end
+    if isGuildOrGroupMember(c.key or c.name) then return true end
+    return false
+end
+
 -- and "secret" when WoW hides its text or sender right now (chat lockdown), so it can be retried.
 local function heard(event, ...)
     local text = select(1, ...)
@@ -2073,6 +2322,7 @@ local function heard(event, ...)
     end
     local me = event == "CHAT_MSG_WHISPER_INFORM" or event == "CHAT_MSG_BN_WHISPER_INFORM"
     local c
+    local isNew = false
     if event == "CHAT_MSG_BN_WHISPER" or event == "CHAT_MSG_BN_WHISPER_INFORM" then
         local id = select(13, ...)
         if not ns.Plain(id) then
@@ -2081,8 +2331,13 @@ local function heard(event, ...)
         if type(id) ~= "number" then
             return "ignored"
         end
+        local key = "bn:" .. id
+        if not me and ns.IsBlocked(key) then
+            return "ignored"
+        end
+        isNew = (ns.convos[key] == nil)
         local tag = battleTag(id)
-        c = make("bn:" .. id, tag or "Battle.net", id)
+        c = make(key, tag or "Battle.net", id)
         if tag then
             c.tag = tag
             c.name = tag
@@ -2096,8 +2351,15 @@ local function heard(event, ...)
         if not key then
             return "ignored"
         end
+        if not me and ns.IsBlocked(key) then
+            return "ignored"
+        end
+        isNew = (ns.convos[key] == nil)
         c = make(key, key, nil)
         learnClass(c, select(12, ...))
+    end
+    if not me and isNew and ns.Setting("requestsOn") == true and not isKnownContact(c) then
+        c.request = true
     end
     ns.Add(c, text, me)
     if not me then
@@ -2191,6 +2453,12 @@ local function hideFromChat(_, event, ...)
     local text = select(1, ...)
     if not ns.Plain(text) or type(text) ~= "string" or text == "" then
         return false
+    end
+    if not ns.Locked() then
+        local key = chatEventKey(event, ...)
+        if key and ns.IsBlocked(key) then
+            return true
+        end
     end
     if (event == "CHAT_MSG_WHISPER_INFORM" or event == "CHAT_MSG_BN_WHISPER_INFORM")
         and ns.Setting("popOnSend") == false then
@@ -2558,7 +2826,7 @@ local function makePromptDialog(name, titleText, maxLen, onSubmit)
     local frame = CreateFrame("Frame", name, UIParent)
     frame:SetSize(280, 88)
     frame:SetPoint("CENTER", UIParent, "CENTER", 0, 80)
-    frame:SetFrameStrata("DIALOG")
+    frame:SetFrameStrata("FULLSCREEN_DIALOG")
     frame:EnableMouse(true)
     frame:Hide()
     local title = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
@@ -2619,6 +2887,16 @@ function ns.PromptNote(c)
     end)
     frame.convo = c
     frame.edit:SetText(ns.Note(c) or "")
+    frame:Show()
+end
+
+function ns.PromptNickname(c)
+    if not c or c.group or c.demo then return end
+    local frame = makePromptDialog("WhisperwellNickname", ns.L("Set nickname"), 32, function(convo, text)
+        ns.SetNickname(convo, text)
+    end)
+    frame.convo = c
+    frame.edit:SetText(ns.Nickname(c) or "")
     frame:Show()
 end
 
@@ -2860,7 +3138,7 @@ local function groupInviteDialog()
     local frame = CreateFrame("Frame", "WhisperwellGroupInvite", UIParent)
     frame:SetSize(360, 148)
     frame:SetPoint("CENTER", UIParent, "CENTER", 0, 80)
-    frame:SetFrameStrata("DIALOG")
+    frame:SetFrameStrata("FULLSCREEN_DIALOG")
     frame:EnableMouse(true)
     if frame.SetClampedToScreen then
         frame:SetClampedToScreen(true)
@@ -3066,6 +3344,18 @@ function ns.OpenMenu(owner, c)
         root:CreateButton(c.pinned and ns.L("Unpin") or ns.L("Pin"), function()
             ns.Pin(c, not c.pinned)
         end)
+        if not c.demo then
+            root:CreateButton(ns.IsMuted(c) and ns.L("Unmute") or ns.L("Mute"), function()
+                ns.SetMuted(c, not ns.IsMuted(c))
+            end)
+            root:CreateButton(ns.L("Set nickname"), function()
+                ns.PromptNickname(c)
+            end)
+            local alertLabel = ns.HasAlert(c) and ns.L("Stop online / zone alerts") or ns.L("Notify when online / zone change")
+            root:CreateButton(alertLabel, function()
+                ns.SetAlert(c, not ns.HasAlert(c))
+            end)
+        end
         if not c.bn and not c.demo then
             root:CreateButton(ns.L("Note"), function()
                 ns.PromptNote(c)
@@ -3099,6 +3389,21 @@ function ns.OpenMenu(owner, c)
             end
             root:CreateButton(ns.L("Ignore"), function()
                 ns.Ignore(c)
+            end)
+        end
+        if not c.demo then
+            local blkSub = root:CreateButton(ns.L("Block player"))
+            blkSub:CreateButton(ns.L("1 day"), function()
+                ns.Block(c, 86400)
+                ns.Forget(c)
+            end)
+            blkSub:CreateButton(ns.L("1 week"), function()
+                ns.Block(c, 604800)
+                ns.Forget(c)
+            end)
+            blkSub:CreateButton(ns.L("Forever"), function()
+                ns.Block(c, 0)
+                ns.Forget(c)
             end)
         end
         if ns.CanCopy(c) then
@@ -3203,6 +3508,29 @@ ns.eventFrame:SetScript("OnEvent", function(_, event, ...)
         ns.Listen()
         if ns.Peer and ns.Peer.Init then
             ns.Peer.Init()
+        end
+        if ns.Presence then
+            ns.Presence.OnAlert = function(alertKey, info, prev)
+                local c = ns.convos[alertKey]
+                local who = c and ns.DisplayName(c) or alertKey
+                local msg
+                if prev and not prev.online and info.online then
+                    msg = ns.Lf("%s came online", who)
+                elseif prev and prev.online and not info.online then
+                    msg = ns.Lf("%s went offline", who)
+                elseif info.online and info.zone and info.zone ~= "" then
+                    msg = ns.Lf("%s moved to %s", who, info.zone)
+                end
+                if msg and DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.AddMessage then
+                    DEFAULT_CHAT_FRAME:AddMessage("|cff66ccffWhisperwell:|r " .. msg)
+                end
+            end
+            if ns.Presence.Init then
+                ns.Presence.Init()
+            end
+        end
+        if ns.Discovery and ns.Discovery.Init then
+            ns.Discovery.Init()
         end
         if ns.Side and ns.Side.Init then
             ns.Side.Init()

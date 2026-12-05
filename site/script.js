@@ -158,7 +158,7 @@
   if (!input || !out || !issueBtn) return;
 
   var SAMPLE = [
-    'Whisperwell 1.3.2 | WoW 12.1.7 (120107) | Forever=false',
+    'Whisperwell 1.4.0 | WoW 12.1.7 (120107) | Forever=false',
     'AddOns: EllesmereUI=true EllesmereUIChat=true EUIStandaloneChat=false',
     'Host=EllesmereUI ChatReady=true ChatFrame1=true',
     'Init: skin=true options=true unlock=true',

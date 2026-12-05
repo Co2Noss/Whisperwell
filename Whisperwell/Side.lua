@@ -177,6 +177,11 @@ local function makeTile(parent)
     badge:SetPoint("BOTTOMRIGHT", -1, 2)
     button.badge = badge
     ns.TrackFont(badge, "message")
+    local dot = button:CreateTexture(nil, "OVERLAY")
+    dot:SetSize(6, 6)
+    dot:SetPoint("TOPRIGHT", button, "TOPRIGHT", -3, -3)
+    dot:Hide()
+    button.dot = dot
     button:SetScript("OnEnter", function(self)
         awakeUntil = GetTime() + AWAKE
         if self.convo then
@@ -703,6 +708,16 @@ function ns.Side.Refresh()
             else
                 button.badge:Hide()
             end
+            if button.dot then
+                local pinfo = (not c.group and not c.demo and ns.Presence and ns.Presence.Get) and ns.Presence.Get(c) or nil
+                if pinfo and ns.Presence.StatusColor then
+                    local dr, dg, db = ns.Presence.StatusColor(pinfo.status)
+                    button.dot:SetColorTexture(dr, dg, db, 1)
+                    button.dot:Show()
+                else
+                    button.dot:Hide()
+                end
+            end
             button:Show()
         end
     end
@@ -865,6 +880,7 @@ end
 
 local function showPreview(c, text)
     if not ns.Setting("preview") or not preview then return end
+    if c and ns.IsMuted and ns.IsMuted(c) then return end
     local body = text or ""
     if string.len(body) > 80 then
         body = string.sub(body, 1, 77) .. "..."

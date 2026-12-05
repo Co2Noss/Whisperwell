@@ -296,7 +296,7 @@ local function ensureFrame()
     local win = CreateFrame("Frame", "WhisperwellHistory", UIParent)
     win:SetSize(640, 440)
     win:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
-    win:SetFrameStrata("DIALOG")
+    win:SetFrameStrata("FULLSCREEN_DIALOG")
     win:EnableMouse(true)
     win:SetMovable(true)
     if win.SetClampedToScreen then

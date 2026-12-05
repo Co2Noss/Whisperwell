@@ -251,6 +251,45 @@ function ns.Peer.IsTyping(c)
     return true
 end
 
+local LOCAL_CAPS = "Q"
+
+local KNOWN_KINDS = {
+    HELLO = true,
+    HELLO_ACK = true,
+    STYLE = true,
+    THEME = true,
+    TYPING = true,
+    READ = true,
+    REACT = true,
+    STAMP = true,
+    NUDGE = true,
+    QUOTE = true,
+    LONG = true,
+}
+
+function ns.Peer.HasCap(c, cap)
+    if not c or not c.key or type(cap) ~= "string" or cap == "" then
+        return false
+    end
+    local p = peers[c.key]
+    if not p or not p.linked or type(p.caps) ~= "string" then
+        return false
+    end
+    return string.find(p.caps, cap, 1, true) ~= nil
+end
+
+function ns.Peer.ConsumePendingQuote(c)
+    if not c or not c.key then return nil end
+    local p = peers[c.key]
+    if not p or not p.pendingQuote then return nil end
+    local q = p.pendingQuote
+    p.pendingQuote = nil
+    if q.at and (GetTime() - q.at) > 15 then
+        return nil
+    end
+    return { seq = q.seq, text = q.text }
+end
+
 function ns.Peer.Greet(c)
     if not ns.Peer.Enabled() or not c or c.demo or not c.key then
         return false
@@ -258,8 +297,11 @@ function ns.Peer.Greet(c)
     if greeted[c.key] then
         return false
     end
-    local color, font, mood = myStyle()
-    local payload = ns.Peer.Encode("HELLO", PROTO, color, font, mood)
+    local color, font, mood = "", "", ""
+    if ns.Setting("privacyShareStyle") ~= false then
+        color, font, mood = myStyle()
+    end
+    local payload = ns.Peer.Encode("HELLO", PROTO, color, font, mood, LOCAL_CAPS)
     if payload and sendRaw(c, payload) then
         greeted[c.key] = true
         return true
@@ -269,6 +311,9 @@ end
 
 function ns.Peer.BroadcastStyle()
     if not ns.Peer.Enabled() then
+        return 0
+    end
+    if ns.Setting("privacyShareStyle") == false then
         return 0
     end
     local color, font, mood = myStyle()
@@ -1274,7 +1319,7 @@ function ns.Peer.SetChatFont(c, fontId)
 end
 
 function ns.Peer.NotifyTyping(c, active)
-    if not ns.Peer.Enabled() or ns.Setting("peerTyping") == false then
+    if not ns.Peer.Enabled() or ns.Setting("peerTyping") == false or ns.Setting("privacySendTyping") == false then
         return false
     end
     if not ns.Peer.IsLinked(c) then
@@ -1299,7 +1344,7 @@ function ns.Peer.NotifyTyping(c, active)
 end
 
 function ns.Peer.NotifyRead(c)
-    if not ns.Peer.Enabled() or ns.Setting("peerTyping") == false then
+    if not ns.Peer.Enabled() or ns.Setting("peerTyping") == false or ns.Setting("privacySendSeen") == false then
         return false
     end
     if not ns.Peer.IsLinked(c) or type(c.msgs) ~= "table" then
@@ -1330,6 +1375,23 @@ local function findMsgBySeq(c, seq)
         end
     end
     return nil
+end
+
+function ns.Peer.SendQuote(c, seq, excerpt)
+    if not ns.Peer.Enabled() or not c or not ns.Peer.HasCap(c, "Q") then
+        return false
+    end
+    local numSeq = tonumber(seq) or 0
+    local clean = tostring(excerpt or "")
+    clean = string.gsub(clean, "[|\r\n]", " ")
+    clean = string.match(clean, "^%s*(.-)%s*$") or ""
+    local prefix = PROTO .. "|QUOTE|" .. tostring(numSeq) .. "|"
+    local maxLen = MAX_PAYLOAD - #prefix
+    if maxLen < 1 then return false end
+    if #clean > maxLen then
+        clean = string.sub(clean, 1, maxLen)
+    end
+    return sendRaw(c, prefix .. clean)
 end
 
 function ns.Peer.ToggleReaction(c, seq, emojiKey)
@@ -1442,6 +1504,22 @@ local function onGroupMessage(kind, parts, sender)
     end
 
     if kind == "GRP_INV" then
+        local invMode = ns.Setting and ns.Setting("privacyGroupInvites") or "everyone"
+        if invMode == "off" then
+            return true
+        end
+        if invMode == "friends" then
+            local senderConvo = ns.Get and ns.Get(sender)
+            local allowed = false
+            if senderConvo and (senderConvo.bn or (ns.IsFriend and ns.IsFriend(senderConvo)) or (ns.IsTrusted and ns.IsTrusted(senderConvo))) then
+                allowed = true
+            elseif ns.IsFriend and ns.IsFriend({ name = sender }) then
+                allowed = true
+            end
+            if not allowed then
+                return true
+            end
+        end
         local roomId = parts[3]
         local roomName = cleanGroupName(parts[4] or "")
         local secret = parts[5] or ""
@@ -1654,6 +1732,12 @@ function ns.Peer.OnVersion(channel, payload)
 end
 
 function ns.Peer.OnMessage(channel, sender, payload, bnGameId)
+    if ns.Plain(payload) and type(payload) == "string" and string.sub(payload, 1, 2) == "3|" then
+        if ns.Discovery and ns.Discovery.OnMessage then
+            return ns.Discovery.OnMessage(channel, sender, payload, bnGameId)
+        end
+        return false
+    end
     if channel == "GUILD" and ns.Peer.OnVersion(channel, payload) then
         return true
     end
@@ -1690,6 +1774,9 @@ function ns.Peer.OnMessage(channel, sender, payload, bnGameId)
         end
         return onGroupMessage(kind, parts, grpSender)
     end
+    if not KNOWN_KINDS[kind] then
+        return false
+    end
     local c = findConvoForIncoming(sender, bnGameId)
     if not c then
         return false
@@ -1702,9 +1789,13 @@ function ns.Peer.OnMessage(channel, sender, payload, bnGameId)
         p.color = cleanHex(parts[4])
         p.font = cleanFont(parts[5])
         p.mood = cleanMood(parts[6])
+        p.caps = type(parts[7]) == "string" and parts[7] or ""
         if kind == "HELLO" then
-            local color, font, mood = myStyle()
-            sendRaw(c, ns.Peer.Encode("HELLO_ACK", PROTO, color, font, mood))
+            local color, font, mood = "", "", ""
+            if ns.Setting("privacyShareStyle") ~= false then
+                color, font, mood = myStyle()
+            end
+            sendRaw(c, ns.Peer.Encode("HELLO_ACK", PROTO, color, font, mood, LOCAL_CAPS))
         end
     elseif kind == "STYLE" then
         p.color = cleanHex(parts[3])
@@ -1778,6 +1869,16 @@ function ns.Peer.OnMessage(channel, sender, payload, bnGameId)
                 ns.Fire(c.key, "heard")
             end
             return true
+        end
+    elseif kind == "QUOTE" then
+        local seq = tonumber(parts[3]) or 0
+        local excerpt = parts[4] or ""
+        if excerpt ~= "" then
+            p.pendingQuote = {
+                seq = seq,
+                text = excerpt,
+                at = GetTime(),
+            }
         end
     elseif kind == "NUDGE" then
         if ns.Setting("peerNudge") ~= false then

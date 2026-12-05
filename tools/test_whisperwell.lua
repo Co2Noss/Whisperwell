@@ -373,7 +373,7 @@ local report = ns.DebugReport()
 check("DebugReport includes addon and error", string.find(report, "Whisperwell", 1, true) ~= nil and string.find(report, "probe: ", 1, true) ~= nil)
 check("DebugReport includes peer link state", string.find(report, "Peer Link: on=", 1, true) ~= nil and string.find(report, "prefix=", 1, true) ~= nil)
 check("changelog puts the current version first", ns.CHANGES[1].version == ns.VERSION and ns.CHANGES[1].current == true)
-check("changelog keeps the last ten versions", #ns.CHANGES == 10 and ns.CHANGES[10].version == "0.7")
+check("changelog keeps the last ten versions", #ns.CHANGES == 10 and ns.CHANGES[10].version == "0.71")
 check("version falls back to the build constant without a toc value", ns.Version() == ns.VERSION)
 local savedAddOns = C_AddOns
 C_AddOns = { GetAddOnMetadata = function() return "1.2.3" end }
@@ -1343,7 +1343,7 @@ do
         ["Windows"] = true,
         ["Strip"] = true,
         ["Chat & Alerts"] = true,
-        ["Peer Link"] = true,
+        ["Privacy"] = true,
         ["Appearance"] = true,
         ["Changes"] = true,
     }
@@ -1512,6 +1512,505 @@ do
         check("OnHyperlinkClick does not call SetItemRef for non-game links", refLink == nil)
         _G.SetItemRef = prevSetItemRef
     end
+end
+
+-- 1. Presence (ns.Presence): char friend, BNet friend, guild member, StatusColor, OnAlert
+do
+    local prevC_FriendList = _G.C_FriendList
+    local prevBNGetNumFriends = _G.BNGetNumFriends
+    local prevC_BattleNet = _G.C_BattleNet
+    local prevGetNumGuildMembers = _G.GetNumGuildMembers
+    local prevGetGuildRosterInfo = _G.GetGuildRosterInfo
+    local prevOnAlert = ns.Presence.OnAlert
+
+    local charOnline = true
+    local charArea = "Dornogal"
+    _G.C_FriendList = {
+        GetNumFriends = function() return 1 end,
+        GetFriendInfoByIndex = function(i)
+            if i == 1 then
+                return { name = "Paladin-Area52", connected = charOnline, afk = false, dnd = false, area = charArea }
+            end
+        end,
+    }
+    _G.BNGetNumFriends = function() return 1 end
+    _G.C_BattleNet = {
+        GetFriendAccountInfo = function(i)
+            if i == 1 then
+                return {
+                    bnetAccountID = 42,
+                    isAFK = true,
+                    isDND = false,
+                    gameAccountInfo = {
+                        isOnline = true,
+                        characterName = "Bnetpal",
+                        realmName = "Area52",
+                        areaName = "Stormwind",
+                    },
+                }
+            end
+        end,
+    }
+    _G.GetNumGuildMembers = function() return 1 end
+    _G.GetGuildRosterInfo = function(i)
+        if i == 1 then
+            return "Guildie-Area52", nil, nil, nil, nil, "Orgrimmar", nil, nil, true, 2
+        end
+    end
+
+    ns.Presence.Refresh()
+
+    local pChar = ns.Presence.Get({ key = "Paladin-Area52", name = "Paladin-Area52" })
+    check("Presence.Get resolves character friend",
+        pChar ~= nil and pChar.source == "friend" and pChar.online == true and pChar.status == "online" and pChar.zone == "Dornogal")
+
+    local pBnet = ns.Presence.Get({ key = "bn:42", bn = 42 })
+    check("Presence.Get resolves BNet friend",
+        pBnet ~= nil and pBnet.source == "bnet" and pBnet.online == true and pBnet.status == "afk" and pBnet.zone == "Stormwind")
+
+    local pGuild = ns.Presence.Get({ key = "Guildie-Area52", name = "Guildie-Area52" })
+    check("Presence.Get resolves guild member",
+        pGuild ~= nil and pGuild.source == "guild" and pGuild.online == true and pGuild.status == "dnd" and pGuild.zone == "Orgrimmar")
+
+    local or1, og1, ob1 = ns.Presence.StatusColor("online")
+    local ar1, ag1, ab1 = ns.Presence.StatusColor("afk")
+    local dr1, dg1, db1 = ns.Presence.StatusColor("dnd")
+    local fr1, fg1, fb1 = ns.Presence.StatusColor("offline")
+    local ur1, ug1, ub1 = ns.Presence.StatusColor("unknown")
+    check("Presence.StatusColor returns distinct colors for online/afk/dnd/offline",
+        og1 > or1 and ar1 > ab1 and dr1 > dg1 and fr1 == fg1 and fg1 == fb1 and ur1 == fr1 and ug1 == fg1 and ub1 == fb1)
+
+    local alertEvents = {}
+    ns.Presence.OnAlert = function(key, info, prev)
+        alertEvents[#alertEvents + 1] = { key = key, info = info, prev = prev }
+    end
+    ns.InitDB()
+    WhisperwellDB.alerts["paladin-area52"] = true
+
+    -- Zone transition
+    charArea = "Undermine"
+    ns.Presence.Refresh()
+    check("Presence.OnAlert fires on zone transition",
+        #alertEvents == 1 and alertEvents[1].info.zone == "Undermine" and alertEvents[1].prev.zone == "Dornogal")
+
+    -- Online transition (online -> offline -> online)
+    alertEvents = {}
+    charOnline = false
+    ns.Presence.Refresh()
+    charOnline = true
+    ns.Presence.Refresh()
+    check("Presence.OnAlert fires on online transition",
+        #alertEvents == 2 and alertEvents[1].info.online == false and alertEvents[2].info.online == true)
+
+    WhisperwellDB.alerts["paladin-area52"] = nil
+    ns.Presence.OnAlert = prevOnAlert
+    _G.C_FriendList = prevC_FriendList
+    _G.BNGetNumFriends = prevBNGetNumFriends
+    _G.C_BattleNet = prevC_BattleNet
+    _G.GetNumGuildMembers = prevGetNumGuildMembers
+    _G.GetGuildRosterInfo = prevGetGuildRosterInfo
+    ns.Presence.Refresh()
+end
+
+-- 2. Local contact controls: Mute, Nickname / DisplayName / RealName, Alert
+do
+    local c = { key = "Ctrlpal-Area52", name = "Ctrlpal-Area52", msgs = {} }
+
+    check("IsMuted defaults to false", ns.IsMuted(c) == false)
+    ns.SetMuted(c, true)
+    check("SetMuted(true) mutes contact", ns.IsMuted(c) == true)
+    ns.SetMuted(c, false)
+    check("SetMuted(false) unmutes contact", ns.IsMuted(c) == false)
+
+    local origReal = ns.RealName(c)
+    check("Nickname defaults to nil", ns.Nickname(c) == nil)
+    ns.SetNickname(c, "  Bestie  ")
+    check("SetNickname trims and stores nickname", ns.Nickname(c) == "Bestie")
+    check("DisplayName uses nickname while RealName stays unchanged",
+        ns.DisplayName(c) == "Bestie" and ns.RealName(c) == origReal)
+    ns.SetNickname(c, "")
+    check("clearing nickname restores DisplayName to RealName",
+        ns.Nickname(c) == nil and ns.DisplayName(c) == origReal)
+
+    check("HasAlert defaults to false", ns.HasAlert(c) == false)
+    ns.SetAlert(c, true)
+    check("SetAlert(true) enables alert", ns.HasAlert(c) == true)
+    ns.SetAlert(c, false)
+    check("SetAlert(false) disables alert", ns.HasAlert(c) == false)
+end
+
+-- 3. Reply/Quote & Cross-Version Compatibility
+do
+    ns.Peer.ResetForTest()
+    ns.SetSetting("peerLink", true, true)
+    local sent = {}
+    local prevAddon = C_ChatInfo.SendAddonMessage
+    C_ChatInfo.SendAddonMessage = function(_, msg)
+        sent[#sent + 1] = msg
+    end
+
+    local peerQ = { key = "c:quotepeer-area52", name = "Quotepeer-Area52", msgs = {} }
+    ns.convos[peerQ.key] = peerQ
+    ns.Peer.Greet(peerQ)
+    local hKind, hParts = ns.Peer.Decode(sent[1] or "")
+    check("HELLO includes Q in caps",
+        hKind == "HELLO" and type(hParts[7]) == "string" and string.find(hParts[7], "Q", 1, true) ~= nil)
+
+    sent = {}
+    ns.Peer.OnMessage("WHISPER", "Quotepeer-Area52", ns.Peer.Encode("HELLO", "1", "", "", "", "Q"))
+    local ackKind, ackParts = ns.Peer.Decode(sent[1] or "")
+    check("HELLO_ACK includes Q in caps",
+        ackKind == "HELLO_ACK" and type(ackParts[7]) == "string" and string.find(ackParts[7], "Q", 1, true) ~= nil)
+    check("HasCap returns true for peer advertising Q", ns.Peer.HasCap(peerQ, "Q") == true)
+
+    -- 1.3.2 peer without caps field
+    local peerOld = { key = "c:oldpeer-area52", name = "Oldpeer-Area52", msgs = {} }
+    ns.convos[peerOld.key] = peerOld
+    ns.Peer.OnMessage("WHISPER", "Oldpeer-Area52", ns.Peer.Encode("HELLO", "1", "", "", ""))
+    check("HasCap returns false for 1.3.2 peer without caps",
+        ns.Peer.IsLinked(peerOld) == true and ns.Peer.HasCap(peerOld, "Q") == false)
+
+    -- KNOWN_KINDS gate
+    local peerFuture = { key = "c:futurepeer-area52", name = "Futurepeer-Area52", msgs = {} }
+    ns.convos[peerFuture.key] = peerFuture
+    ns.Peer.OnMessage("WHISPER", "Futurepeer-Area52", "1|FUTURE_KIND|foo")
+    check("unknown protocol-1 kind is ignored and does not link peer",
+        ns.Peer.IsLinked(peerFuture) == false)
+
+    -- SendQuote caps payload <= 255 bytes for Q-capable peer and skips peers without Q
+    sent = {}
+    local longText = string.rep("x", 400)
+    local okQ = ns.Peer.SendQuote(peerQ, 5, longText)
+    check("SendQuote sends 1|QUOTE|... <= 255 bytes when peer has cap Q",
+        okQ == true and #sent == 1 and string.sub(sent[1], 1, 10) == "1|QUOTE|5|" and #sent[1] <= 255)
+
+    sent = {}
+    local okOld = ns.Peer.SendQuote(peerOld, 5, "hello")
+    check("SendQuote does not send to peer without cap Q",
+        okOld == false and #sent == 0)
+
+    ns.convos[peerQ.key] = nil
+    ns.convos[peerOld.key] = nil
+    ns.convos[peerFuture.key] = nil
+    C_ChatInfo.SendAddonMessage = prevAddon
+    ns.Peer.ResetForTest()
+end
+
+-- 4. Reaction layout fix: separate indented reaction line vs single line when unreacted
+do
+    ns.Peer.ResetForTest()
+    ns.SetSetting("peerLink", true, true)
+    local prevAddon = C_ChatInfo.SendAddonMessage
+    C_ChatInfo.SendAddonMessage = function() end
+
+    local c = {
+        key = "c:reactpal-area52",
+        name = "Reactpal-Area52",
+        msgs = {
+            { text = "No reaction here", me = false, seq = 1, at = time() },
+        },
+    }
+    ns.convos[c.key] = c
+    ns.Peer.OnMessage("WHISPER", "Reactpal-Area52", ns.Peer.Encode("HELLO", "1", "", "", "", "Q"))
+
+    local prevRegInset = ns.RegisterInset
+    ns.RegisterInset = function() end
+    local t = ns.Thread.New(UIParent)
+    ns.RegisterInset = prevRegInset
+    t.host.GetFrameLevel = function() return 1 end
+    local emitted = {}
+    t.log.AddMessage = function(_, msg)
+        emitted[#emitted + 1] = msg
+    end
+
+    t:SetKey(c.key)
+    emitted = {}
+    t:Refresh(false, true)
+    check("unreacted message emits only the message line", #emitted == 1)
+
+    emitted = {}
+    c.msgs[1].reactions = { heart = { me = true } }
+    t:Refresh(false, true)
+    check("reacted message emits a separate indented reaction line",
+        #emitted == 2
+        and string.sub(emitted[2], 1, 4) == "    "
+        and string.find(emitted[2], "heart.tga", 1, true) ~= nil)
+
+    ns.convos[c.key] = nil
+    C_ChatInfo.SendAddonMessage = prevAddon
+    ns.Peer.ResetForTest()
+end
+
+-- 5. Privacy settings: defaults and enforcement
+do
+    check("privacy settings default to enabled / everyone",
+        ns.Setting("privacySendTyping") == true
+        and ns.Setting("privacySendSeen") == true
+        and ns.Setting("privacyShareStyle") == true
+        and ns.Setting("privacyGroupInvites") == "everyone")
+
+    ns.Peer.ResetForTest()
+    ns.SetSetting("peerLink", true, true)
+    ns.SetSetting("peerTyping", true, true)
+    local sent = {}
+    local prevAddon = C_ChatInfo.SendAddonMessage
+    C_ChatInfo.SendAddonMessage = function(_, msg)
+        sent[#sent + 1] = msg
+    end
+
+    local c = {
+        key = "c:privpal-area52",
+        name = "Privpal-Area52",
+        msgs = { { text = "hi", me = false, seq = 1, at = time() } },
+    }
+    ns.convos[c.key] = c
+    ns.Peer.OnMessage("WHISPER", "Privpal-Area52", ns.Peer.Encode("HELLO", "1", "", "", "", "Q"))
+
+    -- privacySendTyping = false
+    sent = {}
+    ns.SetSetting("privacySendTyping", false, true)
+    check("privacySendTyping=false blocks NotifyTyping",
+        ns.Peer.NotifyTyping(c, true) == false and #sent == 0)
+
+    -- privacySendSeen = false
+    sent = {}
+    ns.SetSetting("privacySendSeen", false, true)
+    check("privacySendSeen=false blocks NotifyRead",
+        ns.Peer.NotifyRead(c) == false and #sent == 0)
+
+    -- privacyShareStyle = false
+    sent = {}
+    ns.SetSetting("privacyShareStyle", false, true)
+    check("privacyShareStyle=false blocks BroadcastStyle",
+        ns.Peer.BroadcastStyle() == 0 and #sent == 0)
+
+    local c2 = { key = "Privpal2-Area52", name = "Privpal2-Area52", msgs = {} }
+    ns.Peer.Greet(c2)
+    local gKind, gParts = ns.Peer.Decode(sent[1] or "")
+    check("privacyShareStyle=false sends empty style in HELLO",
+        gKind == "HELLO" and gParts[4] == "" and gParts[5] == "" and gParts[6] == "")
+
+    -- privacyGroupInvites = "off" and "friends"
+    local invited = 0
+    local prevShowInv = ns.ShowGroupInvite
+    ns.ShowGroupInvite = function() invited = invited + 1 end
+
+    local invPayload = ns.Peer.Encode("GRP_INV", "room-priv", "Secret Room", "sec123", "Stranger-Area52")
+    ns.SetSetting("privacyGroupInvites", "off", true)
+    ns.Peer.OnMessage("WHISPER", "Stranger-Area52", invPayload)
+    check("privacyGroupInvites=off blocks incoming group invite", invited == 0)
+
+    ns.SetSetting("privacyGroupInvites", "friends", true)
+    ns.Peer.OnMessage("WHISPER", "Stranger-Area52", invPayload)
+    check("privacyGroupInvites=friends blocks invite from stranger", invited == 0)
+
+    ns.Trust(c, true)
+    ns.convos["Privpal-Area52"] = c
+    local friendInvPayload = ns.Peer.Encode("GRP_INV", "room-priv2", "Friend Room", "sec456", "Privpal-Area52")
+    ns.Peer.OnMessage("WHISPER", "Privpal-Area52", friendInvPayload)
+    check("privacyGroupInvites=friends allows invite from trusted contact", invited == 1)
+
+    ns.Trust(c, false)
+    ns.convos[c.key] = nil
+    ns.convos["Privpal-Area52"] = nil
+    ns.ShowGroupInvite = prevShowInv
+    ns.SetSetting("privacySendTyping", true, true)
+    ns.SetSetting("privacySendSeen", true, true)
+    ns.SetSetting("privacyShareStyle", true, true)
+    ns.SetSetting("privacyGroupInvites", "everyone", true)
+    C_ChatInfo.SendAddonMessage = prevAddon
+    ns.Peer.ResetForTest()
+end
+
+-- 6. Timed & permanent blocks
+do
+    local prevTime = _G.time
+    local fakeNow = 1700000000
+    _G.time = function() return fakeNow end
+
+    check("Block(timed) returns true and marks player blocked",
+        ns.Block("Troll-Area52", 60, "spam") == true and ns.IsBlocked("Troll-Area52") == true)
+
+    local list = ns.ListBlocks()
+    local foundTimed = false
+    for i = 1, #list do
+        if list[i].key == "troll-area52" and list[i].untilAt == fakeNow + 60 and list[i].note == "spam" then
+            foundTimed = true
+        end
+    end
+    check("ListBlocks includes timed block with untilAt and note", foundTimed)
+
+    fakeNow = fakeNow + 60
+    check("IsBlocked auto-expires timed block when untilAt <= time()",
+        ns.IsBlocked("Troll-Area52") == false)
+
+    check("Block(forever) stays blocked across large time advance",
+        ns.Block("Perm-Area52", 0) == true
+        and (function()
+            fakeNow = fakeNow + 100000
+            return ns.IsBlocked("Perm-Area52") == true
+        end)())
+
+    check("Unblock removes block and returns false when already unblocked",
+        ns.Unblock("Perm-Area52") == true
+        and ns.IsBlocked("Perm-Area52") == false
+        and ns.Unblock("Perm-Area52") == false)
+
+    _G.time = prevTime
+end
+
+-- 7. Stranger Requests
+do
+    check("requestsOn defaults to false", ns.Setting("requestsOn") == false)
+
+    ns.SetSetting("requestsOn", true, true)
+    ns.convos["Rando-Area52"] = nil
+    ns.OnChatEvent("CHAT_MSG_WHISPER", "Hello stranger", "Rando-Area52")
+    local c = ns.convos["Rando-Area52"]
+    check("untrusted non-friend sender gets c.request = true when requestsOn is enabled",
+        c ~= nil and c.request == true)
+
+    ns.AcceptRequest(c)
+    check("AcceptRequest trusts contact and clears c.request",
+        c ~= nil and c.request == nil and ns.IsTrusted(c) == true)
+
+    ns.Trust(c, false)
+    ns.convos["Rando-Area52"] = nil
+    ns.SetSetting("requestsOn", false, true)
+end
+
+-- 8. Discovery (ns.Discovery)
+do
+    ns.Discovery.ResetForTest()
+    local prevAddon = C_ChatInfo.SendAddonMessage
+    local prevGetChannelName = _G.GetChannelName
+    local prevJoin = _G.JoinChannelByName
+    local prevLeave = _G.LeaveChannelByName
+    local prevC_Timer = _G.C_Timer
+    local prevC_FriendList = _G.C_FriendList
+    local prevRestyle = ns.Restyle
+    ns.Restyle = function() end
+
+    local sent = {}
+    local joinedCount, leftCount = 0, 0
+    C_ChatInfo.SendAddonMessage = function(_, msg, dist, target)
+        sent[#sent + 1] = { msg = msg, dist = dist, target = target }
+    end
+    _G.GetChannelName = function(name)
+        if name == ns.Discovery.CHANNEL_NAME then return 7 end
+        return 0
+    end
+    _G.JoinChannelByName = function() joinedCount = joinedCount + 1 end
+    _G.LeaveChannelByName = function() leftCount = leftCount + 1 end
+    _G.C_Timer = nil
+
+    -- Discovery is on by default (user-chosen); Who window and channel join follow it
+    check("Discovery defaults to enabled", ns.Discovery.IsEnabled() == true)
+    ns.SetSetting("discoveryOn", false)
+    check("Discovery opt-out disables it",
+        ns.Discovery.IsEnabled() == false and #ns.Discovery.List() == 0 and ns.Discovery.Announce(true) == false)
+    ns.Discovery.OnMessage("CHANNEL", "Alice-Area52", "3|HI|Alice-Area52|1.5.0|everyone")
+    check("Discovery OnMessage drops messages when disabled", ns.Discovery.Count() == 0)
+
+    -- Protocol 3 encode/decode round-trip & rejection
+    local encHI = ns.Discovery.EncodeAnnounce()
+    local kHI, nHI, vHI, mHI = ns.Discovery.Decode(encHI)
+    check("Discovery HI encode/decode round-trip",
+        kHI == "HI" and type(nHI) == "string" and type(vHI) == "string" and mHI == "everyone")
+
+    local encQ = ns.Discovery.EncodeQuery()
+    local kQ, nQ, vQ, mQ = ns.Discovery.Decode(encQ)
+    check("Discovery Q encode/decode round-trip",
+        kQ == "Q" and type(nQ) == "string" and type(vQ) == "string" and mQ == nil)
+
+    local encR = ns.Discovery.EncodeReply()
+    local kR, nR, vR, mR = ns.Discovery.Decode(encR)
+    check("Discovery R encode/decode round-trip",
+        kR == "R" and type(nR) == "string" and type(vR) == "string" and mR == "everyone")
+
+    check("Discovery.Decode rejects malformed and secret payloads",
+        ns.Discovery.Decode("1|HI|Alice-Area52|1.5.0|everyone") == nil
+        and ns.Discovery.Decode("3|HI|Alice-Area52|1.5.0|bogus") == nil
+        and ns.Discovery.Decode("__secret__") == nil
+        and ns.Discovery.Decode("3|HI|Alice\nArea52|1.5.0|everyone") == nil)
+
+    check("ns.Peer.Decode ignores protocol 3 discovery payload",
+        ns.Peer.Decode("3|HI|Alice-Area52|1.5.0|everyone") == nil)
+
+    -- Share modes: everyone, friends_guild, nobody
+    ns.SetSetting("discoverySharing", "everyone", true)
+    ns.Discovery.SetEnabled(true)
+    check("Discovery SetEnabled(true) joins channel and announces in everyone mode",
+        ns.Discovery.IsEnabled() == true and joinedCount == 1 and #sent == 1 and sent[1].dist == "CHANNEL")
+
+    sent = {}
+    ns.Discovery.OnMessage("WHISPER", "StrangerQ-Area52", "3|Q|StrangerQ-Area52|1.5.0")
+    check("Discovery replies to Q in everyone mode",
+        #sent == 1 and sent[1].dist == "WHISPER" and string.sub(sent[1].msg, 1, 4) == "3|R|")
+
+    ns.SetSetting("discoverySharing", "friends_guild", true)
+    sent = {}
+    check("Discovery does not channel-announce in friends_guild mode", ns.Discovery.Announce(true) == false)
+    ns.Discovery.OnMessage("WHISPER", "StrangerFG-Area52", "3|Q|StrangerFG-Area52|1.5.0")
+    check("Discovery ignores Q from stranger in friends_guild mode", #sent == 0)
+
+    _G.C_FriendList = {
+        GetNumFriends = function() return 1 end,
+        GetFriendInfoByIndex = function(i)
+            if i == 1 then return { name = "FriendFG-Area52", connected = true } end
+        end,
+    }
+    ns.Discovery.OnMessage("WHISPER", "FriendFG-Area52", "3|Q|FriendFG-Area52|1.5.0")
+    check("Discovery replies to Q from friend in friends_guild mode",
+        #sent == 1 and string.sub(sent[1].msg, 1, 4) == "3|R|")
+
+    ns.SetSetting("discoverySharing", "nobody", true)
+    sent = {}
+    check("Discovery does not announce in nobody mode", ns.Discovery.Announce(true) == false)
+    ns.Discovery.OnMessage("WHISPER", "FriendFG-Area52", "3|Q|FriendFG-Area52|1.5.0")
+    check("Discovery ignores Q in nobody mode", #sent == 0)
+
+    -- 15-minute (900s) expiry via Prune
+    ns.SetSetting("discoverySharing", "everyone", true)
+    ns.Discovery.OnMessage("CHANNEL", "ExpiryPal-Area52", "3|HI|ExpiryPal-Area52|1.5.0|everyone")
+    local baseNow = time()
+    check("Discovery stores announced user and expires after 900s via Prune",
+        ns.Discovery.Count(baseNow) == 1
+        and ns.Discovery.Prune(baseNow + 901) == 1
+        and ns.Discovery.Count(baseNow + 901) == 0)
+
+    -- Hide list
+    ns.Discovery.OnMessage("CHANNEL", "HidePal-Area52", "3|HI|HidePal-Area52|1.5.0|everyone")
+    check("Discovery Hide removes user and marks hidden",
+        ns.Discovery.Hide("HidePal-Area52") == true
+        and ns.Discovery.IsHidden("HidePal-Area52") == true
+        and ns.Discovery.Count() == 0)
+    ns.Discovery.OnMessage("CHANNEL", "HidePal-Area52", "3|HI|HidePal-Area52|1.5.0|everyone")
+    check("Discovery ignores messages from hidden user", ns.Discovery.Count() == 0)
+    check("Discovery Unhide clears hidden state",
+        ns.Discovery.Unhide("HidePal-Area52") == true and ns.Discovery.IsHidden("HidePal-Area52") == false)
+
+    -- 200-user cap eviction
+    for i = 1, 205 do
+        local u = "User" .. tostring(i) .. "-Area52"
+        ns.Discovery.OnMessage("CHANNEL", u, "3|HI|" .. u .. "|1.5.0|everyone")
+    end
+    check("Discovery caps stored users at MAX_USERS (200)",
+        ns.Discovery.Count() == ns.Discovery.MAX_USERS)
+
+    -- SetEnabled(false) opt-out cleanup
+    ns.Discovery.SetEnabled(false)
+    check("Discovery SetEnabled(false) leaves channel and clears users",
+        ns.Discovery.IsEnabled() == false and leftCount == 1 and #ns.Discovery.List() == 0)
+
+    C_ChatInfo.SendAddonMessage = prevAddon
+    _G.GetChannelName = prevGetChannelName
+    _G.JoinChannelByName = prevJoin
+    _G.LeaveChannelByName = prevLeave
+    _G.C_Timer = prevC_Timer
+    _G.C_FriendList = prevC_FriendList
+    ns.Restyle = prevRestyle
+    ns.Discovery.ResetForTest()
 end
 
 check("every translated call is in all ten catalogs", gaps == 0)

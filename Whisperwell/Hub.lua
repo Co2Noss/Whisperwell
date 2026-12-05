@@ -2,7 +2,8 @@ local _, ns = ...
 
 ns.Hub = {}
 
-local frame, list, search, thread, empty, clearBtn, unreadBtn
+local frame, list, search, thread, empty, clearBtn, unreadBtn, requestsBtn
+local filterMode = "all"
 local rows = {}
 local picked
 local confirmClear = 0
@@ -13,6 +14,7 @@ local LOGO = "Interface\\AddOns\\Whisperwell\\Media\\logo-ui.png"
 local nextBand = 40
 local topWin
 local hubDirty = false
+local whoFrame, whoRows = nil, {}
 
 local function isControl(frame)
     return frame:IsObjectType("Button")
@@ -100,6 +102,9 @@ local function topSoloWindow()
 end
 
 local function hasAnyOpenWindow()
+    if isWindowOpen(whoFrame) then
+        return true
+    end
     if isWindowOpen(frame) then
         return true
     end
@@ -157,6 +162,15 @@ function ns.Hub.SyncEscape()
 end
 
 function ns.Hub.CloseTopWindow()
+    if isWindowOpen(whoFrame) then
+        whoFrame.wwClosing = true
+        ns.FadeHide(whoFrame, function()
+            whoFrame.wwClosing = nil
+            ns.Hub.SyncEscape()
+        end)
+        ns.Hub.SyncEscape()
+        return true
+    end
     if isWindowOpen(frame) then
         frame.wwClosing = true
         ns.Hub.Close()
@@ -513,6 +527,11 @@ local function makeRow(parent)
     badge:SetPoint("TOPRIGHT", -6, -4)
     button.badge = badge
     ns.TrackFont(badge, "message")
+    local dot = button:CreateTexture(nil, "OVERLAY")
+    dot:SetSize(6, 6)
+    dot:SetPoint("TOPLEFT", button, "TOPLEFT", 3, -6)
+    dot:Hide()
+    button.dot = dot
     button:SetScript("OnClick", function(self, mouseButton)
         if not self.convo then return end
         if mouseButton == "RightButton" then
@@ -658,7 +677,13 @@ local function build()
     unreadLabel:SetText(ns.L("Unread"))
     ns.TrackButton(unreadBtn)
     unreadBtn:SetScript("OnClick", function()
-        unreadOnly = not unreadOnly
+        if filterMode == "unread" then
+            filterMode = "all"
+            unreadOnly = false
+        else
+            filterMode = "unread"
+            unreadOnly = true
+        end
         ns.Hub.Render()
     end)
     unreadBtn:SetScript("OnEnter", function(self)
@@ -670,6 +695,26 @@ local function build()
     unreadBtn:SetScript("OnLeave", function()
         GameTooltip:Hide()
     end)
+
+    requestsBtn = CreateFrame("Button", nil, left)
+    requestsBtn:SetSize(84, 20)
+    requestsBtn:SetPoint("TOPLEFT", search, "BOTTOMLEFT", 0, -4)
+    local reqLabel = requestsBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    reqLabel:SetPoint("CENTER")
+    requestsBtn.label = reqLabel
+    ns.TrackFont(reqLabel, "message")
+    reqLabel:SetText(ns.L("Requests"))
+    ns.TrackButton(requestsBtn)
+    requestsBtn:SetScript("OnClick", function()
+        if filterMode == "requests" then
+            filterMode = "all"
+        else
+            filterMode = "requests"
+            unreadOnly = false
+        end
+        ns.Hub.Render()
+    end)
+    requestsBtn:Hide()
 
     clearBtn = CreateFrame("Button", nil, left)
     clearBtn:SetHeight(22)
@@ -862,6 +907,23 @@ local function fitList()
     local gearOn = ns.Setting("showGear") ~= false
     search:SetShown(searchOn)
     unreadBtn:SetShown(searchOn)
+    local hasRequests = false
+    if ns.Setting("requestsOn") == true then
+        hasRequests = true
+    else
+        local allList = ns.List()
+        for i = 1, #allList do
+            if allList[i].request then
+                hasRequests = true
+                break
+            end
+        end
+    end
+    local showReqPill = searchOn and hasRequests
+    if requestsBtn then
+        requestsBtn:SetShown(showReqPill)
+    end
+    local pillsOn = showReqPill
     clearBtn:SetShown(clearOn)
     frame.gear:SetShown(gearOn)
     frame.gear:ClearAllPoints()
@@ -899,8 +961,9 @@ local function fitList()
         end
     else
         if searchOn then
-            frame.scroll:SetPoint("TOPLEFT", search, "BOTTOMLEFT", 0, -6)
-            frame.scroll:SetPoint("TOPRIGHT", unreadBtn, "BOTTOMRIGHT", 0, -6)
+            local topOff = pillsOn and -28 or -6
+            frame.scroll:SetPoint("TOPLEFT", search, "BOTTOMLEFT", 0, topOff)
+            frame.scroll:SetPoint("TOPRIGHT", unreadBtn, "BOTTOMRIGHT", 0, topOff)
         else
             frame.scroll:SetPoint("TOPLEFT", left, "TOPLEFT", 8, -8)
             frame.scroll:SetPoint("TOPRIGHT", left, "TOPRIGHT", -8, -8)
@@ -1034,7 +1097,8 @@ local function ensureSolo(key)
     if solo then return solo end
     local win = CreateFrame("Frame", nil, UIParent)
     win:SetSize(340, 380)
-    win:SetFrameStrata("HIGH")
+    -- Opened from the settings panel, so keep it above the host options window.
+    win:SetFrameStrata("FULLSCREEN_DIALOG")
     win:SetClampedToScreen(true)
     win:EnableMouse(true)
     win:SetMovable(true)
@@ -1290,8 +1354,18 @@ function ns.Hub.Render()
     fitList()
     local q = query()
     local source = ns.List()
+    local reqCount = 0
+    for i = 1, #source do
+        if source[i].request then
+            reqCount = reqCount + 1
+        end
+    end
+    if filterMode == "requests" and reqCount == 0 and ns.Setting("requestsOn") ~= true then
+        filterMode = "all"
+    end
     -- The unread filter lives on the search row, so it only applies while that row is shown.
-    local onlyUnread = unreadOnly and searchVisible()
+    local onlyUnread = (filterMode == "unread" or unreadOnly) and searchVisible()
+    local showRequests = (filterMode == "requests") and searchVisible()
     if unreadBtn then
         local r, g, b = 1, 1, 1
         if onlyUnread then
@@ -1299,10 +1373,24 @@ function ns.Hub.Render()
         end
         unreadBtn.label:SetTextColor(r, g, b)
     end
+    if requestsBtn then
+        if reqCount > 0 then
+            requestsBtn.label:SetText(ns.L("Requests") .. " (" .. tostring(reqCount) .. ")")
+        else
+            requestsBtn.label:SetText(ns.L("Requests"))
+        end
+        local r, g, b = 1, 1, 1
+        if showRequests then
+            r, g, b = 0.96, 0.8, 0.28
+        end
+        requestsBtn.label:SetTextColor(r, g, b)
+    end
     local visible = {}
     for i = 1, #source do
-        if matches(source[i], q) and (not onlyUnread or (source[i].unread or 0) > 0) then
-            visible[#visible + 1] = source[i]
+        local c = source[i]
+        local inBucket = showRequests and (c.request == true) or (not showRequests and not c.request)
+        if inBucket and matches(c, q) and (not onlyUnread or (c.unread or 0) > 0) then
+            visible[#visible + 1] = c
         end
     end
     if picked and not isLive(picked) then
@@ -1394,6 +1482,16 @@ function ns.Hub.Render()
                 button.bg:SetColorTexture(r, g, b, 0.18)
             else
                 button.bg:SetColorTexture(1, 1, 1, 0.04)
+            end
+            if button.dot then
+                local pinfo = (not c.group and not c.demo and ns.Presence and ns.Presence.Get) and ns.Presence.Get(c) or nil
+                if pinfo and ns.Presence.StatusColor then
+                    local dr, dg, db = ns.Presence.StatusColor(pinfo.status)
+                    button.dot:SetColorTexture(dr, dg, db, 1)
+                    button.dot:Show()
+                else
+                    button.dot:Hide()
+                end
             end
             button:SetFrameLevel(list:GetFrameLevel() + 1)
             button:Show()
@@ -1504,6 +1602,289 @@ function ns.Hub.Toggle()
     end
 end
 
+local function classLabel(token)
+    if type(token) ~= "string" or token == "" then
+        return "?"
+    end
+    if type(LOCALIZED_CLASS_NAMES_MALE) == "table" and LOCALIZED_CLASS_NAMES_MALE[token] then
+        return LOCALIZED_CLASS_NAMES_MALE[token]
+    end
+    if type(LOCALIZED_CLASS_NAMES_FEMALE) == "table" and LOCALIZED_CLASS_NAMES_FEMALE[token] then
+        return LOCALIZED_CLASS_NAMES_FEMALE[token]
+    end
+    return token
+end
+
+local function ensureWhoWindow()
+    if whoFrame then
+        return whoFrame
+    end
+    local win = CreateFrame("Frame", "WhisperwellWho", UIParent)
+    win:SetSize(560, 420)
+    win:SetFrameStrata("FULLSCREEN_DIALOG")
+    win:SetClampedToScreen(true)
+    win:EnableMouse(true)
+    win:SetMovable(true)
+    win:Hide()
+    ns.RegisterWindow(win)
+
+    -- Explicit dark fill so this window is never transparent while styling loads.
+    local solid = win:CreateTexture(nil, "BACKGROUND")
+    solid:SetAllPoints()
+    solid:SetColorTexture(0.05, 0.05, 0.06, 0.96)
+    win.wwSolid = solid
+
+    local title = win:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    title:SetPoint("TOPLEFT", 12, -9)
+    title:SetText(ns.L("Who is using Whisperwell"))
+    ns.TrackFont(title, "name")
+    win.title = title
+
+    -- One Whisperwell close button (same pattern as History). Host skins may also
+    -- inject a CloseButton; those extras are hidden after paint/restyle.
+    local close = CreateFrame("Button", nil, win)
+    close:SetSize(22, 22)
+    close:SetPoint("TOPRIGHT", -6, -4)
+    local closeLabel = close:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    closeLabel:SetPoint("CENTER")
+    closeLabel:SetText("x")
+    close.label = closeLabel
+    ns.TrackFont(closeLabel, "name")
+    ns.TrackClose(close)
+    close:SetScript("OnClick", function()
+        ns.FadeHide(win)
+    end)
+    win.wwClose = close
+    if close.SetFrameLevel then
+        close:SetFrameLevel((win:GetFrameLevel() or 1) + 20)
+    end
+
+    local function hideExtraCloseButtons()
+        local keep = win.wwClose
+        if keep and keep.Show then
+            keep:Show()
+        end
+        local candidates = {
+            win.CloseButton,
+            win.closeButton,
+            win.TitleCloseButton,
+            win.titleCloseButton,
+        }
+        for i = 1, #candidates do
+            local btn = candidates[i]
+            if btn and btn ~= keep and btn.Hide then
+                btn:Hide()
+                if btn.EnableMouse then
+                    btn:EnableMouse(false)
+                end
+            end
+        end
+        local kids = { win:GetChildren() }
+        for i = 1, #kids do
+            local kid = kids[i]
+            if kid and kid ~= keep and kid.IsObjectType and kid:IsObjectType("Button") then
+                local name = kid.GetName and kid:GetName() or ""
+                if type(name) == "string" and string.find(string.lower(name), "close", 1, true) then
+                    kid:Hide()
+                    if kid.EnableMouse then
+                        kid:EnableMouse(false)
+                    end
+                end
+            end
+        end
+    end
+
+    local drag = CreateFrame("Button", nil, win)
+    drag:SetPoint("TOPLEFT", 0, 0)
+    drag:SetPoint("TOPRIGHT", close, "TOPLEFT", 0, 0)
+    drag:SetHeight(28)
+    drag:RegisterForDrag("LeftButton")
+    drag:SetScript("OnDragStart", function() startWindowDrag(win) end)
+    drag:SetScript("OnDragStop", function() stopWindowDrag(win) end)
+
+    local head = CreateFrame("Frame", nil, win)
+    head:SetPoint("TOPLEFT", win, "TOPLEFT", 10, -34)
+    head:SetPoint("TOPRIGHT", win, "TOPRIGHT", -10, -34)
+    head:SetHeight(20)
+    win.head = head
+
+    local hUser = head:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    hUser:SetPoint("LEFT", head, "LEFT", 0, 0)
+    hUser:SetWidth(220)
+    hUser:SetJustifyH("LEFT")
+    hUser:SetText(ns.L("User"))
+    local hClass = head:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    hClass:SetPoint("LEFT", hUser, "RIGHT", 8, 0)
+    hClass:SetWidth(100)
+    hClass:SetJustifyH("LEFT")
+    hClass:SetText(ns.L("Class"))
+    local hLoc = head:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    hLoc:SetPoint("LEFT", hClass, "RIGHT", 8, 0)
+    hLoc:SetWidth(150)
+    hLoc:SetJustifyH("LEFT")
+    hLoc:SetText(ns.L("Location"))
+    local hVer = head:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    hVer:SetPoint("LEFT", hLoc, "RIGHT", 8, 0)
+    hVer:SetWidth(60)
+    hVer:SetJustifyH("LEFT")
+    hVer:SetText(ns.L("Version"))
+    ns.TrackFont(hUser, "message")
+    ns.TrackFont(hClass, "message")
+    ns.TrackFont(hLoc, "message")
+    ns.TrackFont(hVer, "message")
+
+    local scroll = CreateFrame("ScrollFrame", nil, win)
+    scroll:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 0, -4)
+    scroll:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -10, 10)
+    scroll:EnableMouseWheel(true)
+    local child = CreateFrame("Frame", nil, scroll)
+    child:SetSize(520, 1)
+    scroll:SetScrollChild(child)
+    scroll:SetScript("OnMouseWheel", function(self, delta)
+        local nextScroll = self:GetVerticalScroll() - delta * 22
+        if nextScroll < 0 then nextScroll = 0 end
+        local range = self:GetVerticalScrollRange()
+        if nextScroll > range then nextScroll = range end
+        self:SetVerticalScroll(nextScroll)
+    end)
+    win.scroll = scroll
+    win.child = child
+
+    local emptyLbl = child:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    emptyLbl:SetPoint("TOPLEFT", 0, -8)
+    emptyLbl:SetPoint("TOPRIGHT", 0, -8)
+    emptyLbl:SetJustifyH("LEFT")
+    emptyLbl:SetText(ns.L("No discovery users yet."))
+    emptyLbl:SetTextColor(0.72, 0.72, 0.72)
+    ns.TrackFont(emptyLbl, "message")
+    win.emptyLbl = emptyLbl
+
+    ns.PaintWindow(win)
+    hideExtraCloseButtons()
+    ns.Restyle()
+    watchClicks(win, win)
+    if win.SetPropagateKeyboardInput then
+        win:EnableKeyboard(true)
+        win:SetScript("OnKeyDown", function(self, key)
+            if key == "ESCAPE" then
+                self:SetPropagateKeyboardInput(false)
+                ns.FadeHide(self)
+            else
+                self:SetPropagateKeyboardInput(true)
+            end
+        end)
+    end
+    win:HookScript("OnShow", function(self)
+        hideExtraCloseButtons()
+        ns.Hub.SyncEscape()
+    end)
+    win:HookScript("OnHide", function(self)
+        stopWindowDrag(self)
+        self.wwClosing = nil
+        ns.Hub.SyncEscape()
+    end)
+
+    whoFrame = win
+    return whoFrame
+end
+
+local function renderWhoWindow()
+    if not whoFrame then return end
+    local data = ns.Discovery and ns.Discovery.List and ns.Discovery.List() or {}
+    local me = ns.Discovery and ns.Discovery.Self and ns.Discovery.Self() or nil
+    if me then
+        local merged = { me }
+        for i = 1, #data do
+            merged[#merged + 1] = data[i]
+        end
+        data = merged
+    end
+    local rowH = 22
+    while #whoRows < #data do
+        local row = CreateFrame("Button", nil, whoFrame.child)
+        row:SetHeight(rowH)
+        row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        row.name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        row.name:SetPoint("LEFT", row, "LEFT", 0, 0)
+        row.name:SetWidth(220)
+        row.name:SetJustifyH("LEFT")
+        row.class = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        row.class:SetPoint("LEFT", row.name, "RIGHT", 8, 0)
+        row.class:SetWidth(100)
+        row.class:SetJustifyH("LEFT")
+        row.zone = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        row.zone:SetPoint("LEFT", row.class, "RIGHT", 8, 0)
+        row.zone:SetWidth(150)
+        row.zone:SetJustifyH("LEFT")
+        row.ver = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        row.ver:SetPoint("LEFT", row.zone, "RIGHT", 8, 0)
+        row.ver:SetWidth(60)
+        row.ver:SetJustifyH("LEFT")
+        ns.TrackFont(row.name, "message")
+        ns.TrackFont(row.class, "message")
+        ns.TrackFont(row.zone, "message")
+        ns.TrackFont(row.ver, "message")
+        row:SetScript("OnClick", function(self, button)
+            if not self.userName then return end
+            if button == "RightButton" and ns.Discovery and ns.Discovery.Hide then
+                ns.Discovery.Hide(self.userName)
+                renderWhoWindow()
+                return
+            end
+            if ns.Hub and ns.Hub.StartWhisper then
+                ns.Hub.StartWhisper(self.userName)
+            elseif ChatFrame_SendTell then
+                ChatFrame_SendTell(self.userName)
+            end
+        end)
+        whoRows[#whoRows + 1] = row
+    end
+
+    whoFrame.emptyLbl:SetShown(#data == 0)
+    for i = 1, #whoRows do
+        local row = whoRows[i]
+        local u = data[i]
+        if not u then
+            row:Hide()
+        else
+            row.userName = u.name
+            row:ClearAllPoints()
+            row:SetPoint("TOPLEFT", whoFrame.child, "TOPLEFT", 0, -((i - 1) * rowH))
+            row:SetPoint("TOPRIGHT", whoFrame.child, "TOPRIGHT", 0, -((i - 1) * rowH))
+            local nameText = u.name or ""
+            if u.source == "self" then
+                nameText = ns.Lf("%s (You)", nameText)
+            end
+            row.name:SetText(nameText)
+            if u.class and u.class ~= "" then
+                local cr, cg, cb = ns.ClassColor(u.class)
+                row.class:SetText(classLabel(u.class))
+                row.class:SetTextColor(cr, cg, cb)
+            else
+                row.class:SetText("?")
+                row.class:SetTextColor(0.72, 0.72, 0.72)
+            end
+            row.zone:SetText((u.zone and u.zone ~= "") and u.zone or "?")
+            row.zone:SetTextColor(0.82, 0.82, 0.82)
+            row.ver:SetText("v" .. tostring(u.version or "?"))
+            row.ver:SetTextColor(0.85, 0.92, 1.0)
+            row:Show()
+        end
+    end
+    whoFrame.child:SetHeight(math.max(1, #data * rowH + 2))
+end
+
+function ns.Hub.OpenWho()
+    local win = ensureWhoWindow()
+    renderWhoWindow()
+    if not win:IsShown() then
+        restoreCenter(win, 0, 30)
+    end
+    ns.FadeShow(win)
+    raiseWindow(win)
+    ns.Hub.SyncEscape()
+end
+
 ns.OnChange(function(key, what)
     if what == "settings" then
         if separate() then
@@ -1533,6 +1914,9 @@ ns.OnChange(function(key, what)
                 ns.Read(ns.Get(key))
             end
         end
+    end
+    if whoFrame and whoFrame:IsShown() and (what == "discovery" or what == "settings") then
+        renderWhoWindow()
     end
     if not frame or not frame:IsShown() then
         hubDirty = true
@@ -1576,6 +1960,10 @@ SlashCmdList.WHISPERWELL = function(msg)
                 ns.OpenConversation(g)
             end
         end
+        return
+    end
+    if cmd == "who" then
+        ns.Hub.OpenWho()
         return
     end
     if not ns.RequireChat() then

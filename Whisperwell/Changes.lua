@@ -2,7 +2,7 @@ local addonName, ns = ...
 
 -- The version this build reports. A packaged build replaces the placeholder in
 -- the .toc. That stamp wins only when it is the same version or newer.
-ns.VERSION = "1.3.2"
+ns.VERSION = "1.4.0"
 
 local function versionParts(v)
     local major, minor, patch = string.match(tostring(v or ""), "(%d+)%.(%d+)%.(%d+)")
@@ -38,8 +38,54 @@ end
 -- versions are kept. The first entry is the version this build reports.
 ns.CHANGES = {
     {
-        version = "1.3.2",
+        version = "1.4.0",
         current = true,
+        tag = "Major Update",
+        features = {
+            {
+                title = "Privacy & Peer Link Tab",
+                desc = "Merged Peer Link and Privacy into one tab with granular toggles for typing indicators, read receipts, personal style sharing, nudges, and group invite policy.",
+                page = "Privacy",
+                setting = "Send typing indicator",
+            },
+            {
+                title = "Live Contact Presence",
+                desc = "Colored online, AFK, DND, and offline status dots on Hub rows and side strip tiles, plus current zone in the thread header from friends, Battle.net, and guild.",
+            },
+            {
+                title = "Local Contact Controls",
+                desc = "Right-click any contact to Mute notifications, set a custom Nickname (real name stays searchable), or get online and zone-change alerts.",
+            },
+            {
+                title = "Reply & Quote",
+                desc = "Click [Reply] on any message to open a quote bar above the input box. Linked peers on 1.4+ receive styled quotes; older builds and non-users receive a clean plain-text quote.",
+            },
+            {
+                title = "Opt-In User Discovery",
+                desc = "Public channel discovery (on by default, and you can turn it off in Privacy) to see other Whisperwell users outside your guild via /ww who or Open Who window, with share modes and a local hide list.",
+                page = "Privacy",
+                setting = "Enable User Discovery",
+            },
+            {
+                title = "Stranger Requests",
+                desc = "Optional Requests inbox (off by default) that routes whispers from non-friends, non-guildmates, and untrusted senders into a separate Requests pill with Accept, Delete, and Block actions.",
+                page = "Privacy",
+                setting = "Enable Stranger Requests",
+            },
+            {
+                title = "Timed & Permanent Blocks",
+                desc = "Block players for 1 day, 1 week, or Forever from the contact menu, with auto-expiry, combat-safe filtering, and an unblock list under Privacy.",
+                page = "Privacy",
+                setting = "BLOCKED PLAYERS",
+            },
+        },
+        fixes = {
+            "Emoji reactions now render on their own indented line underneath the message instead of crowding the end of the message line.",
+            "Peer Link now gates unknown protocol-1 kinds before marking a sender as linked and uses capability flags so 1.3.2 and 1.4+ clients interoperate cleanly.",
+        },
+    },
+    {
+        version = "1.3.2",
         tag = "Hotfix",
         features = {},
         fixes = {
@@ -223,14 +269,6 @@ ns.CHANGES = {
         tag = "Hotfix",
         notes = {
             "Invite, guild invite, and Who icons on the chat title bars.",
-        },
-    },
-    {
-        version = "0.7",
-        tag = "Patch",
-        notes = {
-            "/ww debug reports addon state for troubleshooting.",
-            "The site and CurseForge page gained a troubleshooter.",
         },
     },
 }

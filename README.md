@@ -6,9 +6,9 @@
 
 <p align="center"><strong>Whispers, next to the chat.</strong></p>
 
-<p align="center">Version 1.3.2</p>
+<p align="center">Version 1.4.0</p>
 
-> **v1.3.1 — Major Update.** Autocomplete, Quick Replies, long whispers, shift-click linking, and more. **Peer Link** and **Whisperwell-only group chats** are still in beta. If you and a friend try them out, feedback is appreciated: use `/ww debug` and open a [GitHub issue](https://github.com/Co2Noss/Whisperwell/issues) or join our [Discord](https://discord.gg/wyGwzUSb6k)!
+> **v1.4.0 — Major Update.** Privacy, presence, discovery, reply/quote, blocks, and stranger requests. **Peer Link** and **Whisperwell-only group chats** are still in beta. If you and a friend try them out, feedback is appreciated: use `/ww debug` and open a [GitHub issue](https://github.com/Co2Noss/Whisperwell/issues) or join our [Discord](https://discord.gg/wyGwzUSb6k)!
 
 <p align="center">
   A side strip and a whisper window for EllesmereUI on retail World of Warcraft and WoW Forever.<br>
@@ -18,22 +18,20 @@
 <p align="center">
   <a href="https://github.com/Co2Noss/Whisperwell"><img src="https://img.shields.io/github/stars/Co2Noss/Whisperwell?style=for-the-badge&label=GitHub%20Stars%20%E2%AD%90&logo=github&color=yellow" alt="GitHub Stars"></a>
   <a href="https://www.curseforge.com/wow/addons/whisperwell"><img src="https://cf.way2muchnoise.eu/full_1840958_Downloads.svg?badge_style=for_the_badge" alt="CurseForge Downloads"></a>
-  <a href="https://github.com/Co2Noss/Whisperwell/releases"><img src="https://img.shields.io/badge/version-1.3.2-0cd29f?style=for-the-badge" alt="Version 1.3.2"></a>
+  <a href="https://github.com/Co2Noss/Whisperwell/releases"><img src="https://img.shields.io/badge/version-1.4.0-0cd29f?style=for-the-badge" alt="Version 1.4.0"></a>
   <a href="https://discord.gg/wyGwzUSb6k"><img src="https://img.shields.io/badge/Discord-Join%20Server-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Join Discord"></a>
 </p>
 
-## What's new in 1.3.1
+## What's new in 1.4.0
 
-- **Update notice:** at login, Whisperwell asks your guild which versions are running. If a newer build is out, you get one chat line with where to download it.
-- **Tab autocomplete:** dimmed suggestions appear as you type common WoW words. Press Tab to complete. It learns the words you use. Manage it in Chat & Alerts.
-- **Quick Replies:** a + button beside the emoji button sends saved snippets in one click. Shift-click to edit first. Edit up to 10 in Chat & Alerts.
-- **Long whispers up to 800 characters**, split on word boundaries without breaking links.
-- **Shift-click linking:** items, spells, quests, and achievements insert into a Whisperwell reply box.
-- **Drafts & date dividers:** unsent text is kept per conversation. Today and Yesterday dividers mark each day.
-- **Window scale (75% to 150%),** a Master or SFX sound channel, and out-of-combat auto-open.
-- **Strip overflow:** Wrap, +N tile, or Scroll when tiles do not fit.
-- **Toggle keybind** in WoW's Key Bindings menu. Right-click the icon beside chat to open Settings.
-- **Fixes:** Guild Invite on Retail opens a copyable `/ginvite` box instead of an addon-blocked error. Window drag and saved positions are steadier. The mini card closes with the trash icon.
+- **Privacy & Peer Link tab:** typing, seen, style sharing, nudges, and group invite policy live in one Privacy tab.
+- **Live contact presence:** online / AFK / DND / offline dots on Hub rows and strip tiles, plus current zone in the thread header.
+- **Local contact controls:** mute notifications, set a nickname (real name stays searchable), and get online / zone-change alerts.
+- **Reply & Quote:** click `[Reply]` on a message for a quote bar. Linked 1.4+ peers get styled quotes; everyone else gets clean plain text.
+- **User Discovery:** on by default (turn off in Privacy). Browse other Whisperwell users with `/ww who` or Open Who window.
+- **Stranger Requests:** optional Requests inbox (off by default) for non-friends / non-guild / untrusted senders, with Accept, Delete, and Block.
+- **Timed & permanent blocks:** 1 day, 1 week, or Forever, with auto-expiry and an unblock list under Privacy.
+- **Fixes:** emoji reactions sit on their own indented line; Peer Link capability flags keep 1.3.2 and 1.4+ clients interoperable.
 
 ## Download
 
@@ -97,7 +95,7 @@ When both players use Whisperwell, conversations link automatically over the `WH
 - **Inline emoji reactions** via `[+]` and **40px emoji stamps** via Shift-click in the emoji picker
 - **Personal style** (font, color, mood tag) and a **Nudge** action in the conversation menu
 - **Whisperwell-only group chats:** start one from a linked peer's menu or with `/ww group <name>`. Invites ask you to accept or decline, and online members relay messages so offline friends catch up when they log in (kept for 7 days, up to 200 messages per room).
-- Every peer feature can be toggled in Behavior settings.
+- Every peer privacy control can be toggled in the Privacy settings tab.
 
 ![Whisperwell Peer Link](screenshots/peer-link.png)
 
@@ -135,6 +133,7 @@ Settings are the Whisperwell section of the EllesmereUI options. `/ww options` o
 
 - `/ww` or `/whisperwell` — open or close the whisper window
 - `/ww options` — open the Whisperwell settings
+- `/ww who` — open the Who window of discovered Whisperwell users
 - `/ww history` — open the searchable history browser and exporter (TXT, Markdown, JSON, CSV)
 - `/ww demo` — play a few fake whispers so you can see the strip and the preview
 - `/ww demo clear` — remove those fake conversations

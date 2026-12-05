@@ -686,9 +686,105 @@ function ns.Thread.New(parent, underBar, bare)
         ghost:Show()
     end
 
+    local quoteBar = CreateFrame("Frame", nil, host)
+    quoteBar:SetHeight(18)
+    quoteBar:Hide()
+    local quoteBg = quoteBar:CreateTexture(nil, "BACKGROUND")
+    quoteBg:SetAllPoints()
+    quoteBg:SetColorTexture(0.12, 0.14, 0.18, 0.85)
+    local quoteText = quoteBar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    quoteText:SetPoint("LEFT", quoteBar, "LEFT", 6, 0)
+    quoteText:SetPoint("RIGHT", quoteBar, "RIGHT", -22, 0)
+    quoteText:SetJustifyH("LEFT")
+    quoteText:SetWordWrap(false)
+    quoteText:SetTextColor(0.75, 0.80, 0.88)
+    local quoteClose = CreateFrame("Button", nil, quoteBar)
+    quoteClose:SetSize(16, 16)
+    quoteClose:SetPoint("RIGHT", quoteBar, "RIGHT", -2, 0)
+    local quoteCloseTxt = quoteClose:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    quoteCloseTxt:SetAllPoints()
+    quoteCloseTxt:SetText("x")
+    quoteCloseTxt:SetTextColor(0.7, 0.7, 0.7)
+    quoteClose:SetScript("OnClick", function()
+        thread.pendingQuote = nil
+        quoteBar:Hide()
+        thread:RefreshStatus()
+    end)
+    thread.quoteBar = quoteBar
+    thread.quoteText = quoteText
+
+    local requestBar = CreateFrame("Frame", nil, host)
+    requestBar:SetHeight(24)
+    requestBar:Hide()
+    local reqBg = requestBar:CreateTexture(nil, "BACKGROUND")
+    reqBg:SetAllPoints()
+    reqBg:SetColorTexture(0.18, 0.14, 0.10, 0.90)
+    local reqLabel = requestBar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    reqLabel:SetPoint("LEFT", requestBar, "LEFT", 8, 0)
+    reqLabel:SetText(ns.L("Message request"))
+    reqLabel:SetTextColor(0.95, 0.82, 0.55)
+    local function makeReqBtn(label, rightOf, onClick)
+        local b = CreateFrame("Button", nil, requestBar)
+        b:SetSize(52, 18)
+        if rightOf then
+            b:SetPoint("RIGHT", rightOf, "LEFT", -4, 0)
+        else
+            b:SetPoint("RIGHT", requestBar, "RIGHT", -6, 0)
+        end
+        local bg = b:CreateTexture(nil, "BACKGROUND")
+        bg:SetAllPoints()
+        bg:SetColorTexture(0.24, 0.26, 0.30, 0.9)
+        local t = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        t:SetAllPoints()
+        t:SetText(label)
+        b:SetScript("OnClick", onClick)
+        return b
+    end
+    local reqBlockBtn = makeReqBtn(ns.L("Block"), nil, function()
+        local c = thread.key and ns.Get(thread.key)
+        if c then
+            ns.Block(c, 0)
+            ns.Forget(c)
+        end
+    end)
+    local reqDelBtn = makeReqBtn(ns.L("Delete"), reqBlockBtn, function()
+        local c = thread.key and ns.Get(thread.key)
+        if c then
+            ns.Forget(c)
+        end
+    end)
+    makeReqBtn(ns.L("Accept"), reqDelBtn, function()
+        local c = thread.key and ns.Get(thread.key)
+        if c and ns.AcceptRequest then
+            ns.AcceptRequest(c)
+        end
+    end)
+    thread.requestBar = requestBar
+
     input:SetScript("OnEnterPressed", function(self)
         local c = thread.key and ns.Get(thread.key)
-        if c and ns.Send(c, self:GetText() or "") then
+        local rawText = self:GetText() or ""
+        local q = thread.pendingQuote
+        local sendText = rawText
+        local usedWireQuote = false
+        if c and q and rawText ~= "" then
+            if ns.Peer and ns.Peer.HasCap and ns.Peer.HasCap(c, "Q") then
+                ns.Peer.SendQuote(c, q.seq, q.excerpt)
+                usedWireQuote = true
+            else
+                sendText = '> "' .. q.excerpt .. '" - ' .. rawText
+            end
+        end
+        if c and ns.Send(c, sendText) then
+            if usedWireQuote and q and type(c.msgs) == "table" and #c.msgs > 0 then
+                local last = c.msgs[#c.msgs]
+                if last and last.me then
+                    last.quote = { seq = q.seq, text = q.excerpt }
+                    ns.BumpRev(c)
+                end
+            end
+            thread.pendingQuote = nil
+            quoteBar:Hide()
             if ns.Peer and ns.Peer.NotifyTyping then
                 ns.Peer.NotifyTyping(c, false)
             end
@@ -697,6 +793,7 @@ function ns.Thread.New(parent, underBar, bare)
             end
             clearGhost()
             self:SetText("")
+            thread:RefreshStatus()
         end
     end)
     input:SetScript("OnTabPressed", function(self)
@@ -1068,6 +1165,33 @@ function ns.Thread.New(parent, underBar, bare)
         GameTooltip:Hide()
     end)
     log:SetScript("OnHyperlinkClick", function(_, link, text, button)
+        if type(link) == "string" and string.sub(link, 1, 18) == "whisperwell:quote:" then
+            local seq = tonumber(string.sub(link, 19))
+            local c = thread.key and ns.Get(thread.key)
+            if seq and c and type(c.msgs) == "table" then
+                for i = #c.msgs, 1, -1 do
+                    local m = c.msgs[i]
+                    if m and m.seq == seq then
+                        local who = m.me and ns.L("You") or (m.from or ns.DisplayName(c))
+                        local ex = tostring(m.text or "")
+                        ex = string.gsub(ex, "[|\r\n]", " ")
+                        ex = string.match(ex, "^%s*(.-)%s*$") or ""
+                        if #ex > 60 then
+                            ex = string.sub(ex, 1, 57) .. "..."
+                        end
+                        thread.pendingQuote = { seq = seq, name = who, excerpt = ex }
+                        quoteText:SetText(ns.Lf("Replying to %s: %s", who, ex))
+                        quoteBar:Show()
+                        thread:RefreshStatus(c)
+                        if input and input.SetFocus then
+                            input:SetFocus()
+                        end
+                        break
+                    end
+                end
+            end
+            return
+        end
         if type(link) == "string" and string.sub(link, 1, 18) == "whisperwell:react:" then
             local seq = tonumber(string.sub(link, 19))
             if seq then
@@ -1110,6 +1234,10 @@ function ns.Thread.New(parent, underBar, bare)
     thread.empty = empty
 
     function thread:SetKey(key)
+        if self.key ~= key then
+            self.pendingQuote = nil
+            if self.quoteBar then self.quoteBar:Hide() end
+        end
         self.key = key
         if self.clearGhost then
             self.clearGhost()
@@ -1147,14 +1275,20 @@ function ns.Thread.New(parent, underBar, bare)
         if linked and peerInfo == nil then
             peerInfo = ns.Peer.Info(c)
         end
+        local quoteH = (self.pendingQuote and self.quoteBar and self.quoteBar:IsShown()) and 20 or 0
+        if self.quoteBar and quoteH > 0 then
+            self.quoteBar:ClearAllPoints()
+            self.quoteBar:SetPoint("BOTTOMLEFT", self.input, "TOPLEFT", 0, 2)
+            self.quoteBar:SetPoint("BOTTOMRIGHT", self.host, "BOTTOMRIGHT", -ns.Pad(), 2)
+        end
         -- Slim 14px status bar between log and input for linked peers.
         if linked then
-            self.log:SetPoint("BOTTOMRIGHT", self.input, "TOPRIGHT", 0, 20)
+            self.log:SetPoint("BOTTOMRIGHT", self.input, "TOPRIGHT", 0, 20 + quoteH)
             self.statusLeft:ClearAllPoints()
-            self.statusLeft:SetPoint("BOTTOMLEFT", self.input, "TOPLEFT", 2, 3)
-            self.statusLeft:SetPoint("BOTTOMRIGHT", self.input, "TOPRIGHT", -70, 3)
+            self.statusLeft:SetPoint("BOTTOMLEFT", self.input, "TOPLEFT", 2, 3 + quoteH)
+            self.statusLeft:SetPoint("BOTTOMRIGHT", self.input, "TOPRIGHT", -70, 3 + quoteH)
             self.statusRight:ClearAllPoints()
-            self.statusRight:SetPoint("BOTTOMRIGHT", self.input, "TOPRIGHT", -2, 3)
+            self.statusRight:SetPoint("BOTTOMRIGHT", self.input, "TOPRIGHT", -2, 3 + quoteH)
             local typing = ns.Peer.IsTyping(c)
             if typing then
                 self.statusLeft:SetText(ns.Lf("%1$s is typing...", ns.DisplayName(c)))
@@ -1171,7 +1305,7 @@ function ns.Thread.New(parent, underBar, bare)
             self.statusRight:SetText(rightText)
             self.statusRight:SetShown(rightText ~= "")
         else
-            self.log:SetPoint("BOTTOMRIGHT", self.input, "TOPRIGHT", 0, 6)
+            self.log:SetPoint("BOTTOMRIGHT", self.input, "TOPRIGHT", 0, 6 + quoteH)
             self.statusLeft:Hide()
             self.statusRight:Hide()
         end
@@ -1190,10 +1324,25 @@ function ns.Thread.New(parent, underBar, bare)
             self.quickBtn:SetPoint("BOTTOMRIGHT", self.host, "BOTTOMRIGHT", -(pad + 26), pad)
         end
         self.emojiBtn:SetPoint("BOTTOMRIGHT", self.host, "BOTTOMRIGHT", -pad, pad)
+        local showReq = c and c.request == true
+        if self.requestBar then
+            self.requestBar:SetShown(showReq)
+            if showReq then
+                self.requestBar:ClearAllPoints()
+                if self.bare then
+                    self.requestBar:SetPoint("TOPLEFT", self.host, "TOPLEFT", pad, -4)
+                    self.requestBar:SetPoint("TOPRIGHT", self.host, "TOPRIGHT", -pad, -4)
+                else
+                    self.requestBar:SetPoint("TOPLEFT", self.header, "BOTTOMLEFT", pad, -2)
+                    self.requestBar:SetPoint("TOPRIGHT", self.header, "BOTTOMRIGHT", -pad, -2)
+                end
+            end
+        end
+        local reqOffset = showReq and 26 or 0
         if self.bare then
-            self.log:SetPoint("TOPLEFT", self.host, "TOPLEFT", pad, -4)
+            self.log:SetPoint("TOPLEFT", self.host, "TOPLEFT", pad, -(4 + reqOffset))
         else
-            self.log:SetPoint("TOPLEFT", self.header, "BOTTOMLEFT", pad, -4)
+            self.log:SetPoint("TOPLEFT", self.header, "BOTTOMLEFT", pad, -(4 + reqOffset))
         end
         local baseLevel = self.host:GetFrameLevel()
         if self.peerLayer then
@@ -1303,7 +1452,14 @@ function ns.Thread.New(parent, underBar, bare)
         else
             self.name:SetPoint("LEFT", self.header, "LEFT", 10, -2)
         end
-        self.name:SetText(ns.DisplayName(c))
+        local titleText = ns.DisplayName(c)
+        if not c.group and not c.demo and ns.Presence and ns.Presence.Get then
+            local pinfo = ns.Presence.Get(c)
+            if pinfo and type(pinfo.zone) == "string" and pinfo.zone ~= "" then
+                titleText = titleText .. " |cff8a8a8a- " .. pinfo.zone .. "|r"
+            end
+        end
+        self.name:SetText(titleText)
         self.name:SetTextColor(ns.NameColor(c, false))
         ns.SetActionIcons(self.icons, c)
         self.historyBtn:SetShown(not c.demo)
@@ -1447,21 +1603,31 @@ function ns.Thread.New(parent, underBar, bare)
                 body = ns.RenderLine(line.text or "", line.me or trusted)
             end
             local tail = ""
+            local reactIcons = ""
             if linked and not line.hist and type(line.seq) == "number" then
                 tail = " |Hwhisperwell:react:" .. tostring(line.seq) .. "|h|cff888888[+]|r|h"
                 if type(line.reactions) == "table" then
                     for emojiKey, whoReacted in pairs(line.reactions) do
                         if type(whoReacted) == "table" and (whoReacted.me or whoReacted.peer) then
-                            tail = tail .. " |TInterface\\AddOns\\Whisperwell\\Media\\Emoji\\" .. emojiKey .. ".tga:14:14|t"
+                            reactIcons = reactIcons .. "|TInterface\\AddOns\\Whisperwell\\Media\\Emoji\\" .. emojiKey .. ".tga:14:14|t "
                         end
                     end
                 end
+            end
+            if not line.hist and not line.notice and type(line.seq) == "number" then
+                tail = tail .. " |Hwhisperwell:quote:" .. tostring(line.seq) .. "|h|cff888888[" .. ns.L("Reply") .. "]|r|h"
+            end
+            if type(line.quote) == "table" and type(line.quote.text) == "string" and line.quote.text ~= "" then
+                self.log:AddMessage("    |cff8a8a8a> " .. ns.EscapePipes(line.quote.text) .. "|r")
             end
             local whoText = formatPlayerLink(c, line, who)
             self.log:AddMessage(when .. string.format(
                 "|cff%s%s|r |cff%s%s|r%s",
                 ns.Hex(nr, ng, nb), whoText, bodyHex, body, tail
             ))
+            if reactIcons ~= "" then
+                self.log:AddMessage("    " .. reactIcons)
+            end
         end
         if scroll then
             self.log:ScrollToBottom()

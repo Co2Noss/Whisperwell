@@ -25,6 +25,8 @@ Locales/zhCN.lua
 Locales/zhTW.lua
 Core.lua
 Peer.lua
+Presence.lua
+Discovery.lua
 Themes.lua
 Look.lua
 Complete.lua

@@ -716,7 +716,7 @@ local function page(pageName, parent, y)
             function(v) set("awayOn", v and true or false) end,
             L("While you are flagged Away, reply once every 15 minutes. Set the text with /ww away your message."))
         y = y - h
-    elseif pageName == "Peer Link" then
+    elseif pageName == "Privacy" then
         _, h = W:SectionHeader(parent, L("WHISPERWELL LINK"), y)
         y = y - h
         _, h = W:Toggle(parent, L("Whisperwell Link"), y,
@@ -724,16 +724,45 @@ local function page(pageName, parent, y)
             function(v) set("peerLink", v and true or false) end,
             L("Silently detect other Whisperwell users to unlock shared room themes, typing indicators, reactions, and stamps."))
         y = y - h
-        _, h = W:Toggle(parent, L("Typing and read receipts"), y,
-            function() return ns.Setting("peerTyping") ~= false end,
-            function(v) set("peerTyping", v and true or false) end,
-            L("Show when a linked peer is typing and when your last message was seen."))
+
+        _, h = W:SectionHeader(parent, L("VISIBILITY & SIGNALS"), y)
+        y = y - h
+        _, h = W:Toggle(parent, L("Send typing indicator"), y,
+            function() return ns.Setting("privacySendTyping") ~= false end,
+            function(v) set("privacySendTyping", v and true or false) end,
+            L("Let linked peers see when you are typing a reply."))
+        y = y - h
+        _, h = W:Toggle(parent, L("Send read receipts"), y,
+            function() return ns.Setting("privacySendSeen") ~= false end,
+            function(v) set("privacySendSeen", v and true or false) end,
+            L("Let linked peers see when you have read their last message."))
+        y = y - h
+        _, h = W:Toggle(parent, L("Share personal style & mood"), y,
+            function() return ns.Setting("privacyShareStyle") ~= false end,
+            function(v)
+                set("privacyShareStyle", v and true or false)
+                if v and ns.Peer and ns.Peer.BroadcastStyle then
+                    ns.Peer.BroadcastStyle()
+                end
+            end,
+            L("Share your chosen whisper color, font, and mood with linked peers."))
         y = y - h
         _, h = W:Toggle(parent, L("Allow nudges"), y,
             function() return ns.Setting("peerNudge") ~= false end,
             function(v) set("peerNudge", v and true or false) end,
             L("Let linked peers send a rate-limited chime to get your attention."))
         y = y - h
+        _, h = W:Dropdown(parent, L("Group invites"), y,
+            {
+                everyone = L("Everyone"),
+                friends = L("Friends"),
+                off = L("Off"),
+            },
+            function() return ns.Setting("privacyGroupInvites") or "everyone" end,
+            function(v) set("privacyGroupInvites", v) end,
+            { "everyone", "friends", "off" })
+        y = y - h
+
         _, h = W:SectionHeader(parent, L("PEER STYLE"), y)
         y = y - h
         _, h = W:Toggle(parent, L("Use peer's font"), y,
@@ -758,6 +787,86 @@ local function page(pageName, parent, y)
             end,
             { "", "blizzard", "chat", "skurri", "morpheus" })
         y = y - h
+
+        _, h = W:SectionHeader(parent, L("USER DISCOVERY"), y)
+        y = y - h
+        _, h = W:Toggle(parent, L("Enable User Discovery"), y,
+            function() return ns.Setting("discoveryOn") == true end,
+            function(v)
+                if ns.Discovery and ns.Discovery.SetEnabled then
+                    ns.Discovery.SetEnabled(v and true or false)
+                else
+                    set("discoveryOn", v and true or false)
+                end
+            end,
+            L("Opt in to join the public WhisperwellDiscovery channel. Your character name, realm, and addon version will be visible to everyone on that channel."))
+        y = y - h
+        _, h = W:Dropdown(parent, L("Discovery sharing"), y,
+            {
+                everyone = L("Everyone"),
+                friends_guild = L("Friends and guild"),
+                nobody = L("Nobody"),
+            },
+            function() return ns.Setting("discoverySharing") or "everyone" end,
+            function(v) set("discoverySharing", v) end,
+            { "everyone", "friends_guild", "nobody" })
+        y = y - h
+        _, h = W:Button(parent, L("Open Who window"), y, function()
+            if ns.Hub and ns.Hub.OpenWho then
+                ns.Hub.OpenWho()
+            end
+        end)
+        y = y - h
+        local hiddenCount = 0
+        if type(WhisperwellDB) == "table" and type(WhisperwellDB.discoveryHide) == "table" then
+            for _ in pairs(WhisperwellDB.discoveryHide) do
+                hiddenCount = hiddenCount + 1
+            end
+        end
+        _, h = W:Button(parent, ns.Lf("Clear hidden users (%d)", hiddenCount), y, function()
+            if type(WhisperwellDB) == "table" then
+                WhisperwellDB.discoveryHide = {}
+            end
+            ns.Fire("discovery")
+            if ns.OpenSettings then
+                ns.OpenSettings("Privacy")
+            end
+        end)
+        y = y - h
+
+        _, h = W:SectionHeader(parent, L("STRANGER REQUESTS"), y)
+        y = y - h
+        _, h = W:Toggle(parent, L("Enable Stranger Requests"), y,
+            function() return ns.Setting("requestsOn") == true end,
+            function(v) set("requestsOn", v and true or false) end,
+            L("Route whispers from players who are not friends, guildmates, group members, or trusted into a separate Requests list."))
+        y = y - h
+
+        _, h = W:SectionHeader(parent, L("BLOCKED PLAYERS"), y)
+        y = y - h
+        local blocks = ns.ListBlocks and ns.ListBlocks() or {}
+        if #blocks == 0 then
+            local emptyLbl = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            emptyLbl:SetPoint("TOPLEFT", parent, "TOPLEFT", 16, y - 4)
+            emptyLbl:SetText(L("No blocked players."))
+            emptyLbl:SetTextColor(0.65, 0.65, 0.65)
+            y = y - 24
+        else
+            for i = 1, #blocks do
+                local b = blocks[i]
+                local bKey = b.key
+                local bName = b.name or bKey
+                _, h = W:Button(parent, ns.Lf("Unblock %s", bName), y, function()
+                    if ns.Unblock then
+                        ns.Unblock(bKey)
+                    end
+                    if ns.OpenSettings then
+                        ns.OpenSettings("Privacy")
+                    end
+                end)
+                y = y - h
+            end
+        end
     elseif pageName == "Appearance" then
         _, h = W:SectionHeader(parent, L("THEME"), y)
         y = y - h
@@ -859,7 +968,7 @@ function ns.InstallOptions()
                 key = "General",
                 title = "Whisperwell",
                 description = L("Whisper conversations beside your chat."),
-                pages = { "Windows", "Strip", "Chat & Alerts", "Peer Link", "Appearance", "Changes" },
+                pages = { "Windows", "Strip", "Chat & Alerts", "Privacy", "Appearance", "Changes" },
                 buildPage = function(pageName, parent, yOffset)
                     return page(pageName, parent, yOffset)
                 end,
