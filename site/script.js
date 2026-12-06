@@ -1,3 +1,57 @@
+// Light / dark theme: system default, manual toggle persists.
+(function () {
+  var KEY = 'whisperwell-theme';
+  var root = document.documentElement;
+  var btn = document.getElementById('theme-toggle');
+  var media = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
+
+  function systemTheme() {
+    return media && media.matches ? 'light' : 'dark';
+  }
+
+  function storedTheme() {
+    try {
+      var value = localStorage.getItem(KEY);
+      return value === 'light' || value === 'dark' ? value : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function apply(theme, persist) {
+    var next = theme === 'light' ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    if (persist) {
+      try { localStorage.setItem(KEY, next); } catch (e) {}
+    }
+    if (btn) {
+      var toLight = next === 'dark';
+      btn.setAttribute('aria-label', toLight ? 'Switch to light mode' : 'Switch to dark mode');
+      btn.setAttribute('title', toLight ? 'Switch to light mode' : 'Switch to dark mode');
+    }
+  }
+
+  apply(storedTheme() || systemTheme(), false);
+
+  if (btn) {
+    btn.addEventListener('click', function () {
+      var current = root.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+      apply(current === 'light' ? 'dark' : 'light', true);
+    });
+  }
+
+  if (media) {
+    var onChange = function () {
+      if (!storedTheme()) apply(systemTheme(), false);
+    };
+    if (typeof media.addEventListener === 'function') {
+      media.addEventListener('change', onChange);
+    } else if (typeof media.addListener === 'function') {
+      media.addListener(onChange);
+    }
+  }
+})();
+
 // Screenshot lightbox
 (function () {
   var box = document.getElementById('lightbox');
