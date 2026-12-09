@@ -153,6 +153,10 @@ ns.RegisterLocale("esMX", {
     ["No conversation yet."] = "Todav\195\173a no hay conversaci\195\179n.",
     ["Whispers"] = "Susurros",
     ["Soft fade"] = "Fundido suave",
+    ["MESSAGE COLORS"] = "\067\111\108\111\114\101\115\032\100\101\032\109\101\110\115\097\106\101",
+    ["Incoming message color"] = "\067\111\108\111\114\032\100\101\032\109\101\110\115\097\106\101\115\032\101\110\116\114\097\110\116\101\115",
+    ["Outgoing message color"] = "\067\111\108\111\114\032\100\101\032\109\101\110\115\097\106\101\115\032\115\097\108\105\101\110\116\101\115",
+    ["Reset message colors"] = "\082\101\115\116\097\098\108\101\099\101\114\032\099\111\108\111\114\101\115\032\100\101\032\109\101\110\115\097\106\101",
     ["The whisper window, separate windows, the card, and the emoji grid fade in and out. Starts off. Unread tiles on the strip stay visible."] = "La ventana de susurros, las ventanas separadas, la tarjeta y la cuadr\195\173cula de emoji aparecen y desaparecen con un fundido. Empieza apagado. Las fichas no le\195\173das de la barra siguen visibles.",
 
     ["Close"] = "Cerrar",
@@ -294,6 +298,7 @@ ns.RegisterLocale("esMX", {
     ["Requests"] = "Solicitudes",
     ["Users"] = "Usuarios",
     ["Reply"] = "Responder",
+    ["Replying to %s"] = "Respondiendo a %s",
     ["Replying to %s: %s"] = "Respondiendo a %s: %s",
     ["Message request"] = "Solicitud de mensaje",
     ["%ds ago"] = "hace %d s",

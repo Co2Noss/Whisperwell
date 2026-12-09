@@ -110,10 +110,25 @@ end
 
 local function addCardText(parent, y, text, fontObj, r, g, b, padLeft, padRight)
     local fs = parent:CreateFontString(nil, "OVERLAY", fontObj or "GameFontHighlightSmall")
-    fs:SetPoint("TOPLEFT", parent, "TOPLEFT", padLeft or 18, y)
-    fs:SetPoint("RIGHT", parent, "RIGHT", -(padRight or 18), 0)
+    local pl = padLeft or 18
+    local pr = padRight or 18
+    local width = parent and parent.GetWidth and parent:GetWidth()
+    if type(width) ~= "number" or width < 80 then
+        width = 520
+    end
+    local textW = width - pl - pr
+    if textW < 80 then
+        textW = 80
+    end
+    -- Explicit width + TOP justify so changelog lines wrap; RIGHT-only anchors stay one line.
+    fs:SetWidth(textW)
+    fs:SetPoint("TOPLEFT", parent, "TOPLEFT", pl, y)
     fs:SetJustifyH("LEFT")
+    fs:SetJustifyV("TOP")
     fs:SetWordWrap(true)
+    if fs.SetNonSpaceWrap then
+        fs:SetNonSpaceWrap(true)
+    end
     fs:SetTextColor(r or 0.76, g or 0.80, b or 0.83, 1)
     fs:SetText(text)
     local h = fs:GetStringHeight()
@@ -367,6 +382,13 @@ local function flashSetting(parent, topY, height, widget)
     end
 end
 
+-- Forward decls: page() closes over these; locals must exist before page is defined.
+local hookColorPickerSaveLabel
+local msgColorLive = {}
+local msgColorRowRefresh = {}
+local msgColorLastKey = nil
+local pickerWatchFrame
+
 local function page(pageName, parent, y)
     local host = ns.Host()
     local rawW = host and host.Widgets
@@ -387,7 +409,7 @@ local function page(pageName, parent, y)
                 if type(fn) ~= "function" then
                     return fn
                 end
-                if k == "SectionHeader" or k == "Toggle" or k == "Slider" or k == "Dropdown" or k == "Button" then
+                if k == "SectionHeader" or k == "Toggle" or k == "Slider" or k == "Dropdown" or k == "Button" or k == "ColorPicker" then
                     return function(_, p, lbl, wy, ...)
                         local w, wh = fn(rawW, p, lbl, wy, ...)
                         if not focusY and lbl == targetLabel and type(wy) == "number" and type(wh) == "number" then
@@ -904,6 +926,67 @@ local function page(pageName, parent, y)
             function(v) set("fade", v and true or false) end,
             L("The whisper window, separate windows, the card, and the emoji grid fade in and out. Starts off. Unread tiles on the strip stay visible."))
         y = y - h
+        _, h = W:SectionHeader(parent, L("MESSAGE COLORS"), y)
+        y = y - h
+        local function msgColorGet(key)
+            local r, g, b
+            if ns.ParseHexColor then
+                r, g, b = ns.ParseHexColor(ns.Setting(key))
+            end
+            if type(r) ~= "number" or type(g) ~= "number" or type(b) ~= "number" then
+                r, g, b = ns.BodyColor()
+            end
+            if type(r) ~= "number" or type(g) ~= "number" or type(b) ~= "number" then
+                r, g, b = 1, 1, 1
+            end
+            return r, g, b, 1
+        end
+        local function msgColorSet(key)
+            return function(r, g, b)
+                if type(r) ~= "number" or type(g) ~= "number" or type(b) ~= "number" then
+                    return
+                end
+                local hex = ns.Hex(r, g, b)
+                msgColorLastKey = key
+                msgColorLive[key] = hex
+                set(key, hex)
+            end
+        end
+        hookColorPickerSaveLabel()
+        local inColorRow, outColorRow
+        if type(W.ColorPicker) == "function" then
+            inColorRow, h = W:ColorPicker(parent, L("Incoming message color"), y,
+                function() return msgColorGet("msgColorIn") end,
+                msgColorSet("msgColorIn"),
+                false)
+            y = y - h
+            outColorRow, h = W:ColorPicker(parent, L("Outgoing message color"), y,
+                function() return msgColorGet("msgColorOut") end,
+                msgColorSet("msgColorOut"),
+                false)
+            y = y - h
+            msgColorRowRefresh.msgColorIn = inColorRow
+            msgColorRowRefresh.msgColorOut = outColorRow
+        else
+            -- Older EllesmereUI without ColorPicker: keep search labels working.
+            _, h = W:Button(parent, L("Incoming message color"), y, function() end)
+            y = y - h
+            _, h = W:Button(parent, L("Outgoing message color"), y, function() end)
+            y = y - h
+        end
+        _, h = W:Button(parent, L("Reset message colors"), y, function()
+            msgColorLive.msgColorIn = nil
+            msgColorLive.msgColorOut = nil
+            set("msgColorIn", "")
+            set("msgColorOut", "")
+            if inColorRow and inColorRow.RefreshSwatch then
+                inColorRow.RefreshSwatch()
+            end
+            if outColorRow and outColorRow.RefreshSwatch then
+                outColorRow.RefreshSwatch()
+            end
+        end)
+        y = y - h
         _, h = W:SectionHeader(parent, L("TYPE"), y)
         y = y - h
         local values, order
@@ -952,6 +1035,278 @@ local function page(pageName, parent, y)
     return math.abs(y)
 end
 
+-- EllesmereUI's shared picker: Whisperwell-only UX polish (do not edit EUI files).
+-- 1) Restyle OK -> accent "Save"
+-- 2) Click-off / Esc keeps the live color; Cancel and the X still revert.
+-- EUI may define ShowColorPicker later (deferred init), so the wrap is re-armed.
+local function collectPickerUI(frame, fonts, buttons)
+    if not frame then
+        return
+    end
+    if frame.GetRegions then
+        local regions = { frame:GetRegions() }
+        for i = 1, #regions do
+            local r = regions[i]
+            if r and r.GetObjectType and r:GetObjectType() == "FontString" then
+                fonts[#fonts + 1] = r
+            end
+        end
+    end
+    if frame.GetChildren then
+        local kids = { frame:GetChildren() }
+        for i = 1, #kids do
+            local c = kids[i]
+            if c and c.IsObjectType and c:IsObjectType("Button") then
+                buttons[#buttons + 1] = c
+            end
+            collectPickerUI(c, fonts, buttons)
+        end
+    end
+end
+
+local function buttonHasCloseArt(btn)
+    if not btn or not btn.GetRegions then
+        return false
+    end
+    local regions = { btn:GetRegions() }
+    for i = 1, #regions do
+        local r = regions[i]
+        if r and r.GetTexture then
+            local tex = r:GetTexture()
+            if type(tex) == "string" and string.find(string.lower(tex), "eui-close", 1, true) then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+local function refreshMsgColorRows()
+    for _, row in pairs(msgColorRowRefresh) do
+        if row and row.RefreshSwatch then
+            row.RefreshSwatch()
+        end
+    end
+end
+
+local function restoreMsgColorLive()
+    for key, hex in pairs(msgColorLive) do
+        if type(hex) == "string" and hex ~= "" then
+            ns.SetSetting(key, hex)
+        end
+    end
+    refreshMsgColorRows()
+end
+
+local function wirePickerDismissKeepsColor(popup)
+    if not popup then
+        return
+    end
+    popup.wwWantRevert = false
+    local fonts, buttons = {}, {}
+    collectPickerUI(popup, fonts, buttons)
+    local function markRevert()
+        popup.wwWantRevert = true
+    end
+    for i = 1, #fonts do
+        local t = fonts[i]:GetText()
+        if type(t) == "string" and string.lower(t) == "cancel" then
+            local btn = fonts[i]:GetParent()
+            if btn and btn.IsObjectType and btn:IsObjectType("Button") and not btn.wwRevertWired then
+                btn.wwRevertWired = true
+                local prev = btn:GetScript("OnClick")
+                btn:SetScript("OnClick", function(self, ...)
+                    markRevert()
+                    if prev then
+                        prev(self, ...)
+                    end
+                end)
+            end
+        end
+    end
+    for i = 1, #buttons do
+        local btn = buttons[i]
+        if buttonHasCloseArt(btn) and not btn.wwRevertWired then
+            btn.wwRevertWired = true
+            local prev = btn:GetScript("OnClick")
+            btn:SetScript("OnClick", function(self, ...)
+                markRevert()
+                if prev then
+                    prev(self, ...)
+                end
+            end)
+        end
+    end
+    if not popup.wwHideKeepWired and popup.HookScript then
+        popup.wwHideKeepWired = true
+        popup:HookScript("OnHide", function(self)
+            local wantRevert = self.wwWantRevert
+            self.wwWantRevert = false
+            if wantRevert then
+                msgColorLive = {}
+                msgColorLastKey = nil
+                return
+            end
+            local function commit()
+                -- Picker still knows the chosen RGB even if cancel already reverted settings.
+                if self.GetColorRGB and msgColorLastKey then
+                    local r, g, b = self:GetColorRGB()
+                    if type(r) == "number" and type(g) == "number" and type(b) == "number" then
+                        local hex = ns.Hex(r, g, b)
+                        msgColorLive[msgColorLastKey] = hex
+                        ns.SetSetting(msgColorLastKey, hex)
+                    end
+                end
+                restoreMsgColorLive()
+            end
+            if C_Timer and C_Timer.After then
+                C_Timer.After(0, commit)
+            else
+                commit()
+            end
+        end)
+    end
+end
+
+local function polishColorPickerSave(popup)
+    if not popup then
+        return
+    end
+    local fonts, buttons = {}, {}
+    collectPickerUI(popup, fonts, buttons)
+    local okFs, okBtn
+    for i = 1, #fonts do
+        local t = fonts[i]:GetText()
+        if t == "OK" or t == "Ok" or t == "Okay" or t == L("Save") then
+            local parent = fonts[i]:GetParent()
+            if parent and parent.IsObjectType and parent:IsObjectType("Button") then
+                okFs, okBtn = fonts[i], parent
+                break
+            end
+        end
+    end
+    if not okFs or not okBtn then
+        for i = 1, #buttons do
+            local b = buttons[i]
+            local fs = b.GetFontString and b:GetFontString()
+            local t = fs and fs:GetText()
+            if t == "OK" or t == "Ok" or t == "Okay" then
+                okFs, okBtn = fs, b
+                break
+            end
+        end
+    end
+    if not okFs or not okBtn then
+        return
+    end
+    okFs:SetText(L("Save"))
+    local ar, ag, ab = 0.05, 0.82, 0.62
+    if ns.Accent then
+        ar, ag, ab = ns.Accent()
+    end
+    local function paint(fillA)
+        if okBtn.GetRegions then
+            local regions = { okBtn:GetRegions() }
+            for i = 1, #regions do
+                local r = regions[i]
+                if r and r.GetObjectType and r:GetObjectType() == "Texture" and r.GetDrawLayer and r:GetDrawLayer() == "BACKGROUND" and r.SetColorTexture then
+                    r:SetColorTexture(ar, ag, ab, fillA)
+                end
+            end
+        end
+        okFs:SetTextColor(0.06, 0.08, 0.09, 1)
+    end
+    paint(0.95)
+    if okBtn.SetHeight then
+        local h = okBtn:GetHeight()
+        if type(h) == "number" and h > 0 and h < 26 then
+            okBtn:SetHeight(26)
+        end
+    end
+    if not okBtn.wwSavePolished then
+        okBtn.wwSavePolished = true
+        local prevEnter = okBtn:GetScript("OnEnter")
+        local prevLeave = okBtn:GetScript("OnLeave")
+        okBtn:SetScript("OnEnter", function(self, ...)
+            if prevEnter then prevEnter(self, ...) end
+            paint(1)
+        end)
+        okBtn:SetScript("OnLeave", function(self, ...)
+            if prevLeave then prevLeave(self, ...) end
+            paint(0.95)
+        end)
+    else
+        paint(0.95)
+    end
+end
+
+local function afterColorPickerShow()
+    local E = _G.EllesmereUI
+    local popup = (E and E._colorPickerPopup) or _G.EllesmereUIColorPicker
+    polishColorPickerSave(popup)
+    wirePickerDismissKeepsColor(popup)
+end
+
+local function installShowColorPickerWrap()
+    local E = _G.EllesmereUI
+    if type(E) ~= "table" or type(E.ShowColorPicker) ~= "function" then
+        return false
+    end
+    if E.__wwShowColorPickerWrap == E.ShowColorPicker then
+        return true
+    end
+    local prev = E.ShowColorPicker
+    local wrapped
+    wrapped = function(self, info, anchor)
+        info = info or {}
+        local realCancel = info.cancelFunc
+        info.cancelFunc = function(...)
+            local popup = E._colorPickerPopup or _G.EllesmereUIColorPicker
+            local wantRevert = popup and popup.wwWantRevert
+            if wantRevert then
+                msgColorLive = {}
+                msgColorLastKey = nil
+                if realCancel then
+                    realCancel(...)
+                end
+                -- wwWantRevert stays set so OnHide does not re-commit.
+            end
+            -- else: keep live picks (click-off / Esc / Save path)
+        end
+        prev(self, info, anchor)
+        if C_Timer and C_Timer.After then
+            C_Timer.After(0, afterColorPickerShow)
+        else
+            afterColorPickerShow()
+        end
+    end
+    E.ShowColorPicker = wrapped
+    E.__wwShowColorPickerWrap = wrapped
+    E.__wwShowColorPickerPrev = prev
+    return true
+end
+
+hookColorPickerSaveLabel = function()
+    installShowColorPickerWrap()
+    if pickerWatchFrame then
+        return
+    end
+    pickerWatchFrame = CreateFrame("Frame")
+    pickerWatchFrame.elapsed = 0
+    pickerWatchFrame:SetScript("OnUpdate", function(self, elapsed)
+        self.elapsed = (self.elapsed or 0) + (elapsed or 0)
+        if self.elapsed < 0.5 then
+            return
+        end
+        self.elapsed = 0
+        installShowColorPickerWrap()
+        local popup = _G.EllesmereUIColorPicker
+        if popup and popup.IsShown and popup:IsShown() then
+            afterColorPickerShow()
+        end
+    end)
+end
+
 function ns.InstallOptions()
     if ns.optionsInstalled or not ns.ChatReady() then
         return
@@ -961,6 +1316,7 @@ function ns.InstallOptions()
         return
     end
     ns.optionsInstalled = true
+    hookColorPickerSaveLabel()
     ns.SafeCall("RegisterPlugin", host.RegisterPlugin, "Whisperwell", {
         label = "Whisperwell",
         modules = {

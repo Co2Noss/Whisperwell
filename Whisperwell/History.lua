@@ -446,10 +446,10 @@ local function ensureFrame()
         win:EnableKeyboard(true)
         win:SetScript("OnKeyDown", function(self, key)
             if key == "ESCAPE" then
-                self:SetPropagateKeyboardInput(false)
+                if ns.SetPropagate then ns.SetPropagate(self, false) end
                 self:Hide()
             else
-                self:SetPropagateKeyboardInput(true)
+                if ns.SetPropagate then ns.SetPropagate(self, true) end
             end
         end)
     end

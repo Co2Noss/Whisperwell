@@ -194,8 +194,8 @@ local function isAsciiSafe(s)
     if type(s) ~= "string" or s == "" then
         return false
     end
-    -- Reject control characters and non-ASCII bytes.
-    if string.find(s, "[^%g ]") then
+    -- ASCII printable only (space through tilde). WoW is Lua 5.1 and has no %g.
+    if string.find(s, "[^\32-\126]") then
         return false
     end
     return true
@@ -645,6 +645,18 @@ local function leaveChannel()
     joined = false
 end
 
+function ns.Discovery.EnsureChannel()
+    if not ns.Discovery.IsEnabled() then
+        return false
+    end
+    if not getChannelId() then
+        joinChannel()
+    else
+        joined = true
+    end
+    return getChannelId() ~= nil
+end
+
 function ns.Discovery.Announce(force)
     if not ns.Discovery.IsEnabled() then
         return false
@@ -656,6 +668,7 @@ function ns.Discovery.Announce(force)
     if not force and lastAnnounceAt and (mono - lastAnnounceAt) < ANNOUNCE_MIN_GAP then
         return false
     end
+    ns.Discovery.EnsureChannel()
     local payload = ns.Discovery.EncodeAnnounce()
     if not payload then
         return false
@@ -676,6 +689,32 @@ function ns.Discovery.Query(target, bnGameId)
         return false
     end
     return sendDirect(target, payload, bnGameId)
+end
+
+-- Ask whoever is on WhisperwellDiscovery to reply. Channel-only so offline
+-- whisper contacts never produce "No player named ..." chat spam.
+function ns.Discovery.QueryChannel()
+    if not ns.Discovery.IsEnabled() then
+        return false
+    end
+    ns.Discovery.EnsureChannel()
+    local payload = ns.Discovery.EncodeQuery()
+    if not payload then
+        return false
+    end
+    return sendChannel(payload)
+end
+
+-- Peer Link sighting: show linked whispers in Who without waiting on the public channel.
+function ns.Discovery.NotePeer(nameRealm, version, classToken, zoneName)
+    if not ns.Discovery.IsEnabled() then
+        return false
+    end
+    if type(nameRealm) ~= "string" or nameRealm == "" then
+        return false
+    end
+    local ver = cleanField(version, MAX_VERSION) or "?"
+    return storeUser(nameRealm, ver, "everyone", "peer", nil, cleanField(classToken, MAX_CLASS), cleanField(zoneName, MAX_ZONE))
 end
 
 function ns.Discovery.OnMessage(channel, sender, payload, bnGameId)

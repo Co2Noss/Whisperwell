@@ -1763,17 +1763,8 @@ local function ensureWhoWindow()
     hideExtraCloseButtons()
     ns.Restyle()
     watchClicks(win, win)
-    if win.SetPropagateKeyboardInput then
-        win:EnableKeyboard(true)
-        win:SetScript("OnKeyDown", function(self, key)
-            if key == "ESCAPE" then
-                self:SetPropagateKeyboardInput(false)
-                ns.FadeHide(self)
-            else
-                self:SetPropagateKeyboardInput(true)
-            end
-        end)
-    end
+    -- Escape closes via Hub.SyncEscape / UISpecialFrames. Do not EnableKeyboard or
+    -- SetPropagateKeyboardInput here: both are unsafe in combat and ate ability keys.
     win:HookScript("OnShow", function(self)
         hideExtraCloseButtons()
         ns.Hub.SyncEscape()
@@ -1874,7 +1865,47 @@ local function renderWhoWindow()
     whoFrame.child:SetHeight(math.max(1, #data * rowH + 2))
 end
 
+function ns.Hub.CloseWho()
+    if not isWindowOpen(whoFrame) then
+        return false
+    end
+    whoFrame.wwClosing = true
+    whoFrame:Hide()
+    whoFrame.wwClosing = nil
+    ns.Hub.SyncEscape()
+    return true
+end
+
+local whoCombatWatch
+local function ensureWhoCombatWatch()
+    if whoCombatWatch then
+        return
+    end
+    whoCombatWatch = CreateFrame("Frame")
+    whoCombatWatch:RegisterEvent("PLAYER_REGEN_DISABLED")
+    whoCombatWatch:SetScript("OnEvent", function()
+        ns.Hub.CloseWho()
+    end)
+end
+
 function ns.Hub.OpenWho()
+    if InCombatLockdown and InCombatLockdown() then
+        return
+    end
+    ensureWhoCombatWatch()
+    -- Refresh only on the WhisperwellDiscovery channel. Never whisper-query
+    -- contact lists here: offline names spam "No player named ..." in chat.
+    if ns.Discovery and ns.Discovery.IsEnabled and ns.Discovery.IsEnabled() then
+        if ns.Discovery.EnsureChannel then
+            ns.Discovery.EnsureChannel()
+        end
+        if ns.Discovery.Announce then
+            ns.Discovery.Announce(true)
+        end
+        if ns.Discovery.QueryChannel then
+            ns.Discovery.QueryChannel()
+        end
+    end
     local win = ensureWhoWindow()
     renderWhoWindow()
     if not win:IsShown() then

@@ -16,6 +16,8 @@ ns.DEFAULTS = {
     awayOn = false,
     awayText = "I'm away right now. I'll get back to you soon.",
     look = "match",
+    msgColorIn = "",
+    msgColorOut = "",
     fade = false,
     theme = "AUTO",
     font = "__global",
@@ -386,10 +388,10 @@ local function chatNoticeFrame()
         frame:EnableKeyboard(true)
         frame:SetScript("OnKeyDown", function(self, key)
             if key == "ESCAPE" then
-                self:SetPropagateKeyboardInput(false)
+                ns.SetPropagate(self, false)
                 self:Hide()
             else
-                self:SetPropagateKeyboardInput(true)
+                ns.SetPropagate(self, true)
             end
         end)
     end
@@ -494,6 +496,17 @@ function ns.SafeCall(where, fn, ...)
     end
     ns.RecordError(where, a)
     return false, a
+end
+
+-- SetPropagateKeyboardInput is protected; never call it during combat lockdown.
+function ns.SetPropagate(frame, allow)
+    if not frame or type(frame.SetPropagateKeyboardInput) ~= "function" then
+        return
+    end
+    if InCombatLockdown and InCombatLockdown() then
+        return
+    end
+    frame:SetPropagateKeyboardInput(allow and true or false)
 end
 
 local function hostName()
@@ -636,10 +649,10 @@ local function debugDialog()
         frame:EnableKeyboard(true)
         frame:SetScript("OnKeyDown", function(self, key)
             if key == "ESCAPE" then
-                self:SetPropagateKeyboardInput(false)
+                ns.SetPropagate(self, false)
                 self:Hide()
             else
-                self:SetPropagateKeyboardInput(true)
+                ns.SetPropagate(self, true)
             end
         end)
     end
@@ -774,10 +787,10 @@ local function linkDialog()
     frame:EnableKeyboard(true)
     frame:SetScript("OnKeyDown", function(self, key)
         if key == "ESCAPE" then
-            self:SetPropagateKeyboardInput(false)
+            ns.SetPropagate(self, false)
             self:Hide()
         else
-            self:SetPropagateKeyboardInput(true)
+            ns.SetPropagate(self, true)
         end
     end)
 

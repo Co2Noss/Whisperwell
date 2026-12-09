@@ -6,9 +6,9 @@
 
 <p align="center"><strong>Whispers, next to the chat.</strong></p>
 
-<p align="center">Version 1.4.0</p>
+<p align="center">Version 1.4.1</p>
 
-> **v1.4.0 — Major Update.** Privacy, presence, discovery, reply/quote, blocks, and stranger requests. **Peer Link** and **Whisperwell-only group chats** are still in beta. If you and a friend try them out, feedback is appreciated: use `/ww debug` and open a [GitHub issue](https://github.com/Co2Noss/Whisperwell/issues) or join our [Discord](https://discord.gg/wyGwzUSb6k)!
+> **v1.4.1 — Hotfix.** Optional message colors, discovery/Who reliability, Reply only on peer lines, and Who combat safety. **Peer Link** and **Whisperwell-only group chats** are still in beta. If you and a friend try them out, feedback is appreciated: use `/ww debug` and open a [GitHub issue](https://github.com/Co2Noss/Whisperwell/issues) or join our [Discord](https://discord.gg/wyGwzUSb6k)!
 
 <p align="center">
   A side strip and a whisper window for EllesmereUI on retail World of Warcraft and WoW Forever.<br>
@@ -18,16 +18,22 @@
 <p align="center">
   <a href="https://github.com/Co2Noss/Whisperwell"><img src="https://img.shields.io/github/stars/Co2Noss/Whisperwell?style=for-the-badge&label=GitHub%20Stars%20%E2%AD%90&logo=github&color=yellow" alt="GitHub Stars"></a>
   <a href="https://www.curseforge.com/wow/addons/whisperwell"><img src="https://cf.way2muchnoise.eu/full_1840958_Downloads.svg?badge_style=for_the_badge" alt="CurseForge Downloads"></a>
-  <a href="https://github.com/Co2Noss/Whisperwell/releases"><img src="https://img.shields.io/badge/version-1.4.0-0cd29f?style=for-the-badge" alt="Version 1.4.0"></a>
+  <a href="https://github.com/Co2Noss/Whisperwell/releases"><img src="https://img.shields.io/badge/version-1.4.1-0cd29f?style=for-the-badge" alt="Version 1.4.1"></a>
   <a href="https://discord.gg/wyGwzUSb6k"><img src="https://img.shields.io/badge/Discord-Join%20Server-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Join Discord"></a>
 </p>
+
+## What's new in 1.4.1
+
+- **Optional message colors:** pick incoming and outgoing body colors in Appearance (theme body color until you choose). The settings preview follows them.
+- **User Discovery & Who:** Peer Link contacts show up again on WoW Lua 5.1. `/ww who` refreshes only on WhisperwellDiscovery, so offline whispers no longer spam chat. The Who window closes in combat and no longer eats Esc / keys.
+- **Reply & Quote:** Reply stays Peer Link only and never appears on your own lines. Quotes stay out of the whisper body and paint as a teal blockquote in-thread.
 
 ## What's new in 1.4.0
 
 - **Privacy & Peer Link tab:** typing, seen, style sharing, nudges, and group invite policy live in one Privacy tab.
 - **Live contact presence:** online / AFK / DND / offline dots on Hub rows and strip tiles, plus current zone in the thread header.
 - **Local contact controls:** mute notifications, set a nickname (real name stays searchable), and get online / zone-change alerts.
-- **Reply & Quote:** click `[Reply]` on a message for a quote bar. Linked 1.4+ peers get styled quotes; everyone else gets clean plain text.
+- **Reply & Quote:** in Peer Link chats, click `[Reply]` on a message for a quote bar. The whisper stays clean; Whisperwell shows a quoted line in-thread, and 1.4+ peers get the quote over Peer Link.
 - **User Discovery:** on by default (turn off in Privacy). Browse other Whisperwell users with `/ww who` or Open Who window.
 - **Stranger Requests:** optional Requests inbox (off by default) for non-friends / non-guild / untrusted senders, with Accept, Delete, and Block.
 - **Timed & permanent blocks:** 1 day, 1 week, or Forever, with auto-expiry and an unblock list under Privacy.

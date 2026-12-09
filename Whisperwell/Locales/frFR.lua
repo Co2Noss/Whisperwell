@@ -153,6 +153,10 @@ ns.RegisterLocale("frFR", {
     ["No conversation yet."] = "Pas encore de conversation.",
     ["Whispers"] = "Chuchotements",
     ["Soft fade"] = "Fondu doux",
+    ["MESSAGE COLORS"] = "\067\111\117\108\101\117\114\115\032\100\101\115\032\109\101\115\115\097\103\101\115",
+    ["Incoming message color"] = "\067\111\117\108\101\117\114\032\100\101\115\032\109\101\115\115\097\103\101\115\032\101\110\116\114\097\110\116\115",
+    ["Outgoing message color"] = "\067\111\117\108\101\117\114\032\100\101\115\032\109\101\115\115\097\103\101\115\032\115\111\114\116\097\110\116\115",
+    ["Reset message colors"] = "\082\101\105\110\105\116\105\097\108\105\115\101\114\032\108\101\115\032\099\111\117\108\101\117\114\115\032\100\101\115\032\109\101\115\115\097\103\101\115",
     ["The whisper window, separate windows, the card, and the emoji grid fade in and out. Starts off. Unread tiles on the strip stay visible."] = "La fen\195\170tre de chuchotement, les fen\195\170tres s\195\169par\195\169es, la carte et la grille d'emoji apparaissent et disparaissent en fondu. C'est d\195\169sactiv\195\169 au d\195\169part. Les tuiles non lues de la barre restent visibles.",
 
     ["Close"] = "Fermer",
@@ -294,6 +298,7 @@ ns.RegisterLocale("frFR", {
     ["Requests"] = "Demandes",
     ["Users"] = "Utilisateurs",
     ["Reply"] = "R\195\169pondre",
+    ["Replying to %s"] = "R\195\169ponse \195\160 %s",
     ["Replying to %s: %s"] = "R\195\169ponse \195\160 %s : %s",
     ["Message request"] = "Demande de message",
     ["%ds ago"] = "il y a %d s",

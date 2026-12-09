@@ -153,6 +153,10 @@ ns.RegisterLocale("itIT", {
     ["No conversation yet."] = "Ancora nessuna conversazione.",
     ["Whispers"] = "Sussurri",
     ["Soft fade"] = "Dissolvenza morbida",
+    ["MESSAGE COLORS"] = "\067\111\108\111\114\105\032\100\101\105\032\109\101\115\115\097\103\103\105",
+    ["Incoming message color"] = "\067\111\108\111\114\101\032\109\101\115\115\097\103\103\105\032\105\110\032\097\114\114\105\118\111",
+    ["Outgoing message color"] = "\067\111\108\111\114\101\032\109\101\115\115\097\103\103\105\032\105\110\032\117\115\099\105\116\097",
+    ["Reset message colors"] = "\082\105\112\114\105\115\116\105\110\097\032\099\111\108\111\114\105\032\100\101\105\032\109\101\115\115\097\103\103\105",
     ["The whisper window, separate windows, the card, and the emoji grid fade in and out. Starts off. Unread tiles on the strip stay visible."] = "La finestra dei sussurri, le finestre separate, la scheda e la griglia emoji compaiono e scompaiono in dissolvenza. Parte disattivata. Le tessere non lette sulla barra restano visibili.",
 
     ["Close"] = "Chiudi",
@@ -294,6 +298,7 @@ ns.RegisterLocale("itIT", {
     ["Requests"] = "Richieste",
     ["Users"] = "Utenti",
     ["Reply"] = "Rispondi",
+    ["Replying to %s"] = "In risposta a %s",
     ["Replying to %s: %s"] = "In risposta a %s: %s",
     ["Message request"] = "Richiesta di messaggio",
     ["%ds ago"] = "%d s fa",

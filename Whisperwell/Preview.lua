@@ -116,12 +116,32 @@ local function capSize(kind)
 end
 
 local function sampleClasses()
-    local _, mine = UnitClass("player")
+    local mine
+    if type(UnitClass) == "function" then
+        _, mine = UnitClass("player")
+    end
     if type(mine) ~= "string" or mine == "" then
         mine = "MAGE"
     end
     local other = mine == "WARRIOR" and "MAGE" or "WARRIOR"
     return mine, other
+end
+
+-- Name + body line for the Appearance/Windows preview (matches thread coloring).
+function ns.SettingsPreviewChatLine(mine, who, body)
+    local nr, ng, nb
+    if mine then
+        nr, ng, nb = ns.Accent()
+    else
+        nr, ng, nb = ns.NameColor({ class = select(2, sampleClasses()) }, false)
+    end
+    local br, bg, bb
+    if ns.MessageBodyColor then
+        br, bg, bb = ns.MessageBodyColor(mine and true or false)
+    else
+        br, bg, bb = ns.BodyColor()
+    end
+    return string.format("|cff%s%s|r |cff%s%s|r", ns.Hex(nr, ng, nb), who or "", ns.Hex(br, bg, bb), body or "")
 end
 
 function ns.RefreshSettingsPreview(box, width)
@@ -304,18 +324,18 @@ function ns.RefreshSettingsPreview(box, width)
             end
         end
     end
-    local whoR, whoG, whoB = ns.NameColor({ class = other }, false)
+    local inBody = "On my way."
+    local outBody = ns.Emote("Hey :)") or "Hey :)"
     box.line1:ClearAllPoints()
     box.line1:SetPoint("TOPLEFT", box.chat, "TOPLEFT", 2, -2)
     box.line1:SetPoint("TOPRIGHT", box.chat, "TOPRIGHT", -2, -2)
-    box.line1:SetText("Friend: On my way.")
-    box.line1:SetTextColor(whoR, whoG, whoB)
-    local youR, youG, youB = ns.Accent()
+    box.line1:SetText(ns.SettingsPreviewChatLine(false, "Friend", inBody))
+    box.line1:SetTextColor(1, 1, 1)
     box.line2:ClearAllPoints()
     box.line2:SetPoint("TOPLEFT", box.line1, "BOTTOMLEFT", 0, -2)
     box.line2:SetPoint("TOPRIGHT", box.line1, "BOTTOMRIGHT", 0, -2)
-    box.line2:SetText(ns.Lf("You: %1$s", ns.Emote("Hey :)") or "Hey :)"))
-    box.line2:SetTextColor(youR, youG, youB)
+    box.line2:SetText(ns.SettingsPreviewChatLine(true, ns.L("You"), outBody))
+    box.line2:SetTextColor(1, 1, 1)
     if box.line3 then
         local emojiSize = ns.SingleEmojiSize and ns.SingleEmojiSize() or 28
         ns.ApplyFont(box.line3, msgSize)

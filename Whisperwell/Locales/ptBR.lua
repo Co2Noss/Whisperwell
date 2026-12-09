@@ -153,6 +153,10 @@ ns.RegisterLocale("ptBR", {
     ["No conversation yet."] = "Ainda n\195\163o h\195\161 conversa.",
     ["Whispers"] = "Sussurros",
     ["Soft fade"] = "Esmaecimento suave",
+    ["MESSAGE COLORS"] = "\067\111\114\101\115\032\100\097\115\032\109\101\110\115\097\103\101\110\115",
+    ["Incoming message color"] = "\067\111\114\032\100\097\115\032\109\101\110\115\097\103\101\110\115\032\114\101\099\101\098\105\100\097\115",
+    ["Outgoing message color"] = "\067\111\114\032\100\097\115\032\109\101\110\115\097\103\101\110\115\032\101\110\118\105\097\100\097\115",
+    ["Reset message colors"] = "\082\101\100\101\102\105\110\105\114\032\099\111\114\101\115\032\100\097\115\032\109\101\110\115\097\103\101\110\115",
     ["The whisper window, separate windows, the card, and the emoji grid fade in and out. Starts off. Unread tiles on the strip stay visible."] = "A janela de sussurros, as janelas separadas, o cart\195\163o e a grade de emoji aparecem e somem em esmaecimento. Come\195\167a desligado. Os blocos n\195\163o lidos da faixa continuam vis\195\173veis.",
 
     ["Close"] = "Fechar",
@@ -294,6 +298,7 @@ ns.RegisterLocale("ptBR", {
     ["Requests"] = "Solicita\195\167\195\181es",
     ["Users"] = "Usu\195\161rios",
     ["Reply"] = "Responder",
+    ["Replying to %s"] = "Respondendo a %s",
     ["Replying to %s: %s"] = "Respondendo a %s: %s",
     ["Message request"] = "Solicita\195\167\195\163o de mensagem",
     ["%ds ago"] = "h\195\161 %d s",

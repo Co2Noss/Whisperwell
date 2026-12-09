@@ -373,7 +373,7 @@ local report = ns.DebugReport()
 check("DebugReport includes addon and error", string.find(report, "Whisperwell", 1, true) ~= nil and string.find(report, "probe: ", 1, true) ~= nil)
 check("DebugReport includes peer link state", string.find(report, "Peer Link: on=", 1, true) ~= nil and string.find(report, "prefix=", 1, true) ~= nil)
 check("changelog puts the current version first", ns.CHANGES[1].version == ns.VERSION and ns.CHANGES[1].current == true)
-check("changelog keeps the last ten versions", #ns.CHANGES == 10 and ns.CHANGES[10].version == "0.71")
+check("changelog keeps the last ten versions", #ns.CHANGES == 10 and ns.CHANGES[10].version == "1.0")
 check("version falls back to the build constant without a toc value", ns.Version() == ns.VERSION)
 local savedAddOns = C_AddOns
 C_AddOns = { GetAddOnMetadata = function() return "1.2.3" end }
@@ -404,6 +404,35 @@ local plainR, plainG, plainB = ns.NameColor({ class = "MAGE" }, false)
 check("chatter flag off is plain", plainR == 1 and plainG == 1 and plainB == 1)
 local youR, youG, youB = ns.NameColor({ class = "MAGE" }, true)
 check("your own name stays the accent", type(youR) == "number" and type(youG) == "number" and type(youB) == "number")
+local inR, inG, inB = ns.MessageBodyColor(false)
+local outR, outG, outB = ns.MessageBodyColor(true)
+check("empty message colors match theme body by default",
+    inR == outR and inG == outG and inB == outB)
+ns.SetSetting("msgColorIn", "88AACC", true)
+ns.SetSetting("msgColorOut", "FFAA66", true)
+local tintInR, tintInG, tintInB = ns.MessageBodyColor(false)
+local tintOutR, tintOutG, tintOutB = ns.MessageBodyColor(true)
+check("custom incoming message color applies",
+    math.abs(tintInR - 0x88 / 255) < 0.001 and math.abs(tintInG - 0xAA / 255) < 0.001 and math.abs(tintInB - 0xCC / 255) < 0.001)
+check("custom outgoing message color applies",
+    math.abs(tintOutR - 0xFF / 255) < 0.001 and math.abs(tintOutG - 0xAA / 255) < 0.001 and math.abs(tintOutB - 0x66 / 255) < 0.001)
+check("custom incoming and outgoing message colors differ",
+    not (tintInR == tintOutR and tintInG == tintOutG and tintInB == tintOutB))
+local previewIn = ns.SettingsPreviewChatLine(false, "Friend", "On my way.")
+local previewOut = ns.SettingsPreviewChatLine(true, ns.L("You"), "Hey")
+check("settings preview incoming line embeds custom body color",
+    type(previewIn) == "string" and string.find(previewIn, "|cff88aacc", 1, true) ~= nil)
+check("settings preview outgoing line embeds custom body color",
+    type(previewOut) == "string" and string.find(previewOut, "|cffffaa66", 1, true) ~= nil)
+ns.SetSetting("msgColorIn", "", true)
+ns.SetSetting("msgColorOut", "", true)
+local resetOutR, resetOutG, resetOutB = ns.MessageBodyColor(true)
+check("reset message colors restore theme body",
+    resetOutR == inR and resetOutG == inG and resetOutB == inB)
+local previewReset = ns.SettingsPreviewChatLine(false, "Friend", "On my way.")
+local bodyHex = ns.Hex(inR, inG, inB)
+check("settings preview reset uses theme body color",
+    type(previewReset) == "string" and string.find(previewReset, "|cff" .. bodyHex, 1, true) ~= nil)
 chatTable().classColorChatter = nil
 
 locale = "deDE"
@@ -1727,6 +1756,8 @@ do
     emitted = {}
     t:Refresh(false, true)
     check("unreacted message emits only the message line", #emitted == 1)
+    check("linked peer shows Reply control",
+        #emitted == 1 and string.find(emitted[1], "whisperwell:quote:", 1, true) ~= nil)
 
     emitted = {}
     c.msgs[1].reactions = { heart = { me = true } }
@@ -1736,9 +1767,70 @@ do
         and string.sub(emitted[2], 1, 4) == "    "
         and string.find(emitted[2], "heart.tga", 1, true) ~= nil)
 
+    emitted = {}
+    c.msgs[#c.msgs + 1] = {
+        text = "excellent",
+        me = true,
+        seq = 2,
+        at = time(),
+        quote = { seq = 1, text = "dadipps will be back", name = "Reactpal-Area52" },
+    }
+    t:Refresh(false, true)
+    local ownLine
+    for i = 1, #emitted do
+        if string.find(emitted[i], "excellent", 1, true) then
+            ownLine = emitted[i]
+            break
+        end
+    end
+    check("own outgoing message hides Reply control",
+        type(ownLine) == "string" and string.find(ownLine, "whisperwell:quote:", 1, true) == nil)
+    check("own outgoing message still allows reactions",
+        type(ownLine) == "string" and string.find(ownLine, "whisperwell:react:", 1, true) ~= nil)
+    local quoteHead, quoteBody
+    for i = 1, #emitted do
+        if string.find(emitted[i], "Reactpal-Area52", 1, true)
+            and string.find(emitted[i], "WHITE8X8", 1, true) then
+            quoteHead = emitted[i]
+        end
+        if string.find(emitted[i], '"dadipps will be back"', 1, true)
+            and string.find(emitted[i], "WHITE8X8", 1, true) then
+            quoteBody = emitted[i]
+        end
+    end
+    check("reply paints a blockquote rail with author",
+        type(quoteHead) == "string" and string.sub(quoteHead, 1, 2) == "  ")
+    check("reply paints a blockquote body line",
+        type(quoteBody) == "string"
+        and string.find(quoteBody, '"dadipps will be back"', 1, true) ~= nil)
+
     ns.convos[c.key] = nil
     C_ChatInfo.SendAddonMessage = prevAddon
     ns.Peer.ResetForTest()
+
+    local stranger = {
+        key = "c:noreply-area52",
+        name = "Noreply-Area52",
+        msgs = {
+            { text = "plain whisper", me = false, seq = 1, at = time() },
+        },
+    }
+    ns.convos[stranger.key] = stranger
+    local prevRegInset2 = ns.RegisterInset
+    ns.RegisterInset = function() end
+    local t2 = ns.Thread.New(UIParent)
+    ns.RegisterInset = prevRegInset2
+    t2.host.GetFrameLevel = function() return 1 end
+    local emitted2 = {}
+    t2.log.AddMessage = function(_, msg)
+        emitted2[#emitted2 + 1] = msg
+    end
+    t2:SetKey(stranger.key)
+    emitted2 = {}
+    t2:Refresh(false, true)
+    check("unlinked chat hides Reply control",
+        #emitted2 == 1 and string.find(emitted2[1], "whisperwell:quote:", 1, true) == nil)
+    ns.convos[stranger.key] = nil
 end
 
 -- 5. Privacy settings: defaults and enforcement
@@ -1917,6 +2009,8 @@ do
     local kHI, nHI, vHI, mHI = ns.Discovery.Decode(encHI)
     check("Discovery HI encode/decode round-trip",
         kHI == "HI" and type(nHI) == "string" and type(vHI) == "string" and mHI == "everyone")
+    check("Discovery encode keeps ASCII printable payloads on Lua 5.1",
+        type(encHI) == "string" and string.find(encHI, "[^\32-\126]") == nil)
 
     local encQ = ns.Discovery.EncodeQuery()
     local kQ, nQ, vQ, mQ = ns.Discovery.Decode(encQ)
@@ -1934,11 +2028,32 @@ do
         and ns.Discovery.Decode("__secret__") == nil
         and ns.Discovery.Decode("3|HI|Alice\nArea52|1.5.0|everyone") == nil)
 
+    check("Discovery ASCII range accepts Name-Realm payloads",
+        string.find("Thrall-Area52", "[^\32-\126]") == nil
+        and string.find("3|HI|Thrall-Area52|1.4.0|everyone|WARRIOR|Silvermoon City", "[^\32-\126]") == nil)
+
+    ns.Discovery.ResetForTest()
+    ns.SetSetting("discoveryOn", true, true)
+    check("Discovery NotePeer stores a Peer Link contact",
+        ns.Discovery.NotePeer("Rumblerawr-Stormrage", "1.4.0", "WARRIOR", "Silvermoon City") == true
+        and ns.Discovery.Count() == 1)
+
+    sent = {}
+    check("Discovery QueryChannel asks on WhisperwellDiscovery only",
+        ns.Discovery.QueryChannel() == true
+        and #sent == 1
+        and sent[1].dist == "CHANNEL"
+        and string.sub(sent[1].msg, 1, 4) == "3|Q|")
+    ns.Discovery.ResetForTest()
+    ns.SetSetting("discoveryOn", true, true)
+
     check("ns.Peer.Decode ignores protocol 3 discovery payload",
         ns.Peer.Decode("3|HI|Alice-Area52|1.5.0|everyone") == nil)
 
     -- Share modes: everyone, friends_guild, nobody
     ns.SetSetting("discoverySharing", "everyone", true)
+    sent = {}
+    joinedCount = 0
     ns.Discovery.SetEnabled(true)
     check("Discovery SetEnabled(true) joins channel and announces in everyone mode",
         ns.Discovery.IsEnabled() == true and joinedCount == 1 and #sent == 1 and sent[1].dist == "CHANNEL")

@@ -2,6 +2,46 @@ local _, ns = ...
 
 ns.Thread = {}
 
+-- Teal rail for Peer Link quote blocks inside ScrollingMessageFrame (ASCII-safe).
+local QUOTE_RAIL = "|TInterface\\Buttons\\WHITE8X8:12:3:0:0:8:8:0:8:0:8:12:210:159|t "
+
+local function quoteAuthorName(c, quote)
+    if type(quote) ~= "table" then
+        return nil
+    end
+    if type(quote.name) == "string" and quote.name ~= "" then
+        return quote.name
+    end
+    local seq = tonumber(quote.seq)
+    if not seq or not c or type(c.msgs) ~= "table" then
+        return nil
+    end
+    for i = #c.msgs, 1, -1 do
+        local m = c.msgs[i]
+        if m and m.seq == seq then
+            if m.me then
+                return ns.L("You")
+            end
+            return m.from or ns.DisplayName(c)
+        end
+    end
+    return nil
+end
+
+local function paintQuoteBlock(log, c, quote)
+    if not log or type(quote) ~= "table" then
+        return
+    end
+    local text = type(quote.text) == "string" and quote.text or ""
+    if text == "" then
+        return
+    end
+    local author = quoteAuthorName(c, quote)
+    local head = author and ns.EscapePipes(author) or ns.L("Reply")
+    log:AddMessage("  " .. QUOTE_RAIL .. "|cff6e7c85" .. head .. "|r")
+    log:AddMessage("  " .. QUOTE_RAIL .. "|cffb7c4cc\"" .. ns.EscapePipes(text) .. "\"|r")
+end
+
 -- Track Whisperwell reply EditBoxes so Shift-clicking items/spells/quests/achievements
 -- inserts the link into whichever Whisperwell box currently has focus.
 local activeInputs = {}
@@ -687,20 +727,31 @@ function ns.Thread.New(parent, underBar, bare)
     end
 
     local quoteBar = CreateFrame("Frame", nil, host)
-    quoteBar:SetHeight(18)
+    quoteBar:SetHeight(28)
     quoteBar:Hide()
     local quoteBg = quoteBar:CreateTexture(nil, "BACKGROUND")
     quoteBg:SetAllPoints()
-    quoteBg:SetColorTexture(0.12, 0.14, 0.18, 0.85)
+    quoteBg:SetColorTexture(0.08, 0.11, 0.13, 0.94)
+    local quoteRail = quoteBar:CreateTexture(nil, "ARTWORK")
+    quoteRail:SetWidth(3)
+    quoteRail:SetPoint("TOPLEFT", quoteBar, "TOPLEFT", 0, 0)
+    quoteRail:SetPoint("BOTTOMLEFT", quoteBar, "BOTTOMLEFT", 0, 0)
+    quoteRail:SetColorTexture(0.05, 0.82, 0.62, 1)
+    local quoteLabel = quoteBar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    quoteLabel:SetPoint("TOPLEFT", quoteBar, "TOPLEFT", 10, -2)
+    quoteLabel:SetPoint("TOPRIGHT", quoteBar, "TOPRIGHT", -22, -2)
+    quoteLabel:SetJustifyH("LEFT")
+    quoteLabel:SetWordWrap(false)
+    quoteLabel:SetTextColor(0.43, 0.49, 0.54)
     local quoteText = quoteBar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    quoteText:SetPoint("LEFT", quoteBar, "LEFT", 6, 0)
+    quoteText:SetPoint("TOPLEFT", quoteLabel, "BOTTOMLEFT", 0, -1)
     quoteText:SetPoint("RIGHT", quoteBar, "RIGHT", -22, 0)
     quoteText:SetJustifyH("LEFT")
     quoteText:SetWordWrap(false)
-    quoteText:SetTextColor(0.75, 0.80, 0.88)
+    quoteText:SetTextColor(0.72, 0.77, 0.82)
     local quoteClose = CreateFrame("Button", nil, quoteBar)
     quoteClose:SetSize(16, 16)
-    quoteClose:SetPoint("RIGHT", quoteBar, "RIGHT", -2, 0)
+    quoteClose:SetPoint("TOPRIGHT", quoteBar, "TOPRIGHT", -2, -2)
     local quoteCloseTxt = quoteClose:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     quoteCloseTxt:SetAllPoints()
     quoteCloseTxt:SetText("x")
@@ -711,6 +762,7 @@ function ns.Thread.New(parent, underBar, bare)
         thread:RefreshStatus()
     end)
     thread.quoteBar = quoteBar
+    thread.quoteLabel = quoteLabel
     thread.quoteText = quoteText
 
     local requestBar = CreateFrame("Frame", nil, host)
@@ -765,21 +817,18 @@ function ns.Thread.New(parent, underBar, bare)
         local c = thread.key and ns.Get(thread.key)
         local rawText = self:GetText() or ""
         local q = thread.pendingQuote
-        local sendText = rawText
-        local usedWireQuote = false
-        if c and q and rawText ~= "" then
-            if ns.Peer and ns.Peer.HasCap and ns.Peer.HasCap(c, "Q") then
-                ns.Peer.SendQuote(c, q.seq, q.excerpt)
-                usedWireQuote = true
-            else
-                sendText = '> "' .. q.excerpt .. '" - ' .. rawText
-            end
+        local linkedQuote = c and q and rawText ~= ""
+            and ns.Peer and ns.Peer.IsLinked and ns.Peer.IsLinked(c)
+        if linkedQuote and ns.Peer.HasCap and ns.Peer.HasCap(c, "Q") then
+            -- Wire the quote over Peer Link; keep the whisper body as the reply only.
+            ns.Peer.SendQuote(c, q.seq, q.excerpt)
         end
-        if c and ns.Send(c, sendText) then
-            if usedWireQuote and q and type(c.msgs) == "table" and #c.msgs > 0 then
+        if c and ns.Send(c, rawText) then
+            if linkedQuote and type(c.msgs) == "table" and #c.msgs > 0 then
                 local last = c.msgs[#c.msgs]
                 if last and last.me then
-                    last.quote = { seq = q.seq, text = q.excerpt }
+                    -- Always paint a quote block in Whisperwell for linked replies.
+                    last.quote = { seq = q.seq, text = q.excerpt, name = q.name }
                     ns.BumpRev(c)
                 end
             end
@@ -939,14 +988,14 @@ function ns.Thread.New(parent, underBar, bare)
         emojiCatch:EnableKeyboard(true)
         emojiCatch:SetScript("OnKeyDown", function(self, key)
             if key == "ESCAPE" then
-                self:SetPropagateKeyboardInput(false)
+                if ns.SetPropagate then ns.SetPropagate(self, false) end
                 if self.wwDismiss then
                     self.wwDismiss()
                 else
                     self:Hide()
                 end
             else
-                self:SetPropagateKeyboardInput(true)
+                if ns.SetPropagate then ns.SetPropagate(self, true) end
             end
         end)
     end
@@ -1168,11 +1217,11 @@ function ns.Thread.New(parent, underBar, bare)
         if type(link) == "string" and string.sub(link, 1, 18) == "whisperwell:quote:" then
             local seq = tonumber(string.sub(link, 19))
             local c = thread.key and ns.Get(thread.key)
-            if seq and c and type(c.msgs) == "table" then
+            if seq and c and ns.Peer and ns.Peer.IsLinked and ns.Peer.IsLinked(c) and type(c.msgs) == "table" then
                 for i = #c.msgs, 1, -1 do
                     local m = c.msgs[i]
-                    if m and m.seq == seq then
-                        local who = m.me and ns.L("You") or (m.from or ns.DisplayName(c))
+                    if m and m.seq == seq and not m.me and not m.hist and not m.notice then
+                        local who = m.from or ns.DisplayName(c)
                         local ex = tostring(m.text or "")
                         ex = string.gsub(ex, "[|\r\n]", " ")
                         ex = string.match(ex, "^%s*(.-)%s*$") or ""
@@ -1180,7 +1229,10 @@ function ns.Thread.New(parent, underBar, bare)
                             ex = string.sub(ex, 1, 57) .. "..."
                         end
                         thread.pendingQuote = { seq = seq, name = who, excerpt = ex }
-                        quoteText:SetText(ns.Lf("Replying to %s: %s", who, ex))
+                        if quoteLabel then
+                            quoteLabel:SetText(ns.Lf("Replying to %s", who))
+                        end
+                        quoteText:SetText('"' .. ex .. '"')
                         quoteBar:Show()
                         thread:RefreshStatus(c)
                         if input and input.SetFocus then
@@ -1275,7 +1327,13 @@ function ns.Thread.New(parent, underBar, bare)
         if linked and peerInfo == nil then
             peerInfo = ns.Peer.Info(c)
         end
-        local quoteH = (self.pendingQuote and self.quoteBar and self.quoteBar:IsShown()) and 20 or 0
+        if not linked and (self.pendingQuote or (self.quoteBar and self.quoteBar:IsShown())) then
+            self.pendingQuote = nil
+            if self.quoteBar then
+                self.quoteBar:Hide()
+            end
+        end
+        local quoteH = (linked and self.pendingQuote and self.quoteBar and self.quoteBar:IsShown()) and 30 or 0
         if self.quoteBar and quoteH > 0 then
             self.quoteBar:ClearAllPoints()
             self.quoteBar:SetPoint("BOTTOMLEFT", self.input, "TOPLEFT", 0, 2)
@@ -1377,6 +1435,10 @@ function ns.Thread.New(parent, underBar, bare)
             self.renderedKey = nil
             self.renderedRev = nil
             self.renderedCount = nil
+            self.pendingQuote = nil
+            if self.quoteBar then
+                self.quoteBar:Hide()
+            end
             self.log:Clear()
             self:RefreshStatus(nil, false, nil)
             self.empty:Show()
@@ -1574,7 +1636,11 @@ function ns.Thread.New(parent, underBar, bare)
                 lr, lg, lb = 0.42, 0.42, 0.42
             else
                 nr, ng, nb = ns.NameColor(c, line.me)
-                lr, lg, lb = br, bg, bb
+                if ns.MessageBodyColor then
+                    lr, lg, lb = ns.MessageBodyColor(line.me)
+                else
+                    lr, lg, lb = br, bg, bb
+                end
             end
             local who
             if line.notice then
@@ -1614,11 +1680,12 @@ function ns.Thread.New(parent, underBar, bare)
                     end
                 end
             end
-            if not line.hist and not line.notice and type(line.seq) == "number" then
+            -- Reply quotes the other person; never offer it on your own lines.
+            if linked and not line.me and not line.hist and not line.notice and type(line.seq) == "number" then
                 tail = tail .. " |Hwhisperwell:quote:" .. tostring(line.seq) .. "|h|cff888888[" .. ns.L("Reply") .. "]|r|h"
             end
             if type(line.quote) == "table" and type(line.quote.text) == "string" and line.quote.text ~= "" then
-                self.log:AddMessage("    |cff8a8a8a> " .. ns.EscapePipes(line.quote.text) .. "|r")
+                paintQuoteBlock(self.log, c, line.quote)
             end
             local whoText = formatPlayerLink(c, line, who)
             self.log:AddMessage(when .. string.format(

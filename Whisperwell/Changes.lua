@@ -2,7 +2,7 @@ local addonName, ns = ...
 
 -- The version this build reports. A packaged build replaces the placeholder in
 -- the .toc. That stamp wins only when it is the same version or newer.
-ns.VERSION = "1.4.0"
+ns.VERSION = "1.4.1"
 
 local function versionParts(v)
     local major, minor, patch = string.match(tostring(v or ""), "(%d+)%.(%d+)%.(%d+)")
@@ -38,8 +38,19 @@ end
 -- versions are kept. The first entry is the version this build reports.
 ns.CHANGES = {
     {
-        version = "1.4.0",
+        version = "1.4.1",
         current = true,
+        tag = "Hotfix",
+        features = {},
+        fixes = {
+            "Appearance: optional incoming and outgoing message colors through EllesmereUI color pickers (theme body color until you pick), with the settings preview following them.",
+            "User Discovery: Who ignored announces on WoW Lua 5.1. Peer Link contacts can still appear. /ww who refreshes only on WhisperwellDiscovery, so offline whispers no longer spam chat.",
+            "Reply: Peer Link only, never on your own lines. Quotes stay out of the whisper/BNet body and paint as a teal blockquote in-thread.",
+            "Who window: closes in combat and no longer uses keyboard propagate (combat taint / Esc eating keys).",
+        },
+    },
+    {
+        version = "1.4.0",
         tag = "Major Update",
         features = {
             {
@@ -58,7 +69,7 @@ ns.CHANGES = {
             },
             {
                 title = "Reply & Quote",
-                desc = "Click [Reply] on any message to open a quote bar above the input box. Linked peers on 1.4+ receive styled quotes; older builds and non-users receive a clean plain-text quote.",
+                desc = "In Peer Link conversations, click [Reply] on a message to open a quote bar. Your reply stays clean on the whisper; Whisperwell paints a quoted line in the thread, and 1.4+ peers get the quote over Peer Link.",
             },
             {
                 title = "Opt-In User Discovery",
@@ -262,13 +273,6 @@ ns.CHANGES = {
         tag = "Release",
         notes = {
             "First release for live Midnight 12.1.7 and the 12.2 test realm.",
-        },
-    },
-    {
-        version = "0.71",
-        tag = "Hotfix",
-        notes = {
-            "Invite, guild invite, and Who icons on the chat title bars.",
         },
     },
 }

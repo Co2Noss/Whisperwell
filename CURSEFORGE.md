@@ -6,15 +6,21 @@
 
 Whisperwell keeps your whispers beside EllesmereUI chat, instead of leaving them in the default whisper popups. A side strip shows your recent conversations, and a whisper window holds the whole thread.
 
-> **Version 1.4.0 — Major Update**
-> Privacy, presence, discovery, reply/quote, blocks, and stranger requests. Peer Link and **Whisperwell-only group chats** (with offline relay sync) are still in beta. We still need testers — if you run into anything or have ideas, please grab `/ww debug` and share feedback on [GitHub Issues](https://github.com/Co2Noss/Whisperwell/issues) or [Discord](https://discord.gg/wyGwzUSb6k)!
+> **Version 1.4.1 — Hotfix**
+> Optional message colors, discovery/Who reliability, Reply only on peer lines, and Who combat safety. Peer Link and **Whisperwell-only group chats** (with offline relay sync) are still in beta. We still need testers — if you run into anything or have ideas, please grab `/ww debug` and share feedback on [GitHub Issues](https://github.com/Co2Noss/Whisperwell/issues) or [Discord](https://discord.gg/wyGwzUSb6k)!
+
+## What's new in 1.4.1
+
+- **Optional message colors:** pick incoming and outgoing body colors in Appearance (theme body color until you choose). The settings preview follows them.
+- **User Discovery & Who:** Peer Link contacts show up again on WoW Lua 5.1. `/ww who` refreshes only on WhisperwellDiscovery, so offline whispers no longer spam chat. The Who window closes in combat and no longer eats Esc / keys.
+- **Reply & Quote:** Reply stays Peer Link only and never appears on your own lines. Quotes stay out of the whisper body and paint as a teal blockquote in-thread.
 
 ## What's new in 1.4.0
 
 - **Privacy & Peer Link tab:** typing, seen, style sharing, nudges, and group invite policy live in one Privacy tab.
 - **Live contact presence:** online / AFK / DND / offline dots on Hub rows and strip tiles, plus current zone in the thread header.
 - **Local contact controls:** mute notifications, set a nickname (real name stays searchable), and get online / zone-change alerts.
-- **Reply & Quote:** click `[Reply]` on a message for a quote bar. Linked 1.4+ peers get styled quotes; everyone else gets clean plain text.
+- **Reply & Quote:** in Peer Link chats, click `[Reply]` on a message for a quote bar. The whisper stays clean; Whisperwell shows a quoted line in-thread, and 1.4+ peers get the quote over Peer Link.
 - **User Discovery:** on by default (turn off in Privacy). Browse other Whisperwell users with `/ww who` or Open Who window.
 - **Stranger Requests:** optional Requests inbox (off by default) for non-friends / non-guild / untrusted senders, with Accept, Delete, and Block.
 - **Timed & permanent blocks:** 1 day, 1 week, or Forever, with auto-expiry and an unblock list under Privacy.
@@ -62,7 +68,8 @@ Auto follows your chat. You can also pick a fixed look: Blizzard, ElvUI, Ellesme
 ## Features
 
 - **Whisperwell Peer Link:** when both players use Whisperwell, conversations automatically unlock a Sunwell badge, shared room themes, live typing indicators, read receipts, clickable inline emoji reactions, 40px emoji stamps (Shift-click an emoji), personal whisper font/color/mood, and a rate-limited nudge. Privacy controls live under the Privacy settings tab.
-- **Presence, discovery, reply/quote & privacy:** status dots and zone, `/ww who` discovery, Reply/Quote, stranger requests, and timed or permanent blocks.
+- **Presence, discovery, reply/quote & privacy:** status dots and zone, `/ww who` discovery, Reply/Quote on Peer Link peer lines, stranger requests, and timed or permanent blocks.
+- **Optional message colors:** incoming and outgoing body colors in Appearance, with the settings preview matching.
 - **Clickable links & trusted contacts:** URLs in whispers open a copyable link dialog. Links from strangers are amber with a safety warning; friends and saved trusted contacts are blue with no warning.
 - **History browser & export:** `/ww history` (or the History button in Behavior settings) lets you search saved conversations across characters and export them as plain text, Markdown, JSON, or CSV.
 - **Compact icon header:** Copy, Invite, Guild Invite, Who, Pin, Note, and Clear sit as hover-tooltip icons right in the title bar.

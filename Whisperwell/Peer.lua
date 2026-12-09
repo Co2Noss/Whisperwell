@@ -1797,6 +1797,14 @@ function ns.Peer.OnMessage(channel, sender, payload, bnGameId)
             end
             sendRaw(c, ns.Peer.Encode("HELLO_ACK", PROTO, color, font, mood, LOCAL_CAPS))
         end
+        if ns.Discovery and ns.Discovery.NotePeer and c and not c.bn then
+            local zone
+            if ns.Presence and ns.Presence.Info then
+                local info = ns.Presence.Info(c)
+                zone = info and info.zone or nil
+            end
+            ns.Discovery.NotePeer(c.name or sender, nil, c.class, zone)
+        end
     elseif kind == "STYLE" then
         p.color = cleanHex(parts[3])
         p.font = cleanFont(parts[4])

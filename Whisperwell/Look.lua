@@ -837,6 +837,33 @@ function ns.BodyColor()
     return 0.92, 0.92, 0.93
 end
 
+function ns.ParseHexColor(hex)
+    if type(hex) ~= "string" then
+        return nil
+    end
+    hex = string.gsub(hex, "^#", "")
+    if not string.match(hex, "^%x%x%x%x%x%x$") then
+        return nil
+    end
+    local r = tonumber(string.sub(hex, 1, 2), 16)
+    local g = tonumber(string.sub(hex, 3, 4), 16)
+    local b = tonumber(string.sub(hex, 5, 6), 16)
+    if not r or not g or not b then
+        return nil
+    end
+    return r / 255, g / 255, b / 255
+end
+
+-- Optional per-direction body colors (Appearance). Empty settings keep BodyColor().
+function ns.MessageBodyColor(mine)
+    local key = mine and "msgColorOut" or "msgColorIn"
+    local r, g, b = ns.ParseHexColor(ns.Setting(key))
+    if r then
+        return r, g, b
+    end
+    return ns.BodyColor()
+end
+
 function ns.NameColor(c, mine)
     if mine then
         return ns.Accent()

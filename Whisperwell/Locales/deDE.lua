@@ -153,6 +153,10 @@ ns.RegisterLocale("deDE", {
     ["No conversation yet."] = "Noch kein Gespr\195\164ch.",
     ["Whispers"] = "Fl\195\188stern",
     ["Soft fade"] = "Sanftes Ausblenden",
+    ["MESSAGE COLORS"] = "\078\097\099\104\114\105\099\104\116\101\110\102\097\114\098\101\110",
+    ["Incoming message color"] = "\069\105\110\103\101\104\101\110\100\101\032\078\097\099\104\114\105\099\104\116\101\110\102\097\114\098\101",
+    ["Outgoing message color"] = "\065\117\115\103\101\104\101\110\100\101\032\078\097\099\104\114\105\099\104\116\101\110\102\097\114\098\101",
+    ["Reset message colors"] = "\078\097\099\104\114\105\099\104\116\101\110\102\097\114\098\101\110\032\122\117\114\117\101\099\107\115\101\116\122\101\110",
     ["The whisper window, separate windows, the card, and the emoji grid fade in and out. Starts off. Unread tiles on the strip stay visible."] = "Das Fl\195\188sterfenster, getrennte Fenster, die Karte und das Emoji-Feld blenden ein und aus. Es startet aus. Ungelesene Kacheln auf der Leiste bleiben sichtbar.",
 
     ["Close"] = "Schlie\195\159en",
@@ -294,6 +298,7 @@ ns.RegisterLocale("deDE", {
     ["Requests"] = "Anfragen",
     ["Users"] = "Benutzer",
     ["Reply"] = "Antworten",
+    ["Replying to %s"] = "Antwort an %s",
     ["Replying to %s: %s"] = "Antwort an %s: %s",
     ["Message request"] = "Nachrichtenanfrage",
     ["%ds ago"] = "vor %d Sek.",
