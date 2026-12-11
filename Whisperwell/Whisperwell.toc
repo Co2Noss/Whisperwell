@@ -33,6 +33,7 @@ Complete.lua
 Thread.lua
 Side.lua
 Hub.lua
+GamePad.lua
 History.lua
 Preview.lua
 Changes.lua

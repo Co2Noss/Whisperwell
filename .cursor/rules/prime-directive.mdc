@@ -1,0 +1,28 @@
+---
+description: PRIME DIRECTIVE — Core engineering, testing, UI, and rule-maintenance invariants for Whisperwell
+alwaysApply: true
+---
+
+# PRIME DIRECTIVE: Whisperwell Governing Rules
+
+## 1. Document Changes in Rules Files (Narrow Scope)
+- When a change introduces or alters an architectural invariant, protocol, or recurring pitfall, update `.cursor/rules/*.mdc` in the same turn.
+- Keep `prime-directive.mdc` short (`alwaysApply: true`). Put area-specific rules (e.g., GamePad, Peer Link, Discovery) in separate `.cursor/rules/<area>.mdc` files with narrow `globs:` so they only load when editing those files.
+- Keep each rule file concise (under 50 lines) and update stale rules immediately.
+
+## 2. Evidence Before Editing
+- Never guess a WoW API, EllesmereUI hook, or internal helper from memory. Verify it directly in the codebase, `.luarc.json`, or Blizzard's API before calling it.
+
+## 3. Lua 5.1 Only & Combat Safety
+- Target **Lua 5.1 only** (no `//`, `goto`, `table.pack`, or 5.2+ stdlib).
+- Never call protected APIs, taint `UISpecialFrames`, or capture `EnableKeyboard` / `EnableGamePadButton` during `InCombatLockdown()`. Always release capture on `PLAYER_REGEN_DISABLED`.
+- Preserve Retail Midnight vs. **WoW Forever** compatibility (`First Last` vs. `First-Last`, `C_Map` zone IDs, `C_GamePad` / `ConsolePort`).
+
+## 4. Testing, Mocks & Scoped Bug Review
+- Run `powershell -File tools\run_tests.ps1` after every code or locale change; every `ns.L()` / `ns.Lf()` key must exist in all 10 `Whisperwell/Locales/*.lua` catalogs (using Lua decimal UTF-8 escapes).
+- **Code must fit the mock:** Treat WoW runtime mocks in `tools/test_whisperwell.lua` as the contract. Never weaken a mock to hide an addon bug.
+- **Scoped bug review:** Before reporting non-trivial work done, review *only* the changed code (never an unrelated sweep) for logic bugs, event/combat race conditions, and drawing/texture leaks.
+
+## 5. UI Consistency & Release Discipline
+- Reuse existing `Whisperwell/Look.lua` (`wwBacking`, `ns.Accent()`, `ns.ResolvePalette()`), `Whisperwell/Options.lua`, and EllesmereUI components instead of hand-building one-off lookalikes.
+- Keep `Whisperwell/Changes.lua`, `README.md`, `CURSEFORGE.md`, and `site/index.html` aligned on version bumps. Never commit, push, or tag without explicit user approval.

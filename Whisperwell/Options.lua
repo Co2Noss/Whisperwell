@@ -833,6 +833,11 @@ local function page(pageName, parent, y)
             function(v) set("discoverySharing", v) end,
             { "everyone", "friends_guild", "nobody" })
         y = y - h
+        _, h = W:Toggle(parent, L("Reopen Who after combat"), y,
+            function() return ns.Setting("whoReopenAfterCombat") ~= false end,
+            function(v) set("whoReopenAfterCombat", v and true or false) end,
+            L("If the Who window closes when combat starts, automatically reopen it when combat ends."))
+        y = y - h
         _, h = W:Button(parent, L("Open Who window"), y, function()
             if ns.Hub and ns.Hub.OpenWho then
                 ns.Hub.OpenWho()

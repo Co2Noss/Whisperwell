@@ -52,12 +52,22 @@ end
 local function widget()
     local self = {}
     local scripts = {}
+    local shown = true
     local mt = {}
     function mt.__index(_, key)
         -- Addon fields such as wwFill stay empty until assigned.
         -- A missing WoW method stays callable.
         if type(key) == "string" and string.sub(key, 1, 2) == "ww" then
             return nil
+        end
+        if key == "Show" then
+            return function() shown = true end
+        end
+        if key == "Hide" then
+            return function() shown = false end
+        end
+        if key == "IsShown" then
+            return function() return shown end
         end
         if key == "SetScript" then
             return function(_, script, fn)
@@ -373,7 +383,7 @@ local report = ns.DebugReport()
 check("DebugReport includes addon and error", string.find(report, "Whisperwell", 1, true) ~= nil and string.find(report, "probe: ", 1, true) ~= nil)
 check("DebugReport includes peer link state", string.find(report, "Peer Link: on=", 1, true) ~= nil and string.find(report, "prefix=", 1, true) ~= nil)
 check("changelog puts the current version first", ns.CHANGES[1].version == ns.VERSION and ns.CHANGES[1].current == true)
-check("changelog keeps the last ten versions", #ns.CHANGES == 10 and ns.CHANGES[10].version == "1.0")
+check("changelog keeps the last ten versions", #ns.CHANGES == 10 and ns.CHANGES[10].version == "1.1")
 check("version falls back to the build constant without a toc value", ns.Version() == ns.VERSION)
 local savedAddOns = C_AddOns
 C_AddOns = { GetAddOnMetadata = function() return "1.2.3" end }
@@ -506,6 +516,20 @@ C_FriendList = {
 forever()
 check("forever friend request keeps the space", ns.FriendName({ name = "Coreander-Shoeberry" }) == "Coreander Shoeberry")
 check("forever friend request is sent with the space", ns.AddFriend({ name = "Coreander-Shoeberry" }) == true and friendCalls[#friendCalls] == "Coreander Shoeberry")
+do
+    local whisperTargets = {}
+    local prevSend = C_ChatInfo and C_ChatInfo.SendChatMessage
+    C_ChatInfo = C_ChatInfo or {}
+    C_ChatInfo.SendChatMessage = function(_, _, _, target)
+        whisperTargets[#whisperTargets + 1] = target
+        return true
+    end
+    local c = { key = "Enable-Damarge", name = "Enable-Damarge", msgs = {}, unread = 0 }
+    ns.Send(c, "hi from who")
+    check("forever Send whispers First Last not First-Last",
+        #whisperTargets == 1 and whisperTargets[1] == "Enable Damarge")
+    C_ChatInfo.SendChatMessage = prevSend
+end
 retail()
 check("retail friend request keeps Name-Realm", ns.FriendName({ name = "Ada-Area52" }) == "Ada-Area52")
 check("retail friend request is sent as Name-Realm", ns.AddFriend({ name = "Ada-Area52" }) == true and friendCalls[#friendCalls] == "Ada-Area52")
@@ -2005,12 +2029,47 @@ do
     check("Discovery OnMessage drops messages when disabled", ns.Discovery.Count() == 0)
 
     -- Protocol 3 encode/decode round-trip & rejection
+    do
+        local prevMap = _G.C_Map
+        _G.C_Map = {
+            GetBestMapForUnit = function() return 85 end,
+            GetAreaInfo = function(id) if id == 85 then return "Tirisfal Glades" end end,
+            GetMapInfo = function(id)
+                if id == 18 then return { name = "Tirisfal Glades" } end
+            end,
+        }
+        local encHI = ns.Discovery.EncodeAnnounce()
+        local kHI, nHI, vHI, mHI, cHI, zHI = ns.Discovery.Decode(encHI)
+        check("Discovery HI encode/decode round-trip",
+            kHI == "HI" and type(nHI) == "string" and type(vHI) == "string" and mHI == "everyone")
+        check("Discovery encode keeps ASCII printable payloads on Lua 5.1",
+            type(encHI) == "string" and string.find(encHI, "[^\32-\126]") == nil)
+        check("Discovery announce sends stable zone id not localized text",
+            type(encHI) == "string" and string.find(encHI, "|#85$", 1, false) ~= nil
+            and zHI == "#85")
+        ns.Discovery.ResetForTest()
+        ns.SetSetting("discoveryOn", true, true)
+        ns.Discovery.OnMessage("CHANNEL", "Vionna-Hammer", "3|HI|Vionna-Hammer|1.4.1|everyone|ROGUE|#85")
+        local listed = ns.Discovery.List()
+        check("Discovery resolves zone id to local client name",
+            #listed == 1 and listed[1].zone == "Tirisfal Glades" and listed[1].zoneId == 85)
+        check("Discovery.ResolveZone maps id field for display",
+            ns.Discovery.ResolveZone("#85") == "Tirisfal Glades"
+            and ns.Discovery.ResolveZone("Orgrimmar") == "Orgrimmar")
+        ns.Discovery.ResetForTest()
+        ns.SetSetting("discoveryOn", true, true)
+        ns.Discovery.OnMessage("CHANNEL", "Legacy-Hammer", "3|HI|Legacy-Hammer|1.4.1|everyone|MAGE|Orgrimmar")
+        listed = ns.Discovery.List()
+        check("Discovery still accepts legacy localized zone text",
+            #listed == 1 and listed[1].zone == "Orgrimmar" and listed[1].zoneId == nil)
+        _G.C_Map = prevMap
+        ns.Discovery.ResetForTest()
+        ns.SetSetting("discoveryOn", true, true)
+    end
     local encHI = ns.Discovery.EncodeAnnounce()
     local kHI, nHI, vHI, mHI = ns.Discovery.Decode(encHI)
-    check("Discovery HI encode/decode round-trip",
+    check("Discovery HI encode/decode without map APIs still works",
         kHI == "HI" and type(nHI) == "string" and type(vHI) == "string" and mHI == "everyone")
-    check("Discovery encode keeps ASCII printable payloads on Lua 5.1",
-        type(encHI) == "string" and string.find(encHI, "[^\32-\126]") == nil)
 
     local encQ = ns.Discovery.EncodeQuery()
     local kQ, nQ, vQ, mQ = ns.Discovery.Decode(encQ)
@@ -2038,12 +2097,67 @@ do
         ns.Discovery.NotePeer("Rumblerawr-Stormrage", "1.4.0", "WARRIOR", "Silvermoon City") == true
         and ns.Discovery.Count() == 1)
 
+    ns.Discovery.ResetForTest()
+    ns.SetSetting("discoveryOn", true, true)
+    ns.Discovery.OnMessage("CHANNEL", "OldBuild-Area52", "3|HI|OldBuild-Area52|1.3.2|everyone|MAGE|Orgrimmar")
+    ns.Discovery.OnMessage("CHANNEL", "NewBuild-Area52", "3|HI|NewBuild-Area52|9.9.9|everyone|HUNTER|Feralas")
+    do
+        local byName = {}
+        local list = ns.Discovery.List()
+        for i = 1, #list do
+            byName[list[i].name] = list[i].version
+        end
+        check("Discovery List keeps each peer's own version from HI/R",
+            byName["OldBuild-Area52"] == "1.3.2"
+            and byName["NewBuild-Area52"] == "9.9.9"
+            and byName["OldBuild-Area52"] ~= ns.VERSION
+            and byName["NewBuild-Area52"] ~= ns.VERSION)
+        local me = ns.Discovery.Self()
+        check("Discovery Self uses local version only for the You row",
+            me and me.version == ns.VERSION and me.source == "self")
+    end
+    do
+        local c = ns.EnsureCharacter("WhoWhisper-Area52", "MAGE")
+        check("EnsureCharacter creates an open character conversation",
+            c and c.key == "WhoWhisper-Area52" and c.class == "MAGE" and c.closed == nil)
+        check("EnsureCharacter is idempotent",
+            ns.EnsureCharacter("WhoWhisper-Area52") == c)
+        ns.Forget(c, true)
+    end
+    ns.Discovery.ResetForTest()
+    ns.SetSetting("discoveryOn", true, true)
+
     sent = {}
     check("Discovery QueryChannel asks on WhisperwellDiscovery only",
         ns.Discovery.QueryChannel() == true
         and #sent == 1
         and sent[1].dist == "CHANNEL"
         and string.sub(sent[1].msg, 1, 4) == "3|Q|")
+
+    do
+        local origGetTime = GetTime
+        local clock = 1000
+        GetTime = function() return clock end
+        ns.Hub.ResetWhoRefreshForTest()
+        ns.SetSetting("discoveryOn", true, true)
+        ns.SetSetting("discoverySharing", "everyone", true)
+        sent = {}
+        check("Hub.RefreshWho announces and queries the discovery channel",
+            ns.Hub.RefreshWho() == true and #sent >= 1)
+        local afterFirst = #sent
+        check("Hub.RefreshWho is rate limited for 30 seconds",
+            ns.Hub.RefreshWho() == false
+            and #sent == afterFirst
+            and ns.Hub.WhoRefreshWait() > 0
+            and ns.Hub.WhoRefreshGap() == 30)
+        clock = clock + 31
+        sent = {}
+        check("Hub.RefreshWho works again after the cooldown",
+            ns.Hub.WhoRefreshWait() == 0 and ns.Hub.RefreshWho() == true and #sent >= 1)
+        ns.Hub.ResetWhoRefreshForTest()
+        GetTime = origGetTime
+    end
+
     ns.Discovery.ResetForTest()
     ns.SetSetting("discoveryOn", true, true)
 
@@ -2126,6 +2240,51 @@ do
     _G.C_FriendList = prevC_FriendList
     ns.Restyle = prevRestyle
     ns.Discovery.ResetForTest()
+end
+
+-- 1.5 GamePad integration (WoW Forever / Retail)
+do
+    local prevGP = _G.C_GamePad
+    local prevCombat = _G.InCombatLockdown
+    local prevCP = _G.ConsolePort
+    local prevClose = ns.Hub.CloseTopWindow
+    local prevOpenWho = ns.Hub.OpenWho
+
+    _G.C_GamePad = { IsEnabled = function() return false end }
+    check("GamePad.IsAvailable is false when C_GamePad is disabled", ns.GamePad.IsAvailable() == false)
+
+    _G.C_GamePad = { IsEnabled = function() return true end }
+    check("GamePad.IsAvailable is true when C_GamePad is enabled", ns.GamePad.IsAvailable() == true)
+
+    local closed = 0
+    ns.Hub.CloseTopWindow = function() closed = closed + 1; return true end
+    local whoOpened = 0
+    ns.Hub.OpenWho = function() whoOpened = whoOpened + 1 end
+
+    _G.InCombatLockdown = function() return false end
+    check("GamePad PAD2 closes top window out of combat",
+        ns.GamePad.HandleButton("PAD2") == true and closed == 1)
+    check("GamePad PAD4 opens Who window out of combat",
+        ns.GamePad.HandleButton("PAD4") == true and whoOpened == 1)
+
+    _G.InCombatLockdown = function() return true end
+    check("GamePad ignores buttons during combat lockdown",
+        ns.GamePad.HandleButton("PAD2") == false and closed == 1)
+    check("GamePad.Sync disables capture in combat", ns.GamePad.Sync() == false)
+
+    local cpAdded = 0
+    _G.ConsolePort = { AddInterfaceCursorFrame = function() cpAdded = cpAdded + 1 end }
+    local f = CreateFrame("Frame")
+    check("GamePad.RegisterConsolePort registers frame once",
+        ns.GamePad.RegisterConsolePort(f) == true
+        and ns.GamePad.RegisterConsolePort(f) == false
+        and cpAdded == 1)
+
+    _G.C_GamePad = prevGP
+    _G.InCombatLockdown = prevCombat
+    _G.ConsolePort = prevCP
+    ns.Hub.CloseTopWindow = prevClose
+    ns.Hub.OpenWho = prevOpenWho
 end
 
 check("every translated call is in all ten catalogs", gaps == 0)

@@ -2,7 +2,7 @@ local addonName, ns = ...
 
 -- The version this build reports. A packaged build replaces the placeholder in
 -- the .toc. That stamp wins only when it is the same version or newer.
-ns.VERSION = "1.4.1"
+ns.VERSION = "1.4.2"
 
 local function versionParts(v)
     local major, minor, patch = string.match(tostring(v or ""), "(%d+)%.(%d+)%.(%d+)")
@@ -38,8 +38,27 @@ end
 -- versions are kept. The first entry is the version this build reports.
 ns.CHANGES = {
     {
-        version = "1.4.1",
+        version = "1.4.2",
         current = true,
+        tag = "Update",
+        features = {
+            {
+                title = "GamePad Integration (WoW Forever & Retail)",
+                desc = "Native C_GamePad support with combat-safe bindings: D-pad/bumpers cycle conversations, A focuses reply, B closes windows, X opens Quick Replies, Y opens Who, triggers scroll logs. Automatically yields in combat and supports ConsolePort UI cursor.",
+            },
+            {
+                title = "Performance & Static Cleanup",
+                desc = "Idle-gated Who cooldown ticks and Side strip refresh ticker, plus LuaLS / vscode-wow-api (.luarc.json) static checks.",
+            },
+        },
+        fixes = {
+            "Who window: Forever names show as First Last, a rate-limited Refresh button, whisper buttons beside peers, a Peer Link footnote, resize grip, and hover tips showing how each version was reported.",
+            "User Discovery: zone is announced as a stable map/area id and localized on each client.",
+            "Unlock mode: fixed the whisper preview sample staying stuck after exiting EllesmereUI unlock mode.",
+        },
+    },
+    {
+        version = "1.4.1",
         tag = "Hotfix",
         features = {},
         fixes = {
@@ -266,13 +285,6 @@ ns.CHANGES = {
             "The one window has an Unread filter that shows only conversations with unread messages.",
             "Whispers hidden during chat lockdown wait and join their conversation once WoW can read them. They are kept in memory for an hour and not through /reload.",
             "The window stays solid on the Auto and EllesmereUI themes when EllesmereUI skins it.",
-        },
-    },
-    {
-        version = "1.0",
-        tag = "Release",
-        notes = {
-            "First release for live Midnight 12.1.7 and the 12.2 test realm.",
         },
     },
 }

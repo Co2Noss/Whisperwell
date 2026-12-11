@@ -159,6 +159,9 @@ function ns.Hub.SyncEscape()
         end
     end
     syncingEscape = false
+    if ns.GamePad and ns.GamePad.Sync then
+        ns.GamePad.Sync()
+    end
 end
 
 function ns.Hub.CloseTopWindow()
@@ -1514,6 +1517,45 @@ function ns.Hub.Render()
     empty:SetShown(#visible == 0)
 end
 
+function ns.Hub.SelectedKey()
+    return picked
+end
+
+function ns.Hub.IsWhoOpen()
+    return whoFrame and whoFrame:IsShown() and true or false
+end
+
+function ns.Hub.FocusInput()
+    if thread and thread.input and thread.input.SetFocus then
+        thread.input:SetFocus()
+        return true
+    end
+    return false
+end
+
+function ns.Hub.ScrollActive(delta)
+    if not (thread and thread.log) then
+        return false
+    end
+    local steps = math.abs(delta or 1)
+    if (delta or 0) > 0 and thread.log.ScrollUp then
+        for _ = 1, steps do thread.log:ScrollUp() end
+        return true
+    elseif (delta or 0) < 0 and thread.log.ScrollDown then
+        for _ = 1, steps do thread.log:ScrollDown() end
+        return true
+    end
+    return false
+end
+
+function ns.Hub.OpenQuickReplies()
+    if thread and thread.quickBtn and thread.quickBtn.Click then
+        thread.quickBtn:Click()
+        return true
+    end
+    return false
+end
+
 function ns.Hub.Focus(key)
     if InCombatLockdown() then return end
     if not key or not ns.Get(key) then return end
@@ -1615,12 +1657,174 @@ local function classLabel(token)
     return token
 end
 
+-- Channel announce + query from Open Who / Refresh. Shared cooldown so reopen
+-- and the button cannot spam WhisperwellDiscovery.
+local WHO_REFRESH_GAP = 30
+local lastWhoRefreshAt = nil
+local renderWhoWindow
+local refreshWhoList
+local updateWhoRefreshButton
+
+local function whoNow()
+    if type(GetTime) == "function" then
+        return GetTime()
+    end
+    if type(time) == "function" then
+        return time()
+    end
+    return 0
+end
+
+local function whoRefreshWait()
+    if type(lastWhoRefreshAt) ~= "number" then
+        return 0
+    end
+    local left = WHO_REFRESH_GAP - (whoNow() - lastWhoRefreshAt)
+    if left <= 0 then
+        return 0
+    end
+    return math.ceil(left)
+end
+
+updateWhoRefreshButton = function()
+    if not whoFrame or not whoFrame.wwRefresh then
+        return
+    end
+    local btn = whoFrame.wwRefresh
+    local wait = whoRefreshWait()
+    local enabled = ns.Discovery and ns.Discovery.IsEnabled and ns.Discovery.IsEnabled()
+    if btn.tex then
+        if not enabled then
+            btn.tex:SetVertexColor(0.40, 0.40, 0.40)
+        elseif wait > 0 then
+            btn.tex:SetVertexColor(0.55, 0.55, 0.55)
+        else
+            btn.tex:SetVertexColor(0.92, 0.92, 0.92)
+        end
+    end
+    btn.wwWait = wait
+    btn.wwEnabled = enabled and true or false
+end
+
+refreshWhoList = function(force)
+    if InCombatLockdown and InCombatLockdown() then
+        return false
+    end
+    local didNet = false
+    local enabled = ns.Discovery and ns.Discovery.IsEnabled and ns.Discovery.IsEnabled()
+    if enabled and (force or whoRefreshWait() <= 0) then
+        if ns.Discovery.EnsureChannel then
+            ns.Discovery.EnsureChannel()
+        end
+        if ns.Discovery.Announce then
+            ns.Discovery.Announce(true)
+        end
+        if ns.Discovery.QueryChannel then
+            ns.Discovery.QueryChannel()
+        end
+        lastWhoRefreshAt = whoNow()
+        didNet = true
+    end
+    if whoFrame then
+        renderWhoWindow()
+        updateWhoRefreshButton()
+    end
+    return didNet
+end
+
+function ns.Hub.RefreshWho(force)
+    return refreshWhoList(force == true)
+end
+
+function ns.Hub.WhoRefreshGap()
+    return WHO_REFRESH_GAP
+end
+
+function ns.Hub.WhoRefreshWait()
+    return whoRefreshWait()
+end
+
+function ns.Hub.ResetWhoRefreshForTest()
+    lastWhoRefreshAt = nil
+end
+
+function ns.Hub.StartWhisper(name, classToken)
+    if InCombatLockdown and InCombatLockdown() then
+        return false
+    end
+    if type(name) ~= "string" or name == "" then
+        return false
+    end
+    local me = ns.PlayerKey and ns.PlayerKey()
+    local key = ns.ToonKey and ns.ToonKey(name)
+    if me and key and string.lower(me) == string.lower(key) then
+        return false
+    end
+    if ns.EnsureCharacter then
+        local c = ns.EnsureCharacter(name, classToken)
+        if c and ns.Hub.Focus then
+            ns.Hub.Focus(c.key)
+            return true
+        end
+    end
+    -- Fallback only if Whisperwell could not open a thread. Forever needs the
+    -- spaced First Last form; retail keeps Name-Realm.
+    local tellName = name
+    if ns.FriendName then
+        tellName = ns.FriendName({ name = name }) or name
+    elseif ns.IsForever and ns.IsForever() and ns.RealName then
+        tellName = ns.RealName({ name = name }) or name
+    end
+    if ChatFrame_SendTell then
+        ChatFrame_SendTell(tellName)
+        return true
+    end
+    return false
+end
+
+local function whoColWidths(win)
+    local total = (win and win:GetWidth() or 560) - 20
+    if total < 400 then total = 400 end
+    local verW = 60
+    local classW = 100
+    local fixed = 22 + classW + verW + 24
+    local flex = math.max(160, total - fixed)
+    local userW = math.floor(flex * 0.57 + 0.5)
+    local locW = flex - userW
+    return total, userW, classW, locW, verW
+end
+
+local function layoutWhoColumns(win)
+    if not win or not win.hUser then return end
+    local total, userW, classW, locW, verW = whoColWidths(win)
+    win.hUser:SetWidth(userW)
+    win.hClass:SetWidth(classW)
+    win.hLoc:SetWidth(locW)
+    win.hVer:SetWidth(verW)
+    if win.child then
+        win.child:SetWidth(total)
+    end
+    for i = 1, #whoRows do
+        local row = whoRows[i]
+        if row and row.name then
+            row.name:SetWidth(userW)
+            row.class:SetWidth(classW)
+            row.zone:SetWidth(locW)
+            row.ver:SetWidth(verW)
+        end
+    end
+end
+
 local function ensureWhoWindow()
     if whoFrame then
         return whoFrame
     end
     local win = CreateFrame("Frame", "WhisperwellWho", UIParent)
-    win:SetSize(560, 420)
+    local initW = tonumber(ns.Setting and ns.Setting("whoW")) or 560
+    local initH = tonumber(ns.Setting and ns.Setting("whoH")) or 420
+    if initW < 440 then initW = 440 elseif initW > 960 then initW = 960 end
+    if initH < 240 then initH = 240 elseif initH > 760 then initH = 760 end
+    win:SetSize(initW, initH)
     win:SetFrameStrata("FULLSCREEN_DIALOG")
     win:SetClampedToScreen(true)
     win:EnableMouse(true)
@@ -1659,6 +1863,44 @@ local function ensureWhoWindow()
         close:SetFrameLevel((win:GetFrameLevel() or 1) + 20)
     end
 
+    local refresh = CreateFrame("Button", nil, win)
+    refresh:SetSize(20, 20)
+    refresh:SetPoint("TOPRIGHT", close, "TOPLEFT", -4, -1)
+    local refreshTex = refresh:CreateTexture(nil, "ARTWORK")
+    refreshTex:SetAllPoints()
+    refreshTex:SetTexture("Interface\\Buttons\\UI-RefreshButton")
+    refreshTex:SetVertexColor(0.92, 0.92, 0.92)
+    refresh.tex = refreshTex
+    refresh:SetScript("OnClick", function()
+        refreshWhoList(false)
+    end)
+    refresh:SetScript("OnEnter", function(self)
+        updateWhoRefreshButton()
+        if self.tex and self.wwEnabled and (self.wwWait or 0) <= 0 then
+            self.tex:SetVertexColor(1, 1, 1)
+        end
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+        GameTooltip:ClearLines()
+        GameTooltip:AddLine(ns.L("Refresh"), 1, 0.82, 0.2)
+        if not self.wwEnabled then
+            GameTooltip:AddLine(ns.L("User Discovery is off."), 0.82, 0.82, 0.86, true)
+        elseif (self.wwWait or 0) > 0 then
+            GameTooltip:AddLine(ns.Lf("Wait %d seconds.", self.wwWait), 0.82, 0.82, 0.86, true)
+        else
+            GameTooltip:AddLine(ns.L("Ask WhisperwellDiscovery again. Available every 30 seconds."), 0.82, 0.82, 0.86, true)
+        end
+        GameTooltip:SetFrameStrata("TOOLTIP")
+        GameTooltip:Show()
+    end)
+    refresh:SetScript("OnLeave", function(self)
+        updateWhoRefreshButton()
+        GameTooltip:Hide()
+    end)
+    win.wwRefresh = refresh
+    if refresh.SetFrameLevel then
+        refresh:SetFrameLevel((win:GetFrameLevel() or 1) + 20)
+    end
+
     local function hideExtraCloseButtons()
         local keep = win.wwClose
         if keep and keep.Show then
@@ -1682,7 +1924,7 @@ local function ensureWhoWindow()
         local kids = { win:GetChildren() }
         for i = 1, #kids do
             local kid = kids[i]
-            if kid and kid ~= keep and kid.IsObjectType and kid:IsObjectType("Button") then
+            if kid and kid ~= keep and kid ~= win.wwRefresh and kid.IsObjectType and kid:IsObjectType("Button") then
                 local name = kid.GetName and kid:GetName() or ""
                 if type(name) == "string" and string.find(string.lower(name), "close", 1, true) then
                     kid:Hide()
@@ -1696,7 +1938,7 @@ local function ensureWhoWindow()
 
     local drag = CreateFrame("Button", nil, win)
     drag:SetPoint("TOPLEFT", 0, 0)
-    drag:SetPoint("TOPRIGHT", close, "TOPLEFT", 0, 0)
+    drag:SetPoint("TOPRIGHT", refresh, "TOPLEFT", 0, 0)
     drag:SetHeight(28)
     drag:RegisterForDrag("LeftButton")
     drag:SetScript("OnDragStart", function() startWindowDrag(win) end)
@@ -1709,8 +1951,9 @@ local function ensureWhoWindow()
     win.head = head
 
     local hUser = head:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    hUser:SetPoint("LEFT", head, "LEFT", 0, 0)
-    hUser:SetWidth(220)
+    -- Leave room for the per-row whisper button to the left of names.
+    hUser:SetPoint("LEFT", head, "LEFT", 22, 0)
+    hUser:SetWidth(198)
     hUser:SetJustifyH("LEFT")
     hUser:SetText(ns.L("User"))
     local hClass = head:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -1732,10 +1975,42 @@ local function ensureWhoWindow()
     ns.TrackFont(hClass, "message")
     ns.TrackFont(hLoc, "message")
     ns.TrackFont(hVer, "message")
+    win.hUser = hUser
+    win.hClass = hClass
+    win.hLoc = hLoc
+    win.hVer = hVer
+
+    local footnote = win:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    footnote:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", 12, 10)
+    footnote:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -28, 10)
+    footnote:SetJustifyH("LEFT")
+    footnote:SetJustifyV("BOTTOM")
+    footnote:SetWordWrap(true)
+    footnote:SetText(ns.L("For meeting other Whisperwell players and enjoying Peer Link together - not for spam or misuse."))
+    footnote:SetTextColor(0.55, 0.55, 0.58)
+    ns.TrackFont(footnote, "message")
+    win.footnote = footnote
+    local footHit = CreateFrame("Button", nil, win)
+    footHit:SetPoint("BOTTOMLEFT", footnote, "BOTTOMLEFT", -2, -2)
+    footHit:SetPoint("TOPRIGHT", footnote, "TOPRIGHT", 2, 2)
+    footHit:SetScript("OnEnter", function(self)
+        footnote:SetTextColor(0.78, 0.78, 0.82)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:ClearLines()
+        GameTooltip:AddLine(ns.L("Play nice at the well"), 1, 0.82, 0.2)
+        GameTooltip:AddLine(ns.L("Who is for finding fellow Whisperwell players and trying Peer Link - say hi, don't spam."), 0.82, 0.82, 0.86, true)
+        GameTooltip:SetFrameStrata("TOOLTIP")
+        GameTooltip:Show()
+    end)
+    footHit:SetScript("OnLeave", function()
+        footnote:SetTextColor(0.55, 0.55, 0.58)
+        GameTooltip:Hide()
+    end)
+    win.footnoteHit = footHit
 
     local scroll = CreateFrame("ScrollFrame", nil, win)
     scroll:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 0, -4)
-    scroll:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -10, 10)
+    scroll:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -10, 36)
     scroll:EnableMouseWheel(true)
     local child = CreateFrame("Frame", nil, scroll)
     child:SetSize(520, 1)
@@ -1761,12 +2036,20 @@ local function ensureWhoWindow()
 
     ns.PaintWindow(win)
     hideExtraCloseButtons()
+    dressGrip(win, 440, 240, 960, 760, function()
+        layoutWhoColumns(win)
+    end, function()
+        ns.SetSetting("whoW", math.floor((win:GetWidth() or 560) + 0.5), true)
+        ns.SetSetting("whoH", math.floor((win:GetHeight() or 420) + 0.5), true)
+    end)
+    layoutWhoColumns(win)
     ns.Restyle()
     watchClicks(win, win)
     -- Escape closes via Hub.SyncEscape / UISpecialFrames. Do not EnableKeyboard or
     -- SetPropagateKeyboardInput here: both are unsafe in combat and ate ability keys.
     win:HookScript("OnShow", function(self)
         hideExtraCloseButtons()
+        updateWhoRefreshButton()
         ns.Hub.SyncEscape()
     end)
     win:HookScript("OnHide", function(self)
@@ -1774,12 +2057,115 @@ local function ensureWhoWindow()
         self.wwClosing = nil
         ns.Hub.SyncEscape()
     end)
+    win:HookScript("OnUpdate", function(self, elapsed)
+        local left = whoRefreshWait()
+        if left <= 0 and not self._whoWasCooling then
+            return
+        end
+        self._whoRefreshTick = (self._whoRefreshTick or 0) + (elapsed or 0)
+        if self._whoRefreshTick < 0.5 then
+            return
+        end
+        self._whoRefreshTick = 0
+        self._whoWasCooling = left > 0
+        updateWhoRefreshButton()
+    end)
 
     whoFrame = win
     return whoFrame
 end
 
-local function renderWhoWindow()
+local function whoSeenText(lastSeen)
+    if type(lastSeen) ~= "number" or lastSeen <= 0 then
+        return nil
+    end
+    local now = (type(time) == "function" and time()) or 0
+    local ago = math.max(0, now - lastSeen)
+    if ago < 60 then
+        return ns.Lf("%ds ago", ago)
+    end
+    if ago < 3600 then
+        return ns.Lf("%dm ago", math.floor(ago / 60))
+    end
+    return ns.Lf("%dm ago", math.floor(ago / 60))
+end
+
+local function whoSourceBlurb(u)
+    if not u then
+        return ns.L("Spotted on WhisperwellDiscovery.")
+    end
+    if u.source == "self" then
+        return ns.L("That's you - looking good.")
+    end
+    if u.source == "peer" or u.kind == "peer" then
+        return ns.L("Caught through Peer Link - already in your orbit.")
+    end
+    if u.kind == "R" then
+        return ns.L("Answered your Who ping with their own build.")
+    end
+    if u.source == "friend" then
+        return ns.L("Arrived on a friend path.")
+    end
+    if u.source == "guild" then
+        return ns.L("Heard from the guild side.")
+    end
+    if u.source == "group" then
+        return ns.L("Pinged in from your group.")
+    end
+    return ns.L("Spotted on WhisperwellDiscovery.")
+end
+
+local function showWhoRowTip(owner)
+    if not owner or not owner.userName then
+        return
+    end
+    local u = owner.whoData or {}
+    local title = owner.displayName or owner.userName
+    local cr, cg, cb = 1, 0.82, 0.2
+    if owner.userClass and owner.userClass ~= "" and ns.ClassColor then
+        cr, cg, cb = ns.ClassColor(owner.userClass)
+    end
+    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+    GameTooltip:ClearLines()
+    GameTooltip:AddLine(title, cr, cg, cb)
+    local classText = (owner.userClass and owner.userClass ~= "") and classLabel(owner.userClass) or ns.L("Class unknown")
+    local zoneText = (u.zone and u.zone ~= "") and u.zone or ns.L("Somewhere in Azeroth")
+    GameTooltip:AddLine(classText .. "  ·  " .. zoneText, 0.82, 0.82, 0.86, true)
+    GameTooltip:AddLine(" ")
+    GameTooltip:AddLine(whoSourceBlurb(u), 0.70, 0.85, 1.0, true)
+    local ver = tostring(u.version or "?")
+    if owner.isSelf then
+        GameTooltip:AddLine(ns.Lf("Your build: v%s", ver), 0.55, 0.95, 0.70, true)
+    else
+        GameTooltip:AddLine(ns.Lf("They reported v%s.", ver), 0.55, 0.95, 0.70, true)
+        GameTooltip:AddLine(ns.L("Version comes from their announce - not copied from you."), 0.55, 0.55, 0.58, true)
+    end
+    local seen = whoSeenText(u.lastSeen)
+    if seen then
+        GameTooltip:AddLine(ns.Lf("Last seen %s.", seen), 0.72, 0.72, 0.76, true)
+    end
+    if not owner.isSelf then
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine(ns.L("Click to whisper. Right-click to hide from Who."), 1, 0.82, 0.2, true)
+    end
+    GameTooltip:SetFrameStrata("TOOLTIP")
+    GameTooltip:Show()
+end
+
+local function setWhoRowHot(row, on)
+    if not row then
+        return
+    end
+    if not row.hot then
+        local hot = row:CreateTexture(nil, "BACKGROUND")
+        hot:SetAllPoints()
+        hot:SetColorTexture(0.20, 0.55, 0.75, 0.18)
+        row.hot = hot
+    end
+    row.hot:SetShown(on and true or false)
+end
+
+renderWhoWindow = function()
     if not whoFrame then return end
     local data = ns.Discovery and ns.Discovery.List and ns.Discovery.List() or {}
     local me = ns.Discovery and ns.Discovery.Self and ns.Discovery.Self() or nil
@@ -1795,9 +2181,50 @@ local function renderWhoWindow()
         local row = CreateFrame("Button", nil, whoFrame.child)
         row:SetHeight(rowH)
         row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        local whisper = CreateFrame("Button", nil, row)
+        whisper:SetSize(16, 16)
+        whisper:SetPoint("LEFT", row, "LEFT", 2, 0)
+        local wTex = whisper:CreateTexture(nil, "ARTWORK")
+        wTex:SetAllPoints()
+        wTex:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-Chat-Up")
+        wTex:SetVertexColor(0.92, 0.92, 0.92)
+        whisper.tex = wTex
+        whisper:SetScript("OnClick", function(self)
+            local parent = self:GetParent()
+            if not parent or not parent.userName or parent.isSelf then
+                return
+            end
+            ns.Hub.StartWhisper(parent.userName, parent.userClass)
+        end)
+        whisper:SetScript("OnEnter", function(self)
+            local parent = self:GetParent()
+            if parent then
+                setWhoRowHot(parent, true)
+            end
+            if self.tex then
+                self.tex:SetVertexColor(1, 1, 1)
+            end
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:ClearLines()
+            GameTooltip:AddLine(ns.L("Whisper"), 1, 0.82, 0.2)
+            GameTooltip:AddLine(ns.L("Open a Whisperwell chat with this player."), 0.82, 0.82, 0.86, true)
+            GameTooltip:SetFrameStrata("TOOLTIP")
+            GameTooltip:Show()
+        end)
+        whisper:SetScript("OnLeave", function(self)
+            local parent = self:GetParent()
+            if parent and not parent:IsMouseOver() then
+                setWhoRowHot(parent, false)
+            end
+            if self.tex then
+                self.tex:SetVertexColor(0.92, 0.92, 0.92)
+            end
+            GameTooltip:Hide()
+        end)
+        row.whisper = whisper
         row.name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        row.name:SetPoint("LEFT", row, "LEFT", 0, 0)
-        row.name:SetWidth(220)
+        row.name:SetPoint("LEFT", whisper, "RIGHT", 4, 0)
+        row.name:SetWidth(198)
         row.name:SetJustifyH("LEFT")
         row.class = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
         row.class:SetPoint("LEFT", row.name, "RIGHT", 8, 0)
@@ -1815,6 +2242,17 @@ local function renderWhoWindow()
         ns.TrackFont(row.class, "message")
         ns.TrackFont(row.zone, "message")
         ns.TrackFont(row.ver, "message")
+        row:SetScript("OnEnter", function(self)
+            setWhoRowHot(self, true)
+            showWhoRowTip(self)
+        end)
+        row:SetScript("OnLeave", function(self)
+            if self.whisper and self.whisper:IsMouseOver() then
+                return
+            end
+            setWhoRowHot(self, false)
+            GameTooltip:Hide()
+        end)
         row:SetScript("OnClick", function(self, button)
             if not self.userName then return end
             if button == "RightButton" and ns.Discovery and ns.Discovery.Hide then
@@ -1822,11 +2260,10 @@ local function renderWhoWindow()
                 renderWhoWindow()
                 return
             end
-            if ns.Hub and ns.Hub.StartWhisper then
-                ns.Hub.StartWhisper(self.userName)
-            elseif ChatFrame_SendTell then
-                ChatFrame_SendTell(self.userName)
+            if self.isSelf then
+                return
             end
+            ns.Hub.StartWhisper(self.userName, self.userClass)
         end)
         whoRows[#whoRows + 1] = row
     end
@@ -1839,14 +2276,23 @@ local function renderWhoWindow()
             row:Hide()
         else
             row.userName = u.name
+            row.userClass = u.class
+            row.whoData = u
+            row.isSelf = u.source == "self"
             row:ClearAllPoints()
             row:SetPoint("TOPLEFT", whoFrame.child, "TOPLEFT", 0, -((i - 1) * rowH))
             row:SetPoint("TOPRIGHT", whoFrame.child, "TOPRIGHT", 0, -((i - 1) * rowH))
-            local nameText = u.name or ""
-            if u.source == "self" then
+            -- Forever stores First-Last; show First Last like the rest of the UI.
+            local nameText = (ns.RealName and ns.RealName({ name = u.name })) or (u.name or "")
+            if row.isSelf then
                 nameText = ns.Lf("%s (You)", nameText)
             end
+            row.displayName = nameText
             row.name:SetText(nameText)
+            if row.whisper then
+                row.whisper:SetShown(not row.isSelf)
+            end
+            setWhoRowHot(row, false)
             if u.class and u.class ~= "" then
                 local cr, cg, cb = ns.ClassColor(u.class)
                 row.class:SetText(classLabel(u.class))
@@ -1863,6 +2309,7 @@ local function renderWhoWindow()
         end
     end
     whoFrame.child:SetHeight(math.max(1, #data * rowH + 2))
+    layoutWhoColumns(whoFrame)
 end
 
 function ns.Hub.CloseWho()
@@ -1877,14 +2324,30 @@ function ns.Hub.CloseWho()
 end
 
 local whoCombatWatch
+local whoReopenPending = false
 local function ensureWhoCombatWatch()
     if whoCombatWatch then
         return
     end
     whoCombatWatch = CreateFrame("Frame")
     whoCombatWatch:RegisterEvent("PLAYER_REGEN_DISABLED")
-    whoCombatWatch:SetScript("OnEvent", function()
-        ns.Hub.CloseWho()
+    whoCombatWatch:RegisterEvent("PLAYER_REGEN_ENABLED")
+    whoCombatWatch:SetScript("OnEvent", function(_, event)
+        if event == "PLAYER_REGEN_DISABLED" then
+            if whoFrame and whoFrame:IsShown() then
+                whoReopenPending = ns.Setting("whoReopenAfterCombat") ~= false
+                ns.Hub.CloseWho()
+            else
+                whoReopenPending = false
+            end
+        elseif event == "PLAYER_REGEN_ENABLED" then
+            if whoReopenPending then
+                whoReopenPending = false
+                if ns.Setting("whoReopenAfterCombat") ~= false then
+                    ns.Hub.OpenWho()
+                end
+            end
+        end
     end)
 end
 
@@ -1893,21 +2356,10 @@ function ns.Hub.OpenWho()
         return
     end
     ensureWhoCombatWatch()
-    -- Refresh only on the WhisperwellDiscovery channel. Never whisper-query
-    -- contact lists here: offline names spam "No player named ..." in chat.
-    if ns.Discovery and ns.Discovery.IsEnabled and ns.Discovery.IsEnabled() then
-        if ns.Discovery.EnsureChannel then
-            ns.Discovery.EnsureChannel()
-        end
-        if ns.Discovery.Announce then
-            ns.Discovery.Announce(true)
-        end
-        if ns.Discovery.QueryChannel then
-            ns.Discovery.QueryChannel()
-        end
-    end
     local win = ensureWhoWindow()
-    renderWhoWindow()
+    -- Refresh only on WhisperwellDiscovery (shared rate limit with the Refresh button).
+    -- Never whisper-query contact lists: offline names spam "No player named ..." in chat.
+    refreshWhoList(false)
     if not win:IsShown() then
         restoreCenter(win, 0, 30)
     end

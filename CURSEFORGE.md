@@ -6,8 +6,15 @@
 
 Whisperwell keeps your whispers beside EllesmereUI chat, instead of leaving them in the default whisper popups. A side strip shows your recent conversations, and a whisper window holds the whole thread.
 
-> **Version 1.4.1 — Hotfix**
-> Optional message colors, discovery/Who reliability, Reply only on peer lines, and Who combat safety. Peer Link and **Whisperwell-only group chats** (with offline relay sync) are still in beta. We still need testers — if you run into anything or have ideas, please grab `/ww debug` and share feedback on [GitHub Issues](https://github.com/Co2Noss/Whisperwell/issues) or [Discord](https://discord.gg/wyGwzUSb6k)!
+> **Version 1.4.2 — GamePad, Who Upgrades & Polish**
+> Native GamePad support for WoW Forever & Retail (with ConsolePort support), Who & Discovery upgrades, and performance/static cleanup. Peer Link and **Whisperwell-only group chats** (with offline relay sync) are still in beta. We still need testers — if you run into anything or have ideas, please grab `/ww debug` and share feedback on [GitHub Issues](https://github.com/Co2Noss/Whisperwell/issues) or [Discord](https://discord.gg/wyGwzUSb6k)!
+
+> **Privacy is yours to set.** Open **Settings → Privacy** (`/ww options`) to control typing indicators, read receipts, style sharing, nudges, User Discovery (`/ww who`), stranger Requests, and blocks. Discovery is for meeting other Whisperwell players — not for spam.
+
+## What's new in 1.4.2
+- **GamePad Integration (WoW Forever & Retail):** Native `C_GamePad` support (combat-safe, auto-yields in combat) plus optional **ConsolePort** UI cursor support.
+- **Who & Discovery upgrades:** Forever `First Last` names, rate-limited Refresh icon, per-row whisper buttons, resize grip, hover tooltips, and stable localized zone IDs.
+- **Performance & Fixes:** Idle-gated Who/Side ticks and unlock-mode preview fix.
 
 ## What's new in 1.4.1
 
@@ -25,6 +32,19 @@ Whisperwell keeps your whispers beside EllesmereUI chat, instead of leaving them
 - **Stranger Requests:** optional Requests inbox (off by default) for non-friends / non-guild / untrusted senders, with Accept, Delete, and Block.
 - **Timed & permanent blocks:** 1 day, 1 week, or Forever, with auto-expiry and an unblock list under Privacy.
 - **Fixes:** emoji reactions sit on their own indented line; Peer Link capability flags keep 1.3.2 and 1.4+ clients interoperable.
+
+## Privacy
+
+Everything that shares presence or Peer Link signals lives under **Settings → Privacy** (`/ww options`):
+
+- **Typing indicator & read receipts** — send or withhold “is typing…” and Seen.
+- **Share personal style & mood** — font, color, and mood tag with linked peers.
+- **Allow nudges** — rate-limited attention chime from linked peers.
+- **User Discovery** — join WhisperwellDiscovery so others can find you with `/ww who` (on by default; turn off anytime). Who is for meeting players and trying Peer Link, not for spam.
+- **Stranger Requests** — optional inbox for non-friends / non-guild / untrusted whispers (off by default).
+- **Blocks** — mute someone for 1 day, 1 week, or Forever, with an unblock list in the same tab.
+
+Per-contact Mute, Nickname, and online/zone alerts are on the contact menu.
 
 ## Requirements
 
@@ -67,8 +87,9 @@ Auto follows your chat. You can also pick a fixed look: Blizzard, ElvUI, Ellesme
 
 ## Features
 
-- **Whisperwell Peer Link:** when both players use Whisperwell, conversations automatically unlock a Sunwell badge, shared room themes, live typing indicators, read receipts, clickable inline emoji reactions, 40px emoji stamps (Shift-click an emoji), personal whisper font/color/mood, and a rate-limited nudge. Privacy controls live under the Privacy settings tab.
-- **Presence, discovery, reply/quote & privacy:** status dots and zone, `/ww who` discovery, Reply/Quote on Peer Link peer lines, stranger requests, and timed or permanent blocks.
+- **Whisperwell Peer Link:** when both players use Whisperwell, conversations automatically unlock a Sunwell badge, shared room themes, live typing indicators, read receipts, clickable inline emoji reactions, 40px emoji stamps (Shift-click an emoji), personal whisper font/color/mood, and a rate-limited nudge. Every signal can be turned off under **Privacy**.
+- **Privacy tab:** typing, Seen, style sharing, nudges, User Discovery, stranger Requests, and timed or permanent blocks — all in **Settings → Privacy**.
+- **Presence, discovery, reply/quote:** status dots and zone, `/ww who` discovery, Reply/Quote on Peer Link peer lines.
 - **Optional message colors:** incoming and outgoing body colors in Appearance, with the settings preview matching.
 - **Clickable links & trusted contacts:** URLs in whispers open a copyable link dialog. Links from strangers are amber with a safety warning; friends and saved trusted contacts are blue with no warning.
 - **History browser & export:** `/ww history` (or the History button in Behavior settings) lets you search saved conversations across characters and export them as plain text, Markdown, JSON, or CSV.
@@ -99,6 +120,7 @@ When two Whisperwell users whisper each other, the conversation links automatica
 - **Inline emoji reactions** via `[+]` and **40px emoji stamps** via Shift-click in the emoji picker
 - **Personal style** (font, color, mood tag) and a **Nudge** action in the conversation menu
 - **Whisperwell-only group chats:** start one from a linked peer's menu or with `/ww group <name>`. Invites prompt to accept or decline, and online members relay messages so offline friends catch up when they log in (7 days / 200 messages per room).
+- **Privacy:** turn any of the above off in **Settings → Privacy** (`/ww options`).
 
 ## Commands
 

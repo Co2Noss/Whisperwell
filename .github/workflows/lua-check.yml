@@ -1,0 +1,31 @@
+name: Lua Check
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "Whisperwell/**"
+      - ".luarc.json"
+      - ".github/workflows/lua-check.yml"
+  pull_request:
+    paths:
+      - "Whisperwell/**"
+      - ".luarc.json"
+
+jobs:
+  luals:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Lua Language Server
+        run: |
+          LUALS_VER="3.13.5"
+          curl -sSL "https://github.com/LuaLS/lua-language-server/releases/download/${LUALS_VER}/lua-language-server-${LUALS_VER}-linux-x64.tar.gz" -o luals.tar.gz
+          mkdir -p "$HOME/.luals"
+          tar -xzf luals.tar.gz -C "$HOME/.luals"
+          echo "$HOME/.luals/bin" >> "$GITHUB_PATH"
+
+      - name: Run LuaLS static check
+        run: |
+          lua-language-server --check=Whisperwell --configpath=.luarc.json --checklevel=Warning

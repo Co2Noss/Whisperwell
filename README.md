@@ -6,9 +6,11 @@
 
 <p align="center"><strong>Whispers, next to the chat.</strong></p>
 
-<p align="center">Version 1.4.1</p>
+<p align="center">Version 1.4.2</p>
 
-> **v1.4.1 — Hotfix.** Optional message colors, discovery/Who reliability, Reply only on peer lines, and Who combat safety. **Peer Link** and **Whisperwell-only group chats** are still in beta. If you and a friend try them out, feedback is appreciated: use `/ww debug` and open a [GitHub issue](https://github.com/Co2Noss/Whisperwell/issues) or join our [Discord](https://discord.gg/wyGwzUSb6k)!
+> **v1.4.2 — GamePad, Who Upgrades & Polish.** Native GamePad support for WoW Forever & Retail (with ConsolePort support), Who & Discovery upgrades, and performance/static cleanup. **Peer Link** and **Whisperwell-only group chats** are still in beta. If you and a friend try them out, feedback is appreciated: use `/ww debug` and open a [GitHub issue](https://github.com/Co2Noss/Whisperwell/issues) or join our [Discord](https://discord.gg/wyGwzUSb6k)!
+
+> **Privacy is yours to set.** Open **Settings → Privacy** (`/ww options`) to control typing indicators, read receipts, style sharing, nudges, User Discovery (`/ww who`), stranger Requests, and blocks. Discovery is for meeting other Whisperwell players — not for spam.
 
 <p align="center">
   A side strip and a whisper window for EllesmereUI on retail World of Warcraft and WoW Forever.<br>
@@ -18,9 +20,14 @@
 <p align="center">
   <a href="https://github.com/Co2Noss/Whisperwell"><img src="https://img.shields.io/github/stars/Co2Noss/Whisperwell?style=for-the-badge&label=GitHub%20Stars%20%E2%AD%90&logo=github&color=yellow" alt="GitHub Stars"></a>
   <a href="https://www.curseforge.com/wow/addons/whisperwell"><img src="https://cf.way2muchnoise.eu/full_1840958_Downloads.svg?badge_style=for_the_badge" alt="CurseForge Downloads"></a>
-  <a href="https://github.com/Co2Noss/Whisperwell/releases"><img src="https://img.shields.io/badge/version-1.4.1-0cd29f?style=for-the-badge" alt="Version 1.4.1"></a>
+  <a href="https://github.com/Co2Noss/Whisperwell/releases"><img src="https://img.shields.io/badge/version-1.4.2-0cd29f?style=for-the-badge" alt="Version 1.4.2"></a>
   <a href="https://discord.gg/wyGwzUSb6k"><img src="https://img.shields.io/badge/Discord-Join%20Server-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Join Discord"></a>
 </p>
+
+## What's new in 1.4.2
+- **GamePad Integration (WoW Forever & Retail):** Native `C_GamePad` support with combat-safe capture (automatically yields on entering combat) and optional **ConsolePort** UI cursor registration. D-pad/bumpers cycle conversations, A focuses reply, B closes windows, X opens Quick Replies, Y opens Who, and triggers scroll logs.
+- **Who & Discovery upgrades:** Forever names display as `First Last`, rate-limited Refresh icon, per-row whisper buttons, resize grip, Peer Link footnote, hover tooltips with version provenance, and stable map/area zone IDs localized per client.
+- **Performance & Static Cleanup:** Idle-gated Who cooldown ticks and Side strip refresh ticker, unlock-mode preview fix, and `.luarc.json` + LuaLS (`vscode-wow-api`) static checks.
 
 ## What's new in 1.4.1
 
@@ -38,6 +45,19 @@
 - **Stranger Requests:** optional Requests inbox (off by default) for non-friends / non-guild / untrusted senders, with Accept, Delete, and Block.
 - **Timed & permanent blocks:** 1 day, 1 week, or Forever, with auto-expiry and an unblock list under Privacy.
 - **Fixes:** emoji reactions sit on their own indented line; Peer Link capability flags keep 1.3.2 and 1.4+ clients interoperable.
+
+## Privacy
+
+Everything that shares presence or Peer Link signals lives under **Settings → Privacy** (`/ww options`):
+
+- **Typing indicator & read receipts** — send or withhold “is typing…” and Seen.
+- **Share personal style & mood** — font, color, and mood tag with linked peers.
+- **Allow nudges** — rate-limited attention chime from linked peers.
+- **User Discovery** — join WhisperwellDiscovery so others can find you with `/ww who` (on by default; turn off anytime). Who is for meeting players and trying Peer Link, not for spam.
+- **Stranger Requests** — optional inbox for non-friends / non-guild / untrusted whispers (off by default).
+- **Blocks** — mute someone for 1 day, 1 week, or Forever, with an unblock list in the same tab.
+
+Per-contact Mute, Nickname, and online/zone alerts are on the contact menu.
 
 ## Download
 
@@ -101,7 +121,7 @@ When both players use Whisperwell, conversations link automatically over the `WH
 - **Inline emoji reactions** via `[+]` and **40px emoji stamps** via Shift-click in the emoji picker
 - **Personal style** (font, color, mood tag) and a **Nudge** action in the conversation menu
 - **Whisperwell-only group chats:** start one from a linked peer's menu or with `/ww group <name>`. Invites ask you to accept or decline, and online members relay messages so offline friends catch up when they log in (kept for 7 days, up to 200 messages per room).
-- Every peer privacy control can be toggled in the Privacy settings tab.
+- **Privacy:** every peer signal above can be turned off in **Settings → Privacy**. See [Privacy](#privacy).
 
 ![Whisperwell Peer Link](screenshots/peer-link.png)
 

@@ -119,6 +119,81 @@ local function myZoneName()
     return nil
 end
 
+-- Stable zone token for the wire. Prefer a numeric map/area id ("#85") so each
+-- client can localize. Localized GetRealZoneText strings break ASCII-only payloads
+-- (accents) and show the sender's language to everyone else.
+local function myZoneId()
+    if C_Map and type(C_Map.GetBestMapForUnit) == "function" then
+        local ok, id = pcall(C_Map.GetBestMapForUnit, "player")
+        if ok and type(id) == "number" and id > 0 then
+            return id
+        end
+    end
+    return nil
+end
+
+local function zoneNameForId(id)
+    if type(id) ~= "number" or id <= 0 then
+        return nil
+    end
+    local forever = ns.IsForever and ns.IsForever()
+    if forever and C_Map and type(C_Map.GetAreaInfo) == "function" then
+        local ok, name = pcall(C_Map.GetAreaInfo, id)
+        if ok and type(name) == "string" and name ~= "" then
+            return name
+        end
+    end
+    if C_Map and type(C_Map.GetMapInfo) == "function" then
+        local ok, info = pcall(C_Map.GetMapInfo, id)
+        if ok and type(info) == "table" and type(info.name) == "string" and info.name ~= "" then
+            return info.name
+        end
+    end
+    if C_Map and type(C_Map.GetAreaInfo) == "function" then
+        local ok, name = pcall(C_Map.GetAreaInfo, id)
+        if ok and type(name) == "string" and name ~= "" then
+            return name
+        end
+    end
+    if type(GetRealZoneText) == "function" then
+        local ok, name = pcall(GetRealZoneText, id)
+        if ok and type(name) == "string" and name ~= "" then
+            return name
+        end
+    end
+    return nil
+end
+
+local function parseZoneField(zoneField)
+    if type(zoneField) ~= "string" or zoneField == "" then
+        return nil, nil
+    end
+    local idText = string.match(zoneField, "^#(%d+)$")
+    if idText then
+        local id = tonumber(idText)
+        local name = zoneNameForId(id)
+        if name then
+            return name, id
+        end
+        return "#" .. tostring(id), id
+    end
+    -- Legacy 1.4.1 and earlier: localized zone text from the sender's client.
+    return zoneField, nil
+end
+
+function ns.Discovery.ResolveZone(zoneField)
+    local name = parseZoneField(zoneField)
+    return name
+end
+
+local function myZoneWire()
+    local id = myZoneId()
+    if id then
+        return "#" .. tostring(id)
+    end
+    return ""
+end
+
 local function myPlayerName()
     local name, realm
     if type(UnitFullName) == "function" then
@@ -300,7 +375,7 @@ function ns.Discovery.EncodeAnnounce()
     if not me then
         return nil
     end
-    return encode("HI", me, myVersion(), ns.Discovery.ShareMode(), myClassToken(), myZoneName())
+    return encode("HI", me, myVersion(), ns.Discovery.ShareMode(), myClassToken(), myZoneWire())
 end
 
 function ns.Discovery.EncodeQuery()
@@ -316,7 +391,7 @@ function ns.Discovery.EncodeReply()
     if not me then
         return nil
     end
-    return encode("R", me, myVersion(), ns.Discovery.ShareMode(), myClassToken(), myZoneName())
+    return encode("R", me, myVersion(), ns.Discovery.ShareMode(), myClassToken(), myZoneWire())
 end
 
 function ns.Discovery.Self()
@@ -324,12 +399,15 @@ function ns.Discovery.Self()
     if not me then
         return nil
     end
+    local zoneId = myZoneId()
+    local zone = myZoneName() or zoneNameForId(zoneId)
     return {
         name = me,
         version = myVersion(),
         share = ns.Discovery.ShareMode(),
         class = myClassToken(),
-        zone = myZoneName(),
+        zone = zone,
+        zoneId = zoneId,
         source = "self",
         lastSeen = nowEpoch(),
     }
@@ -518,7 +596,7 @@ function ns.Discovery.Prune(now)
     return removed
 end
 
-local function storeUser(nameRealm, version, shareMode, source, now, classToken, zoneName)
+local function storeUser(nameRealm, version, shareMode, source, now, classToken, zoneField, kind)
     local key = normalizeKey(nameRealm)
     if not key then
         return false
@@ -545,14 +623,17 @@ local function storeUser(nameRealm, version, shareMode, source, now, classToken,
         end
     end
 
+    local zoneName, zoneId = parseZoneField(zoneField)
     users[key] = {
         name = nameRealm,
         version = version,
         share = shareMode,
         class = classToken,
         zone = zoneName,
+        zoneId = zoneId,
         lastSeen = ts,
         source = source or "channel",
+        kind = (kind == "HI" or kind == "R" or kind == "peer") and kind or nil,
     }
     if ns.Fire then
         ns.Fire("discovery")
@@ -714,7 +795,7 @@ function ns.Discovery.NotePeer(nameRealm, version, classToken, zoneName)
         return false
     end
     local ver = cleanField(version, MAX_VERSION) or "?"
-    return storeUser(nameRealm, ver, "everyone", "peer", nil, cleanField(classToken, MAX_CLASS), cleanField(zoneName, MAX_ZONE))
+    return storeUser(nameRealm, ver, "everyone", "peer", nil, cleanField(classToken, MAX_CLASS), cleanField(zoneName, MAX_ZONE), "peer")
 end
 
 function ns.Discovery.OnMessage(channel, sender, payload, bnGameId)
@@ -740,7 +821,7 @@ function ns.Discovery.OnMessage(channel, sender, payload, bnGameId)
     end
     if kind == "HI" or kind == "R" then
         local src = sourceForChannel(channel, sender or nameRealm, bnGameId)
-        storeUser(nameRealm, version, shareMode, src, nil, classToken, zoneName)
+        storeUser(nameRealm, version, shareMode, src, nil, classToken, zoneName, kind)
         return true
     elseif kind == "Q" then
         local mode = ns.Discovery.ShareMode()

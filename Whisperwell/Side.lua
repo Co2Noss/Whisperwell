@@ -634,6 +634,12 @@ end
 
 function ns.Side.Refresh()
     if not row then return end
+    if preview and preview.wwUnlockSample and not unlockActive() then
+        preview.wwUnlockSample = nil
+        if not preview.timer then
+            preview:Hide()
+        end
+    end
     local list = ns.List()
     local maxTiles = ns.Setting("maxTiles") or 6
     if maxTiles < 1 then maxTiles = 1 end
@@ -886,13 +892,18 @@ local function showPreview(c, text)
         body = string.sub(body, 1, 77) .. "..."
     end
     body = ns.Emote(body)
+    preview.wwUnlockSample = nil
     preview.text:SetText(ns.DisplayName(c) .. ": " .. body)
     preview:Show()
     if preview.timer then
         preview.timer:Cancel()
+        preview.timer = nil
     end
     preview.timer = C_Timer.NewTimer(6, function()
-        preview:Hide()
+        preview.timer = nil
+        if not unlockActive() then
+            preview:Hide()
+        end
     end)
 end
 
@@ -1146,11 +1157,17 @@ function ns.Side.Init()
         end)
     end
 
+    local lastTickAwake = false
     C_Timer.NewTicker(0.25, function()
-        if hovering() then
+        local isHover = hovering()
+        if isHover then
             awakeUntil = GetTime() + AWAKE
         end
-        ns.Side.Refresh()
+        local isAwake = GetTime() < awakeUntil
+        if isHover or isAwake or lastTickAwake then
+            lastTickAwake = isAwake
+            ns.Side.Refresh()
+        end
     end)
 
     ns.OnChange(function(key, what)
@@ -1258,13 +1275,21 @@ function ns.Side.Init()
                         if active then
                             awakeUntil = GetTime() + 3600
                             if preview and ns.Setting("preview") then
+                                if preview.timer then
+                                    preview.timer:Cancel()
+                                    preview.timer = nil
+                                end
+                                preview.wwUnlockSample = true
                                 preview.text:SetText("Whisperwell: " .. ns.L("Preview new whispers"))
                                 preview:Show()
                             end
                         else
                             awakeUntil = GetTime() + AWAKE
-                            if preview and not preview.timer then
-                                preview:Hide()
+                            if preview then
+                                preview.wwUnlockSample = nil
+                                if not preview.timer then
+                                    preview:Hide()
+                                end
                             end
                         end
                         ns.Side.Refresh()

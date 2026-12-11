@@ -58,6 +58,7 @@ ns.DEFAULTS = {
     requestsOn = false,
     discoveryOn = true,
     discoverySharing = "everyone",
+    whoReopenAfterCombat = true,
 }
 
 ns.convos = {}
@@ -2031,6 +2032,26 @@ local function make(key, name, bn)
     return c
 end
 
+-- Open or create a character conversation from a Name-Realm / First-Last key.
+function ns.EnsureCharacter(name, classToken)
+    if type(name) ~= "string" or name == "" then
+        return nil
+    end
+    if string.sub(name, 1, 3) == "bn:" then
+        return nil
+    end
+    local key = ns.ToonKey(name)
+    if not key then
+        return nil
+    end
+    local c = make(key, key, nil)
+    c.closed = nil
+    if type(classToken) == "string" and classToken ~= "" then
+        c.class = classToken
+    end
+    return c
+end
+
 function ns.BumpRev(c)
     if c then
         c.msgRev = (c.msgRev or 0) + 1
@@ -2234,16 +2255,23 @@ function ns.Send(c, text)
         for i = 1, #parts do
             C_BattleNet.SendWhisper(c.bn, parts[i])
         end
-    elseif C_ChatInfo and type(C_ChatInfo.SendChatMessage) == "function" then
-        for i = 1, #parts do
-            C_ChatInfo.SendChatMessage(parts[i], "WHISPER", nil, c.name)
-        end
-    elseif type(SendChatMessage) == "function" then
-        for i = 1, #parts do
-            SendChatMessage(parts[i], "WHISPER", nil, c.name)
-        end
     else
-        return false
+        -- Forever whispers need "First Last"; stored keys stay "First-Last".
+        local target = (ns.FriendName and ns.FriendName(c)) or c.name
+        if type(target) ~= "string" or target == "" then
+            return false
+        end
+        if C_ChatInfo and type(C_ChatInfo.SendChatMessage) == "function" then
+            for i = 1, #parts do
+                C_ChatInfo.SendChatMessage(parts[i], "WHISPER", nil, target)
+            end
+        elseif type(SendChatMessage) == "function" then
+            for i = 1, #parts do
+                SendChatMessage(parts[i], "WHISPER", nil, target)
+            end
+        else
+            return false
+        end
     end
     if ns.Complete and ns.Complete.Learn then
         ns.Complete.Learn(text)
