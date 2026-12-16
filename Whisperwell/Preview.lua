@@ -141,7 +141,8 @@ function ns.SettingsPreviewChatLine(mine, who, body)
     else
         br, bg, bb = ns.BodyColor()
     end
-    return string.format("|cff%s%s|r |cff%s%s|r", ns.Hex(nr, ng, nb), who or "", ns.Hex(br, bg, bb), body or "")
+    local sep = (ns.NameSepText and ns.NameSepText()) or " "
+    return string.format("|cff%s%s|r%s|cff%s%s|r", ns.Hex(nr, ng, nb), who or "", sep, ns.Hex(br, bg, bb), body or "")
 end
 
 function ns.RefreshSettingsPreview(box, width)
@@ -292,7 +293,11 @@ function ns.RefreshSettingsPreview(box, width)
             row.name:SetTextColor(cr, cg, cb)
             row.sub:SetTextColor(muted[1], muted[2], muted[3])
             row.name:SetText(names[i])
-            row.sub:SetText(ns.Emote(subs[i]))
+            local sub = ns.Emote(subs[i])
+            if i == 2 and ns.NameJoin then
+                sub = ns.NameJoin(ns.L("You"), sub)
+            end
+            row.sub:SetText(sub)
             ns.ApplyClassIcon(row.icon, classes[i])
             row.bg:ClearAllPoints()
             row.icon:ClearAllPoints()

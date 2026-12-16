@@ -241,8 +241,9 @@ local function ensureOverflowBtn(parent)
                 for i = 1, #overflowList do
                     local c = overflowList[i]
                     local title = ns.DisplayName(c)
-                    if (c.unread or 0) > 0 then
-                        title = title .. " (" .. tostring(c.unread) .. ")"
+                    local unreadN = ns.ShownUnread and ns.ShownUnread(c) or (c.unread or 0)
+                    if unreadN > 0 then
+                        title = title .. " (" .. tostring(unreadN) .. ")"
                     end
                     root:CreateButton(title, function()
                         openFromTile(c)
@@ -441,7 +442,8 @@ function ns.StripClick()
 end
 
 function ns.Side.Showing(key)
-    return cardOpen and cardKey == key
+    local view = ns.ViewKey and ns.ViewKey(key) or key
+    return cardOpen and (cardKey == key or cardKey == view)
 end
 
 function ns.Side.IsOpen()
@@ -648,7 +650,8 @@ function ns.Side.Refresh()
     local shown = {}
     for i = 1, #list do
         local c = list[i]
-        if #shown < maxTiles and (awake or (c.unread or 0) > 0) then
+        local unreadN = ns.ShownUnread and ns.ShownUnread(c) or (c.unread or 0)
+        if #shown < maxTiles and (awake or unreadN > 0) then
             shown[#shown + 1] = c
         end
     end
@@ -693,7 +696,7 @@ function ns.Side.Refresh()
                 edge = { r, g, b, 0.9 }
             end
             ns.PaintRounded(button, { r * 0.22, g * 0.22, b * 0.22, 0.95 }, edge)
-            button.wwKeepVisible = (c.unread or 0) > 0
+            button.wwKeepVisible = (ns.ShownUnread and ns.ShownUnread(c) or (c.unread or 0)) > 0
             button:SetAlpha(1)
             if ns.ConvoIcon(button.icon, c) then
                 button.icon:SetSize(tile - 8, tile - 8)
@@ -703,8 +706,9 @@ function ns.Side.Refresh()
                 button.initials:SetText(ns.Initials(c))
                 button.initials:SetTextColor(r, g, b)
             end
-            if (c.unread or 0) > 0 then
-                button.badge:SetText(tostring(c.unread))
+            local unreadN = ns.ShownUnread and ns.ShownUnread(c) or (c.unread or 0)
+            if unreadN > 0 then
+                button.badge:SetText(tostring(unreadN))
                 if ns.Setting("look") == "class" then
                     button.badge:SetTextColor(r, g, b)
                 else
@@ -733,7 +737,8 @@ function ns.Side.Refresh()
         local hasUnread = false
         for i = plan.visible + 1, #shown do
             overflowList[#overflowList + 1] = shown[i]
-            if (shown[i].unread or 0) > 0 then
+            local unreadN = ns.ShownUnread and ns.ShownUnread(shown[i]) or (shown[i].unread or 0)
+            if unreadN > 0 then
                 hasUnread = true
             end
         end
@@ -786,10 +791,12 @@ function ns.Side.Refresh()
         end
         local prevUnread, nextUnread = false, false
         for i = 1, plan.start - 1 do
-            if (shown[i].unread or 0) > 0 then prevUnread = true break end
+            local unreadN = ns.ShownUnread and ns.ShownUnread(shown[i]) or (shown[i].unread or 0)
+            if unreadN > 0 then prevUnread = true break end
         end
         for i = plan.start + plan.visible, #shown do
-            if (shown[i].unread or 0) > 0 then nextUnread = true break end
+            local unreadN = ns.ShownUnread and ns.ShownUnread(shown[i]) or (shown[i].unread or 0)
+            if unreadN > 0 then nextUnread = true break end
         end
         local ar, ag, ab = ns.Accent()
         ns.PaintRounded(prevB, { 0.08, 0.09, 0.11, 0.9 }, prevUnread and { ar, ag, ab, 0.9 } or nil)
@@ -831,6 +838,7 @@ function ns.Side.Refresh()
 end
 
 function ns.Side.Open(key)
+    key = ns.OpenKey and ns.OpenKey(key) or key
     local c = ns.Get(key)
     if not c or not card then return end
     local was = cardOpen
@@ -893,7 +901,7 @@ local function showPreview(c, text)
     end
     body = ns.Emote(body, c and c.bn and true or false)
     preview.wwUnlockSample = nil
-    preview.text:SetText(ns.DisplayName(c) .. ": " .. body)
+    preview.text:SetText(ns.NameJoin(ns.DisplayName(c), body))
     preview:Show()
     if preview.timer then
         preview.timer:Cancel()
@@ -1173,8 +1181,10 @@ function ns.Side.Init()
     ns.OnChange(function(key, what)
         if what == "heard" then
             awakeUntil = GetTime() + AWAKE
-            local c = ns.Get(key)
-            local last = c and c.msgs[#c.msgs]
+            local src = ns.Get(key)
+            local viewKey = ns.ViewKey and ns.ViewKey(key) or key
+            local c = (viewKey and ns.Get(viewKey)) or src
+            local last = src and src.msgs[#src.msgs]
             if c and last and not last.me then
                 showPreview(c, last.text)
             end
@@ -1187,7 +1197,7 @@ function ns.Side.Init()
             else
                 ns.Side.Close()
             end
-        elseif thread and cardOpen and (key == cardKey or what == "settings") then
+        elseif thread and cardOpen and (key == cardKey or what == "settings" or (key and ns.ViewKey and ns.ViewKey(key) == cardKey)) then
             thread:Refresh(what == "heard" or what == "sent", what == "settings")
         end
         ns.Side.Refresh()

@@ -694,6 +694,11 @@ local function page(pageName, parent, y)
             { "Master", "SFX" },
             L("Master plays whisper alerts even when in-game sound effects are muted."))
         y = y - h
+        _, h = W:Toggle(parent, L("Combine Battle.net and character whispers"), y,
+            function() return ns.Setting("mergeWhispers") == true end,
+            function(v) set("mergeWhispers", v and true or false) end,
+            L("When a Battle.net friend also whispers from a character, show both in one thread. Replies go out on the channel of the last message. Turning this off shows the two threads again."))
+        y = y - h
         _, h = W:Toggle(parent, L("Auto-open on incoming whisper"), y,
             function() return ns.Setting("autoOpen") == true end,
             function(v) set("autoOpen", v and true or false) end,
@@ -991,6 +996,23 @@ local function page(pageName, parent, y)
                 outColorRow.RefreshSwatch()
             end
         end)
+        y = y - h
+        _, h = W:Dropdown(parent, L("Name separator"), y,
+            {
+                space = L("Space"),
+                colon = L("Colon"),
+                pipe = L("Pipe"),
+                dash = L("Dash"),
+                dot = L("Middle dot"),
+                angle = L("Angle bracket"),
+                chevron = L("Double chevron"),
+                tilde = L("Tilde"),
+                colon2 = L("Double colon"),
+            },
+            function() return (ns.NameSep and ns.NameSep()) or "space" end,
+            function(v) set("nameSep", v) end,
+            { "space", "colon", "pipe", "dash", "dot", "angle", "chevron", "tilde", "colon2" },
+            L("Character between the name and the message. Space keeps the current look."))
         y = y - h
         _, h = W:SectionHeader(parent, L("TYPE"), y)
         y = y - h

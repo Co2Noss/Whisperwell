@@ -2,8 +2,12 @@ package-as: Whisperwell
 enable-nolib-creation: no
 move-folders:
   Whisperwell/Whisperwell: Whisperwell
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
 ignore:
   - CURSEFORGE.md
   - README.md
+  - CHANGELOG.md
   - screenshots
   - site

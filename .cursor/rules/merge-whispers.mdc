@@ -1,0 +1,15 @@
+---
+description: Optional merge of Battle.net and character whisper threads
+globs: Whisperwell/{Core,Thread,Hub,Side,Options}.lua
+alwaysApply: false
+---
+
+# Combined friend whispers
+
+- `mergeWhispers` defaults off. Off keeps the character thread and the Battle.net thread separate.
+- On, map a Battle.net friend's current character with `C_BattleNet.GetFriendAccountInfo` and remember it in `WhisperwellDB.bnetChars`.
+- Storage stays split: character lines stay on the character convo, Battle.net lines stay on `bn:<id>`.
+- The list, strip, and open window show the Battle.net convo. `ns.ShownLines` paints both histories in time order.
+- Open, focus, and "is this thread showing" use `ns.ViewKey` / `ns.OpenKey` so a character whisper lands in the friend window.
+- A reply uses the channel of the last shown message. Character replies send to that character. Battle.net replies use `C_BattleNet.SendWhisper`.
+- Turning the toggle off shows the two stored threads again.

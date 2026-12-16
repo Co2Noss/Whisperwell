@@ -2,7 +2,7 @@ local addonName, ns = ...
 
 -- The version this build reports. A packaged build replaces the placeholder in
 -- the .toc. That stamp wins only when it is the same version or newer.
-ns.VERSION = "1.4.3"
+ns.VERSION = "1.4.4"
 
 local function versionParts(v)
     local major, minor, patch = string.match(tostring(v or ""), "(%d+)%.(%d+)%.(%d+)")
@@ -38,8 +38,27 @@ end
 -- versions are kept. The first entry is the version this build reports.
 ns.CHANGES = {
     {
-        version = "1.4.3",
+        version = "1.4.4",
         current = true,
+        tag = "Update",
+        features = {
+            {
+                title = "Name Separator",
+                desc = "Appearance can place a space, colon, pipe, dash, middle dot, angle bracket, double chevron, tilde, or double colon between the name and the message. Space stays the default. The settings preview, conversation list, tooltip, and new-whisper notice follow the choice.",
+                page = "Appearance",
+                focus = "Name separator",
+            },
+            {
+                title = "Combined Friend Whispers",
+                desc = "Chat & Alerts can show Battle.net whispers and character whispers from the same friend in one thread. The toggle starts off. Replies use the channel of the last message.",
+                page = "Chat & Alerts",
+                focus = "Combine Battle.net and character whispers",
+            },
+        },
+        fixes = {},
+    },
+    {
+        version = "1.4.3",
         tag = "Hotfix",
         features = {},
         fixes = {
@@ -263,25 +282,6 @@ ns.CHANGES = {
         fixes = {
             "Peer Link: room themes now render above the window skin with richer colors, vertical wash, header glow, 4-sided border, and input underline.",
             "Input: clicking and typing in the reply box works cleanly in both one window and separate windows when a room theme is active.",
-        },
-    },
-    {
-        version = "1.2",
-        tag = "Beta",
-        notes = {
-            "Early beta for user-to-user Peer Link and Whisperwell-only group chats. Testers and feedback are very much appreciated!",
-            "Peer Link: when two Whisperwell users talk, the conversation links up. You get a Sunwell badge, a shared room theme, live typing, read receipts, inline emoji reactions, 40px emoji stamps, a personal font, color and mood, and a nudge. Each part can be turned off in Behavior.",
-            "Group chats for Whisperwell users only. Start one from a linked peer's menu, or with /ww group <name>. An invite asks you to accept or decline.",
-            "Group messages reach people who were offline. Members pass messages along, and each member catches up when they log in. Messages are kept for 7 days, up to 200 per room.",
-            "Links in whispers are clickable and open a copy box. Links from strangers are amber with a warning. Trusted contacts skip the warning.",
-            "/ww history opens a browser that searches all your characters. Export a conversation as TXT, Markdown, JSON, or CSV.",
-            "The title bar shows the current version and uses icons with hover tooltips: Copy, Invite, Guild Invite, Who, Pin, Note, and Clear.",
-            "The strip starts above the chat tabs. The strip and the new-whisper notice can each be moved in unlock mode.",
-            "The mini card flies out beside the tiles without covering them. Sending from the mini card or an individual window stays in that window and does not leak into General chat.",
-            "Game AFK and DND notices for people you have a conversation with now show in Whisperwell instead of default chat, and messages you type no longer block your own away reply.",
-            "On WoW Forever, guild invites show a /ginvite line to copy, because the game blocks the invite call from addons.",
-            "/ww debug reports Peer Link state, groups, trusted contacts, and the notice positions.",
-            "Fixed: peer room themes apply cleanly without color errors, title bar buttons respond to hover and clicks, and the list no longer leaves a gap.",
         },
     },
 }

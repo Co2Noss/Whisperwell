@@ -6,10 +6,14 @@
 
 Whisperwell keeps your whispers beside EllesmereUI chat, instead of leaving them in the default whisper popups. A side strip shows your recent conversations, and a whisper window holds the whole thread.
 
-> **Version 1.4.3 — Battle.net link hotfix**
-> Item, quest, and other game links in Battle.net whispers stay clickable, and item links use the item's quality color. Peer Link and **Whisperwell-only group chats** (with offline relay sync) are still in beta. We still need testers — if you run into anything or have ideas, please grab `/ww debug` and share feedback on [GitHub Issues](https://github.com/Co2Noss/Whisperwell/issues) or [Discord](https://discord.gg/wyGwzUSb6k)!
+> **Version 1.4.4 — Name separator and combined friend whispers**
+> Appearance can set the mark between a speaker's name and the message. Chat & Alerts can optionally show Battle.net whispers and character whispers from the same friend in one thread. Peer Link and **Whisperwell-only group chats** (with offline relay sync) are still in beta. We still need testers — if you run into anything or have ideas, please grab `/ww debug` and share feedback on [GitHub Issues](https://github.com/Co2Noss/Whisperwell/issues) or [Discord](https://discord.gg/wyGwzUSb6k)!
 
 > **Privacy is yours to set.** Open **Settings → Privacy** (`/ww options`) to control typing indicators, read receipts, style sharing, nudges, User Discovery (`/ww who`), stranger Requests, and blocks. Discovery is for meeting other Whisperwell players — not for spam.
+
+## What's new in 1.4.4
+- **Name separator:** choose a space, colon, pipe, dash, middle dot, angle bracket, double chevron, tilde, or double colon between the name and the message. Space stays the default.
+- **Combined friend whispers:** optional toggle in Chat & Alerts. Battle.net whispers and character whispers from the same friend share one thread. Replies use the channel of the last message.
 
 ## What's new in 1.4.3
 - **Battle.net links:** item, quest, and other game links whispered through the Battle.net friends list stay clickable, and item links use the item's quality color.

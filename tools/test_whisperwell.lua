@@ -383,7 +383,30 @@ local report = ns.DebugReport()
 check("DebugReport includes addon and error", string.find(report, "Whisperwell", 1, true) ~= nil and string.find(report, "probe: ", 1, true) ~= nil)
 check("DebugReport includes peer link state", string.find(report, "Peer Link: on=", 1, true) ~= nil and string.find(report, "prefix=", 1, true) ~= nil)
 check("changelog puts the current version first", ns.CHANGES[1].version == ns.VERSION and ns.CHANGES[1].current == true)
-check("changelog keeps the last ten versions", #ns.CHANGES == 10 and ns.CHANGES[10].version == "1.2")
+do
+    local notesPath = root .. "/tools/release_notes.lua"
+    local chunk = assert(loadfile(notesPath))
+    chunk()
+    local notes = WhisperwellReleaseNotes(ns.CHANGES[1])
+    local entry = ns.CHANGES[1]
+    local ok = type(notes) == "string"
+        and string.find(notes, "Whisperwell " .. entry.version, 1, true) ~= nil
+        and string.find(notes, entry.tag, 1, true) ~= nil
+    local feats = entry.features or {}
+    for i = 1, #feats do
+        if string.find(notes, feats[i].title, 1, true) == nil or string.find(notes, feats[i].desc, 1, true) == nil then
+            ok = false
+        end
+    end
+    local fixes = entry.fixes or {}
+    for i = 1, #fixes do
+        if string.find(notes, fixes[i], 1, true) == nil then
+            ok = false
+        end
+    end
+    check("release notes use only the in-game changelog", ok and string.find(notes, "Merge remote-tracking", 1, true) == nil)
+end
+check("changelog keeps the last ten versions", #ns.CHANGES == 10 and ns.CHANGES[10].version == "1.2.1")
 check("version falls back to the build constant without a toc value", ns.Version() == ns.VERSION)
 local savedAddOns = C_AddOns
 C_AddOns = { GetAddOnMetadata = function() return "1.2.3" end }
@@ -443,6 +466,29 @@ local previewReset = ns.SettingsPreviewChatLine(false, "Friend", "On my way.")
 local bodyHex = ns.Hex(inR, inG, inB)
 check("settings preview reset uses theme body color",
     type(previewReset) == "string" and string.find(previewReset, "|cff" .. bodyHex, 1, true) ~= nil)
+check("default name separator is a space", ns.NameSep() == "space" and ns.NameJoin("You", "Hey") == "You Hey")
+check("default settings preview keeps the space", string.find(previewReset, "|r |cff", 1, true) ~= nil)
+local sepExpect = {
+    colon = "You: Hey",
+    pipe = "You | Hey",
+    dash = "You - Hey",
+    dot = "You \194\183 Hey",
+    angle = "You > Hey",
+    chevron = "You \194\187 Hey",
+    tilde = "You ~ Hey",
+    colon2 = "You :: Hey",
+}
+for id, want in pairs(sepExpect) do
+    ns.SetSetting("nameSep", id, true)
+    check(id .. " name separator joins the line", ns.NameJoin("You", "Hey") == want)
+end
+ns.SetSetting("nameSep", "colon", true)
+local previewColon = ns.SettingsPreviewChatLine(true, "You", "Hey")
+check("settings preview uses the name separator", string.find(previewColon, "|r: |cff", 1, true) ~= nil)
+ns.SetSetting("nameSep", "nope", true)
+check("unknown name separator falls back to space", ns.NameSep() == "space" and ns.NameJoin("You", "Hey") == "You Hey")
+ns.SetSetting("nameSep", "space", true)
+check("name join leaves a notice without a speaker alone", ns.NameJoin("", "Away") == "Away")
 chatTable().classColorChatter = nil
 
 locale = "deDE"
@@ -2326,6 +2372,106 @@ do
     _G.ConsolePort = prevCP
     ns.Hub.CloseTopWindow = prevClose
     ns.Hub.OpenWho = prevOpenWho
+end
+
+do
+    local prevNum = _G.BNGetNumFriends
+    local prevBN = _G.C_BattleNet
+    local prevSend = C_ChatInfo and C_ChatInfo.SendChatMessage
+    local charSent, bnSent = {}, {}
+    _G.BNGetNumFriends = function() return 1 end
+    _G.C_BattleNet = {
+        GetFriendAccountInfo = function(i)
+            if i == 1 then
+                return {
+                    bnetAccountID = 77,
+                    battleTag = "Merge#4242",
+                    gameAccountInfo = {
+                        characterName = "Mergepal",
+                        realmName = "Area52",
+                        gameAccountID = 707,
+                    },
+                }
+            end
+        end,
+        GetAccountInfoByID = function(id)
+            if id == 77 then
+                return { battleTag = "Merge#4242" }
+            end
+        end,
+        SendWhisper = function(id, text)
+            bnSent[#bnSent + 1] = { id = id, text = text }
+            return true
+        end,
+    }
+    C_ChatInfo = C_ChatInfo or {}
+    C_ChatInfo.SendChatMessage = function(text, _, _, target)
+        charSent[#charSent + 1] = { text = text, target = target }
+        return true
+    end
+
+    ns.SetSetting("mergeWhispers", false, true)
+    ns.Listen()
+    ns.OnChatEvent("CHAT_MSG_WHISPER", "from the character", "Mergepal-Area52")
+    ns.OnChatEvent("CHAT_MSG_BN_WHISPER", "from battle.net", "|Kq1|k", "", "", "", "", 0, 0, "", 0, 1, "", 77)
+    local split = 0
+    local listOff = ns.List()
+    for i = 1, #listOff do
+        if listOff[i].key == "Mergepal-Area52" or listOff[i].key == "bn:77" then
+            split = split + 1
+        end
+    end
+    check("merge off keeps character and Battle.net threads apart", split == 2)
+
+    ns.SetSetting("mergeWhispers", true, true)
+    local listOn = ns.List()
+    local merged, sawChar = nil, false
+    for i = 1, #listOn do
+        if listOn[i].key == "bn:77" then
+            merged = listOn[i]
+        end
+        if listOn[i].key == "Mergepal-Area52" then
+            sawChar = true
+        end
+    end
+    local lines = merged and ns.ShownLines(merged) or {}
+    local texts = {}
+    for i = 1, #lines do
+        texts[#texts + 1] = lines[i].line and lines[i].line.text
+    end
+    check("merge on shows one friend thread", merged ~= nil and sawChar == false)
+    check("merged thread keeps both whisper texts",
+        texts[1] == "from the character" and texts[2] == "from battle.net")
+
+    charSent, bnSent = {}, {}
+    ns.OnChatEvent("CHAT_MSG_WHISPER", "character again", "Mergepal-Area52")
+    check("reply after a character whisper uses the character channel",
+        ns.Send(merged, "reply on character") == true
+        and #charSent == 1 and charSent[1].target == "Mergepal-Area52"
+        and #bnSent == 0)
+
+    charSent, bnSent = {}, {}
+    ns.OnChatEvent("CHAT_MSG_BN_WHISPER", "battle.net again", "|Kq1|k", "", "", "", "", 0, 0, "", 0, 1, "", 77)
+    check("reply after a Battle.net whisper uses Battle.net",
+        ns.Send(ns.Get("bn:77"), "reply on bnet") == true
+        and #bnSent == 1 and bnSent[1].id == 77
+        and #charSent == 0)
+
+    ns.SetSetting("mergeWhispers", false, true)
+    local listBack = ns.List()
+    local back = 0
+    for i = 1, #listBack do
+        if listBack[i].key == "Mergepal-Area52" or listBack[i].key == "bn:77" then
+            back = back + 1
+        end
+    end
+    check("turning merge off shows the two threads again", back == 2)
+
+    _G.BNGetNumFriends = prevNum
+    _G.C_BattleNet = prevBN
+    if C_ChatInfo then
+        C_ChatInfo.SendChatMessage = prevSend
+    end
 end
 
 check("every translated call is in all ten catalogs", gaps == 0)

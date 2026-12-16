@@ -262,7 +262,13 @@ end
 
 -- True when conversation c has lines that Copy conversation can put on the clipboard.
 function ns.CanCopy(c)
-    return c ~= nil and not c.demo and type(c.msgs) == "table" and #c.msgs > 0
+    if not c or c.demo then
+        return false
+    end
+    if ns.ShownCount then
+        return ns.ShownCount(c) > 0
+    end
+    return type(c.msgs) == "table" and #c.msgs > 0
 end
 
 local function clock(stamp)
@@ -817,25 +823,29 @@ function ns.Thread.New(parent, underBar, bare)
         local c = thread.key and ns.Get(thread.key)
         local rawText = self:GetText() or ""
         local q = thread.pendingQuote
-        local linkedQuote = c and q and rawText ~= ""
-            and ns.Peer and ns.Peer.IsLinked and ns.Peer.IsLinked(c)
-        if linkedQuote and ns.Peer.HasCap and ns.Peer.HasCap(c, "Q") then
+        local peer = c and ns.PeerTarget and ns.PeerTarget(c) or c
+        local linkedQuote = peer and q and rawText ~= ""
+            and ns.Peer and ns.Peer.IsLinked and ns.Peer.IsLinked(peer)
+        if linkedQuote and ns.Peer.HasCap and ns.Peer.HasCap(peer, "Q") then
             -- Wire the quote over Peer Link; keep the whisper body as the reply only.
-            ns.Peer.SendQuote(c, q.seq, q.excerpt)
+            ns.Peer.SendQuote(peer, q.seq, q.excerpt)
         end
         if c and ns.Send(c, rawText) then
-            if linkedQuote and type(c.msgs) == "table" and #c.msgs > 0 then
-                local last = c.msgs[#c.msgs]
+            if linkedQuote then
+                local last, row = ns.ShownLast and ns.ShownLast(c)
+                if not last and type(c.msgs) == "table" then
+                    last = c.msgs[#c.msgs]
+                end
                 if last and last.me then
                     -- Always paint a quote block in Whisperwell for linked replies.
                     last.quote = { seq = q.seq, text = q.excerpt, name = q.name }
-                    ns.BumpRev(c)
+                    ns.BumpRev(row and row.owner or c)
                 end
             end
             thread.pendingQuote = nil
             quoteBar:Hide()
             if ns.Peer and ns.Peer.NotifyTyping then
-                ns.Peer.NotifyTyping(c, false)
+                ns.Peer.NotifyTyping(peer, false)
             end
             if ns.SetDraft then
                 ns.SetDraft(c.key, "")
@@ -866,8 +876,9 @@ function ns.Thread.New(parent, underBar, bare)
             ns.SetDraft(thread.key, txt)
         end
         local c = thread.key and ns.Get(thread.key)
-        if c and ns.Peer and ns.Peer.NotifyTyping then
-            ns.Peer.NotifyTyping(c, txt ~= "")
+        local peer = c and ns.PeerTarget and ns.PeerTarget(c) or c
+        if peer and ns.Peer and ns.Peer.NotifyTyping then
+            ns.Peer.NotifyTyping(peer, txt ~= "")
         end
     end)
     input.wwSaveDraft = function(self)
@@ -1056,8 +1067,9 @@ function ns.Thread.New(parent, underBar, bare)
         face:SetTexture("Interface\\AddOns\\Whisperwell\\Media\\Emoji\\" .. file .. ".tga")
         pick:SetScript("OnClick", function()
             local c = thread.key and ns.Get(thread.key)
-            if type(IsShiftKeyDown) == "function" and IsShiftKeyDown() and c and ns.Peer and ns.Peer.IsLinked(c) then
-                ns.Peer.SendStamp(c, file)
+            local peer = c and ns.PeerTarget and ns.PeerTarget(c) or c
+            if type(IsShiftKeyDown) == "function" and IsShiftKeyDown() and peer and ns.Peer and ns.Peer.IsLinked(peer) then
+                ns.Peer.SendStamp(peer, file)
                 dismissEmoji()
                 return
             end
@@ -1164,8 +1176,9 @@ function ns.Thread.New(parent, underBar, bare)
         rtex:SetTexture("Interface\\AddOns\\Whisperwell\\Media\\Emoji\\" .. emojiKey .. ".tga")
         rb:SetScript("OnClick", function()
             local c = thread.key and ns.Get(thread.key)
-            if c and reactSeq and ns.Peer and ns.Peer.ToggleReaction then
-                ns.Peer.ToggleReaction(c, reactSeq, emojiKey)
+            local owner = c and ns.OwnerOfSeq and ns.OwnerOfSeq(c, reactSeq) or c
+            if owner and reactSeq and ns.Peer and ns.Peer.ToggleReaction then
+                ns.Peer.ToggleReaction(owner, reactSeq, emojiKey)
             end
             reactPop:Hide()
         end)
@@ -1217,11 +1230,12 @@ function ns.Thread.New(parent, underBar, bare)
         if type(link) == "string" and string.sub(link, 1, 18) == "whisperwell:quote:" then
             local seq = tonumber(string.sub(link, 19))
             local c = thread.key and ns.Get(thread.key)
-            if seq and c and ns.Peer and ns.Peer.IsLinked and ns.Peer.IsLinked(c) and type(c.msgs) == "table" then
-                for i = #c.msgs, 1, -1 do
-                    local m = c.msgs[i]
+            local owner = c and ns.OwnerOfSeq and ns.OwnerOfSeq(c, seq) or c
+            if seq and owner and ns.Peer and ns.Peer.IsLinked and ns.Peer.IsLinked(owner) and type(owner.msgs) == "table" then
+                for i = #owner.msgs, 1, -1 do
+                    local m = owner.msgs[i]
                     if m and m.seq == seq and not m.me and not m.hist and not m.notice then
-                        local who = m.from or ns.DisplayName(c)
+                        local who = m.from or ns.DisplayName(owner)
                         local ex = tostring(m.text or "")
                         ex = string.gsub(ex, "[|\r\n]", " ")
                         ex = string.match(ex, "^%s*(.-)%s*$") or ""
@@ -1321,11 +1335,12 @@ function ns.Thread.New(parent, underBar, bare)
             self.statusRight:Hide()
             return
         end
+        local peer = ns.PeerTarget and ns.PeerTarget(c) or c
         if linked == nil then
-            linked = ns.Peer and ns.Peer.IsLinked(c) and true or false
+            linked = ns.Peer and ns.Peer.IsLinked(peer) and true or false
         end
         if linked and peerInfo == nil then
-            peerInfo = ns.Peer.Info(c)
+            peerInfo = ns.Peer.Info(peer)
         end
         if not linked and (self.pendingQuote or (self.quoteBar and self.quoteBar:IsShown())) then
             self.pendingQuote = nil
@@ -1347,7 +1362,7 @@ function ns.Thread.New(parent, underBar, bare)
             self.statusLeft:SetPoint("BOTTOMRIGHT", self.input, "TOPRIGHT", -70, 3 + quoteH)
             self.statusRight:ClearAllPoints()
             self.statusRight:SetPoint("BOTTOMRIGHT", self.input, "TOPRIGHT", -2, 3 + quoteH)
-            local typing = ns.Peer.IsTyping(c)
+            local typing = ns.Peer.IsTyping(peer)
             if typing then
                 self.statusLeft:SetText(ns.Lf("%1$s is typing...", ns.DisplayName(c)))
             else
@@ -1456,8 +1471,9 @@ function ns.Thread.New(parent, underBar, bare)
         if self.quickBtn then self.quickBtn:SetShown(ns.Setting("quickRepliesOn") ~= false) end
         self.emojiBtn:Show()
         self.empty:Hide()
-        local linked = ns.Peer and ns.Peer.IsLinked(c) and true or false
-        local peerInfo = linked and ns.Peer.Info(c) or nil
+        local peer = ns.PeerTarget and ns.PeerTarget(c) or c
+        local linked = ns.Peer and ns.Peer.IsLinked(peer) and true or false
+        local peerInfo = linked and ns.Peer.Info(peer) or nil
         local tr, tg, tb
         if ns.Peer and ns.Peer.ThemeColor then
             tr, tg, tb = ns.Peer.ThemeColor(c)
@@ -1540,8 +1556,9 @@ function ns.Thread.New(parent, underBar, bare)
             activeFont = ns.Setting("peerFont") or ""
         end
         local cap = ns.Setting("maxLines") or 80
-        local msgRev = c.msgRev or 0
-        local msgCount = type(c.msgs) == "table" and #c.msgs or 0
+        local msgRev = ns.ShownRev and ns.ShownRev(c) or (c.msgRev or 0)
+        local shown = ns.ShownLines and ns.ShownLines(c) or nil
+        local msgCount = shown and #shown or (type(c.msgs) == "table" and #c.msgs or 0)
         local fontSetting = ns.Setting("font") or ""
         local themeSetting = (ns.CurrentTheme and ns.CurrentTheme()) or ns.Setting("theme") or ""
         local lookSetting = ns.Setting("look") or ""
@@ -1612,13 +1629,22 @@ function ns.Thread.New(parent, underBar, bare)
                 pcall(self.input.SetFont, self.input, fpath, sz, fl)
             end
         end
+        if not shown then
+            shown = ns.ShownLines and ns.ShownLines(c) or {}
+        end
         local startAt = 1
-        if #c.msgs > cap then
-            startAt = #c.msgs - cap + 1
+        if #shown > cap then
+            startAt = #shown - cap + 1
         end
         local prevDay = nil
-        for i = startAt, #c.msgs do
-            local line = c.msgs[i]
+        for i = startAt, #shown do
+            local row = shown[i]
+            local line = row.line or row
+            local owner = row.owner or c
+            local lineBn = row.bn
+            if lineBn == nil then
+                lineBn = c.bn and true or false
+            end
             if type(line.t) == "number" and type(date) == "function" then
                 local day = date("%Y-%m-%d", line.t)
                 if day ~= prevDay then
@@ -1635,7 +1661,7 @@ function ns.Thread.New(parent, underBar, bare)
                 nr, ng, nb = 0.54, 0.54, 0.54
                 lr, lg, lb = 0.42, 0.42, 0.42
             else
-                nr, ng, nb = ns.NameColor(c, line.me)
+                nr, ng, nb = ns.NameColor(owner, line.me)
                 if ns.MessageBodyColor then
                     lr, lg, lb = ns.MessageBodyColor(line.me)
                 else
@@ -1647,10 +1673,10 @@ function ns.Thread.New(parent, underBar, bare)
                 who = ""
             elseif line.me then
                 who = ns.L("You")
-            elseif c.group and line.sender and line.sender ~= "" then
+            elseif owner.group and line.sender and line.sender ~= "" then
                 who = line.sender
             else
-                who = ns.DisplayName(c)
+                who = ns.DisplayName(owner)
             end
             local stamp = clock(line.t)
             local when = stamp ~= "" and ("|cff8a8a8a" .. stamp .. "|r ") or ""
@@ -1666,7 +1692,7 @@ function ns.Thread.New(parent, underBar, bare)
             if line.stamp then
                 body = "|TInterface\\AddOns\\Whisperwell\\Media\\Emoji\\" .. line.stamp .. ".tga:40:40|t"
             else
-                body = ns.RenderLine(line.text or "", line.me or trusted, c.bn and true or false)
+                body = ns.RenderLine(line.text or "", line.me or ns.IsTrustedPeer(owner), lineBn)
             end
             local tail = ""
             local reactIcons = ""
@@ -1685,13 +1711,21 @@ function ns.Thread.New(parent, underBar, bare)
                 tail = tail .. " |Hwhisperwell:quote:" .. tostring(line.seq) .. "|h|cff888888[" .. ns.L("Reply") .. "]|r|h"
             end
             if type(line.quote) == "table" and type(line.quote.text) == "string" and line.quote.text ~= "" then
-                paintQuoteBlock(self.log, c, line.quote)
+                paintQuoteBlock(self.log, owner, line.quote)
             end
-            local whoText = formatPlayerLink(c, line, who)
-            self.log:AddMessage(when .. string.format(
-                "|cff%s%s|r |cff%s%s|r%s",
-                ns.Hex(nr, ng, nb), whoText, bodyHex, body, tail
-            ))
+            local whoText = formatPlayerLink(owner, line, who)
+            if who == "" then
+                -- Notices have no speaker name. Keep the previous empty-name spacing.
+                self.log:AddMessage(when .. string.format(
+                    "|cff%s%s|r |cff%s%s|r%s",
+                    ns.Hex(nr, ng, nb), whoText, bodyHex, body, tail
+                ))
+            else
+                self.log:AddMessage(when .. string.format(
+                    "|cff%s%s|r%s|cff%s%s|r%s",
+                    ns.Hex(nr, ng, nb), whoText, ns.NameSepText(), bodyHex, body, tail
+                ))
+            end
             if reactIcons ~= "" then
                 self.log:AddMessage("    " .. reactIcons)
             end

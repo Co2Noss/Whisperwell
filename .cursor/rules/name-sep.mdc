@@ -1,0 +1,14 @@
+---
+description: Name/message separator display and export split
+globs: Whisperwell/{Core,Thread,Hub,Side,Preview,Options}.lua
+alwaysApply: false
+---
+
+# Name separator
+
+- `nameSep` defaults to `space`, which keeps the current thread look: a space between the name and the message.
+- Choices are space, colon, pipe, dash (ASCII hyphen), middle dot, angle bracket, double chevron, tilde, and double colon.
+- Draw the chosen separator through `ns.NameSepText()` / `ns.NameJoin()` on thread lines, the settings preview, the hub and tooltip "You" lines, and the side new-whisper notice.
+- Notices with no speaker name keep the old empty-name spacing.
+- Copy conversation and history export stay `name: text` so saved logs remain stable.
+- Middle dot and double chevron are Lua decimal UTF-8: `\194\183` and `\194\187`.

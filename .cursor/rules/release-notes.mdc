@@ -1,0 +1,12 @@
+---
+description: GitHub release notes come from the in-game changelog
+globs: Whisperwell/Changes.lua,.github/workflows/release.yml,.pkgmeta,tools/release_notes.lua
+alwaysApply: false
+---
+
+# Release notes
+
+- The GitHub release body is the current `ns.CHANGES[1]` entry from `Whisperwell/Changes.lua`.
+- `tools/release_notes.lua` writes that entry. The release workflow runs it before the packager.
+- `.pkgmeta` points `manual-changelog` at `CHANGELOG.md` so the packager does not publish commit messages.
+- Use the in-game title, description, tag, features, fixes, and notes. Leave out commit subjects, merges, and download-data commits.

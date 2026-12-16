@@ -25,4 +25,4 @@ alwaysApply: true
 
 ## 5. UI Consistency & Release Discipline
 - Reuse existing `Whisperwell/Look.lua` (`wwBacking`, `ns.Accent()`, `ns.ResolvePalette()`), `Whisperwell/Options.lua`, and EllesmereUI components instead of hand-building one-off lookalikes.
-- Keep `Whisperwell/Changes.lua`, `README.md`, `CURSEFORGE.md`, and `site/index.html` aligned on version bumps. Never commit, push, or tag without explicit user approval.
+- Keep `Whisperwell/Changes.lua`, `README.md`, `CURSEFORGE.md`, and `site/index.html` aligned on version bumps. GitHub release notes use only the current in-game changelog. Never commit, push, or tag without explicit user approval.

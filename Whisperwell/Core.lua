@@ -18,6 +18,8 @@ ns.DEFAULTS = {
     look = "match",
     msgColorIn = "",
     msgColorOut = "",
+    nameSep = "space",
+    mergeWhispers = false,
     fade = false,
     theme = "AUTO",
     font = "__global",
@@ -704,14 +706,16 @@ end
 
 -- Opens the whole conversation as plain text. Ctrl+A/Ctrl+C copies it all; dragging over one line copies that line.
 function ns.CopyConversation(c)
-    if not c or c.demo or type(c.msgs) ~= "table" or #c.msgs == 0 then
+    local shown = c and ns.ShownLines and ns.ShownLines(c) or nil
+    if not c or c.demo or type(shown) ~= "table" or #shown == 0 then
         return false
     end
     local who = ns.DisplayName(c)
     local lines = {}
-    for i = 1, #c.msgs do
-        local line = c.msgs[i]
-        local name = line.me and ns.L("You") or who
+    for i = 1, #shown do
+        local line = shown[i].line
+        local owner = shown[i].owner or c
+        local name = line.me and ns.L("You") or ns.DisplayName(owner)
         local stamp = type(line.t) == "number" and (date("%Y-%m-%d %H:%M", line.t) .. " ") or ""
         lines[#lines + 1] = stamp .. name .. ": " .. plainText(line.text)
     end
@@ -869,6 +873,9 @@ function ns.InitDB()
     if type(WhisperwellDB.discoveryHide) ~= "table" then
         WhisperwellDB.discoveryHide = {}
     end
+    if type(WhisperwellDB.bnetChars) ~= "table" then
+        WhisperwellDB.bnetChars = {}
+    end
 end
 
 function ns.Setting(key)
@@ -885,6 +892,41 @@ function ns.SetSetting(key, value, quiet)
     if not quiet then
         ns.Fire(nil, "settings")
     end
+end
+
+-- Text placed between a speaker name and the message.
+-- Space keeps the current thread look. The other ids are the Appearance choices.
+local NAME_SEP = {
+    space = " ",
+    colon = ": ",
+    pipe = " | ",
+    dash = " - ",
+    dot = " \194\183 ",
+    angle = " > ",
+    chevron = " \194\187 ",
+    tilde = " ~ ",
+    colon2 = " :: ",
+}
+
+function ns.NameSep()
+    local id = ns.Setting("nameSep")
+    if type(id) ~= "string" or not NAME_SEP[id] then
+        return "space"
+    end
+    return id
+end
+
+function ns.NameSepText()
+    return NAME_SEP[ns.NameSep()]
+end
+
+function ns.NameJoin(who, body)
+    who = who or ""
+    body = body or ""
+    if who == "" then
+        return body
+    end
+    return who .. ns.NameSepText() .. body
 end
 
 function ns.PlayerGUID()
@@ -1031,18 +1073,116 @@ function ns.Get(key)
     return ns.convos[key]
 end
 
+function ns.MergeWhispers()
+    return ns.Setting("mergeWhispers") == true
+end
+
+local function mapCharKey(name)
+    local key = ns.ToonKey(name)
+    if not key then
+        return nil
+    end
+    return string.lower(key)
+end
+
+-- Remember which character a Battle.net friend is playing. Old characters stay mapped
+-- so a later whisper from that character still lands in the same friend thread.
+function ns.RememberBNetChars()
+    if not ns.MergeWhispers() then
+        return
+    end
+    if type(BNGetNumFriends) ~= "function" or not C_BattleNet or type(C_BattleNet.GetFriendAccountInfo) ~= "function" then
+        return
+    end
+    ns.InitDB()
+    local okN, total = pcall(BNGetNumFriends)
+    if not okN or type(total) ~= "number" then
+        return
+    end
+    for i = 1, total do
+        local ok, info = pcall(C_BattleNet.GetFriendAccountInfo, i)
+        if ok and type(info) == "table" then
+            local id = info.bnetAccountID
+            local game = info.gameAccountInfo
+            if type(id) == "number" and id > 0 and type(game) == "table" and type(game.characterName) == "string" and game.characterName ~= "" then
+                local full = game.characterName
+                if type(game.realmName) == "string" and game.realmName ~= "" then
+                    full = game.characterName .. "-" .. game.realmName
+                end
+                local mk = mapCharKey(full)
+                if mk then
+                    WhisperwellDB.bnetChars[mk] = id
+                end
+            end
+        end
+    end
+end
+
+function ns.BNetIdForKey(key)
+    if not ns.MergeWhispers() or type(key) ~= "string" or key == "" then
+        return nil
+    end
+    local bnId = string.match(key, "^bn:(%d+)$")
+    if bnId then
+        return tonumber(bnId)
+    end
+    local map = WhisperwellDB and WhisperwellDB.bnetChars
+    local id = type(map) == "table" and map[string.lower(key)] or nil
+    if type(id) == "number" and id > 0 then
+        return id
+    end
+    return nil
+end
+
+function ns.ViewKey(key)
+    local id = ns.BNetIdForKey(key)
+    if id and type(key) == "string" and string.sub(key, 1, 3) ~= "bn:" then
+        return "bn:" .. id
+    end
+    return key
+end
+
+function ns.LinkedChars(bnId)
+    local out = {}
+    if not ns.MergeWhispers() or type(bnId) ~= "number" then
+        return out
+    end
+    for key, c in pairs(ns.convos) do
+        if type(c) == "table" and not c.bn and not c.group and not c.demo and ns.BNetIdForKey(key) == bnId then
+            out[#out + 1] = c
+        end
+    end
+    return out
+end
+
 function ns.List()
+    ns.RememberBNetChars()
     local out = {}
     for _, c in pairs(ns.convos) do
-        if not c.closed and (c.group or (type(c.msgs) == "table" and #c.msgs > 0)) then
+        local hidden = false
+        if ns.MergeWhispers() and not c.bn and not c.group and not c.demo then
+            local view = ns.ViewKey(c.key)
+            if view and view ~= c.key then
+                hidden = true
+                if ns.EnsureMerged then
+                    ns.EnsureMerged(c.key)
+                end
+            end
+        end
+        local shown = ns.ShownCount and ns.ShownCount(c) or (type(c.msgs) == "table" and #c.msgs or 0)
+        if not hidden and not c.closed and (c.group or shown > 0) then
             out[#out + 1] = c
         end
     end
     table.sort(out, function(a, b)
-        if (a.pinned == true) ~= (b.pinned == true) then
-            return a.pinned == true
+        local ap = a.pinned == true or (ns.ShownPinned and ns.ShownPinned(a))
+        local bp = b.pinned == true or (ns.ShownPinned and ns.ShownPinned(b))
+        if ap ~= bp then
+            return ap
         end
-        return (a.at or 0) > (b.at or 0)
+        local aa = ns.ShownAt and ns.ShownAt(a) or (a.at or 0)
+        local bb = ns.ShownAt and ns.ShownAt(b) or (b.at or 0)
+        return aa > bb
     end)
     return out
 end
@@ -1093,7 +1233,16 @@ end
 function ns.IsMuted(c)
     local key = contactKey(c)
     local muted = WhisperwellDB and WhisperwellDB.muted
-    return key ~= nil and type(muted) == "table" and muted[key] == true
+    if key ~= nil and type(muted) == "table" and muted[key] == true then
+        return true
+    end
+    if ns.MergeWhispers() and type(c) == "table" and c.key then
+        local view = ns.ViewKey(c.key)
+        if view and view ~= key and type(muted) == "table" and muted[view] == true then
+            return true
+        end
+    end
+    return false
 end
 
 function ns.SetMuted(c, on)
@@ -1159,10 +1308,26 @@ function ns.IsBlocked(keyOrConvo)
     local blocks = WhisperwellDB and WhisperwellDB.blocks
     if type(blocks) ~= "table" then return false end
     local entry = blocks[key]
+    local blockKey = key
+    if type(entry) == "table" then
+        local untilAt = tonumber(entry.untilAt) or 0
+        if untilAt > 0 and untilAt <= time() then
+            blocks[key] = nil
+            entry = nil
+        end
+    end
+    if type(entry) ~= "table" and ns.MergeWhispers() then
+        local raw = type(keyOrConvo) == "table" and keyOrConvo.key or keyOrConvo
+        local view = type(raw) == "string" and ns.ViewKey(raw) or nil
+        if view and view ~= key then
+            entry = blocks[view]
+            blockKey = view
+        end
+    end
     if type(entry) ~= "table" then return false end
     local untilAt = tonumber(entry.untilAt) or 0
     if untilAt > 0 and untilAt <= time() then
-        blocks[key] = nil
+        blocks[blockKey] = nil
         return false
     end
     return true
@@ -1183,6 +1348,21 @@ function ns.Block(keyOrConvo, durationSec, note)
         untilAt = untilAt,
         note = type(note) == "string" and note ~= "" and note or nil,
     }
+    if ns.MergeWhispers() and type(keyOrConvo) == "table" and keyOrConvo.bn then
+        local chars = ns.LinkedChars(keyOrConvo.bn)
+        for i = 1, #chars do
+            local ck = contactKey(chars[i])
+            if ck then
+                WhisperwellDB.blocks[ck] = {
+                    key = ck,
+                    name = ns.RealName(chars[i]),
+                    at = now,
+                    untilAt = untilAt,
+                    note = type(note) == "string" and note ~= "" and note or nil,
+                }
+            end
+        end
+    end
     ns.Fire(type(keyOrConvo) == "table" and keyOrConvo.key or key, "blocks")
     return true
 end
@@ -2039,10 +2219,11 @@ function ns.Initials(c)
 end
 
 function ns.IsOpen(key)
-    if ns.Hub and ns.Hub.Showing and ns.Hub.Showing(key) then
+    local view = ns.ViewKey and ns.ViewKey(key) or key
+    if ns.Hub and ns.Hub.Showing and (ns.Hub.Showing(key) or (view and ns.Hub.Showing(view))) then
         return true
     end
-    if ns.Side and ns.Side.Showing and ns.Side.Showing(key) then
+    if ns.Side and ns.Side.Showing and (ns.Side.Showing(key) or (view and ns.Side.Showing(view))) then
         return true
     end
     return false
@@ -2050,6 +2231,7 @@ end
 
 function ns.OpenConversation(c)
     local key = type(c) == "table" and c.key or c
+    key = ns.OpenKey and ns.OpenKey(key) or key
     local convo = key and ns.Get(key)
     if not convo then
         return false
@@ -2066,6 +2248,14 @@ function ns.CloseConvo(c, quiet)
     if not c then return end
     c.closed = true
     c.unread = 0
+    if ns.MergeWhispers() and c.bn then
+        local chars = ns.LinkedChars(c.bn)
+        for i = 1, #chars do
+            chars[i].closed = true
+            chars[i].unread = 0
+            ns.Save(chars[i])
+        end
+    end
     if not quiet then
         ns.Fire(c.key, "forget")
     end
@@ -2073,6 +2263,12 @@ end
 
 function ns.Forget(c, quiet)
     if not c then return end
+    if ns.MergeWhispers() and c.bn then
+        local chars = ns.LinkedChars(c.bn)
+        for i = 1, #chars do
+            ns.Forget(chars[i], true)
+        end
+    end
     ns.convos[c.key] = nil
     if c.group then
         local groups = ns.GroupsBucket()
@@ -2158,17 +2354,39 @@ function ns.Pin(c, on)
     if not c then return end
     c.pinned = on and true or nil
     ns.Save(c)
+    if ns.MergeWhispers() and c.bn then
+        local chars = ns.LinkedChars(c.bn)
+        for i = 1, #chars do
+            chars[i].pinned = on and true or nil
+            ns.Save(chars[i])
+        end
+    end
     ns.Fire(c.key, "pin")
 end
 
 function ns.Read(c)
+    local changed = false
     if c and (c.unread or 0) > 0 then
         c.unread = 0
         ns.Save(c)
+        changed = true
+    end
+    if c and ns.MergeWhispers() and c.bn then
+        local chars = ns.LinkedChars(c.bn)
+        for i = 1, #chars do
+            if (chars[i].unread or 0) > 0 then
+                chars[i].unread = 0
+                ns.Save(chars[i])
+                changed = true
+            end
+        end
+    end
+    if changed then
         ns.Fire(c.key, "read")
     end
-    if c and ns.Peer and ns.Peer.NotifyRead then
-        ns.Peer.NotifyRead(c)
+    local peer = ns.PeerTarget and ns.PeerTarget(c) or c
+    if peer and ns.Peer and ns.Peer.NotifyRead then
+        ns.Peer.NotifyRead(peer)
     end
 end
 
@@ -2236,8 +2454,17 @@ function ns.BumpRev(c)
     end
 end
 
+local noteReplyRoute
+
 function ns.Add(c, text, me)
     c.closed = nil
+    if ns.MergeWhispers() and not c.bn and not c.group then
+        local viewKey = ns.EnsureMerged(c.key)
+        local view = viewKey and ns.convos[viewKey]
+        if view and view ~= c then
+            view.closed = nil
+        end
+    end
     ns.seq = ns.seq + 1
     c.at = ns.seq
     local pendingQuote = nil
@@ -2275,14 +2502,29 @@ function ns.Add(c, text, me)
             end
         end
     end
+    local viewKey = ns.ViewKey and ns.ViewKey(c.key) or c.key
+    if viewKey and viewKey ~= c.key then
+        local view = ns.convos[viewKey]
+        if view then
+            view.at = c.at
+            ns.BumpRev(view)
+        end
+        noteReplyRoute(c, true, c.key)
+    elseif c.bn then
+        noteReplyRoute(c, false)
+    end
     ns.Fire(c.key, me and "sent" or "heard")
+    if viewKey and viewKey ~= c.key then
+        ns.Fire(viewKey, me and "sent" or "heard")
+    end
+    local openKey = viewKey or c.key
     if me and not c.demo and ns.Setting("popOnSend") ~= false and not ns.IsOpen(c.key) and not InCombatLockdown() then
         if ns.Hub and ns.Hub.Focus then
-            ns.Hub.Focus(c.key)
+            ns.Hub.Focus(openKey)
         end
     elseif not me and not c.demo and ns.Setting("autoOpen") == true and not ns.IsOpen(c.key) and not InCombatLockdown() then
         if ns.Hub and ns.Hub.Focus then
-            ns.Hub.Focus(c.key)
+            ns.Hub.Focus(openKey)
         end
     end
 end
@@ -2387,6 +2629,213 @@ local function battleTag(id)
     return string.match(tag, "^[^#]+")
 end
 
+function ns.EnsureMerged(key)
+    if not ns.MergeWhispers() or type(key) ~= "string" then
+        return key
+    end
+    ns.RememberBNetChars()
+    local view = ns.ViewKey(key)
+    if type(view) ~= "string" or string.sub(view, 1, 3) ~= "bn:" then
+        return key
+    end
+    local id = tonumber(string.match(view, "^bn:(%d+)$"))
+    if not id then
+        return key
+    end
+    local c = ns.convos[view]
+    if not c then
+        local tag = battleTag(id)
+        c = { key = view, name = tag or "Battle.net", bn = id, msgs = {}, unread = 0 }
+        if tag then
+            c.tag = tag
+        end
+        ns.convos[view] = c
+    end
+    return view
+end
+
+function ns.OpenKey(key)
+    if type(key) ~= "string" or key == "" then
+        return key
+    end
+    local view = ns.EnsureMerged(key) or key
+    if view ~= key and ns.GetDraft and ns.SetDraft then
+        local have = ns.GetDraft(view)
+        if have == "" then
+            local old = ns.GetDraft(key)
+            if old ~= "" then
+                ns.SetDraft(view, old)
+            end
+        end
+    end
+    return view
+end
+
+function ns.ShownLines(c)
+    local rows = {}
+    if not c or type(c.msgs) ~= "table" then
+        return rows
+    end
+    local function take(owner, bn)
+        if not owner or type(owner.msgs) ~= "table" then
+            return
+        end
+        for i = 1, #owner.msgs do
+            local line = owner.msgs[i]
+            if type(line) == "table" then
+                rows[#rows + 1] = {
+                    line = line,
+                    owner = owner,
+                    bn = bn and true or false,
+                    t = type(line.t) == "number" and line.t or 0,
+                    seq = type(line.seq) == "number" and line.seq or 0,
+                }
+            end
+        end
+    end
+    if ns.MergeWhispers() and c.bn then
+        take(c, true)
+        local chars = ns.LinkedChars(c.bn)
+        for i = 1, #chars do
+            take(chars[i], false)
+        end
+        table.sort(rows, function(a, b)
+            if a.t ~= b.t then
+                return a.t < b.t
+            end
+            return a.seq < b.seq
+        end)
+        return rows
+    end
+    take(c, c.bn and true or false)
+    return rows
+end
+
+function ns.ShownCount(c)
+    return #ns.ShownLines(c)
+end
+
+function ns.ShownAt(c)
+    local at = c and c.at or 0
+    if c and ns.MergeWhispers() and c.bn then
+        local chars = ns.LinkedChars(c.bn)
+        for i = 1, #chars do
+            if (chars[i].at or 0) > at then
+                at = chars[i].at or 0
+            end
+        end
+    end
+    return at
+end
+
+function ns.ShownPinned(c)
+    if not c then
+        return false
+    end
+    if c.pinned then
+        return true
+    end
+    if ns.MergeWhispers() and c.bn then
+        local chars = ns.LinkedChars(c.bn)
+        for i = 1, #chars do
+            if chars[i].pinned then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+function ns.ShownUnread(c)
+    local n = c and (c.unread or 0) or 0
+    if c and ns.MergeWhispers() and c.bn then
+        local chars = ns.LinkedChars(c.bn)
+        for i = 1, #chars do
+            n = n + (chars[i].unread or 0)
+        end
+    end
+    return n
+end
+
+function ns.ShownLast(c)
+    local rows = ns.ShownLines(c)
+    local row = rows[#rows]
+    return row and row.line or nil, row
+end
+
+function ns.ShownRev(c)
+    local rev = c and (c.msgRev or 0) or 0
+    if c and ns.MergeWhispers() and c.bn then
+        local chars = ns.LinkedChars(c.bn)
+        for i = 1, #chars do
+            rev = rev + (chars[i].msgRev or 0)
+        end
+    end
+    return rev
+end
+
+function ns.PeerTarget(c)
+    if not c or not ns.MergeWhispers() or not c.bn or not ns.Peer or not ns.Peer.IsLinked then
+        return c
+    end
+    if ns.Peer.IsLinked(c) then
+        return c
+    end
+    local chars = ns.LinkedChars(c.bn)
+    for i = 1, #chars do
+        if ns.Peer.IsLinked(chars[i]) then
+            return chars[i]
+        end
+    end
+    return c
+end
+
+function ns.OwnerOfSeq(c, seq)
+    if not c or type(seq) ~= "number" then
+        return c
+    end
+    local function has(owner)
+        if not owner or type(owner.msgs) ~= "table" then
+            return false
+        end
+        for i = 1, #owner.msgs do
+            if owner.msgs[i] and owner.msgs[i].seq == seq then
+                return true
+            end
+        end
+        return false
+    end
+    if has(c) then
+        return c
+    end
+    if ns.MergeWhispers() and c.bn then
+        local chars = ns.LinkedChars(c.bn)
+        for i = 1, #chars do
+            if has(chars[i]) then
+                return chars[i]
+            end
+        end
+    end
+    return ns.PeerTarget(c)
+end
+
+noteReplyRoute = function(c, viaChar, charKey)
+    if not c or not ns.MergeWhispers() then
+        return
+    end
+    local viewKey = ns.ViewKey(c.key)
+    local view = viewKey and ns.convos[viewKey] or c
+    if not view then
+        return
+    end
+    if viaChar and type(charKey) == "string" and charKey ~= "" then
+        view.replyVia = "char"
+        view.replyChar = charKey
+    else
+        view.replyVia = "bn"
+    end
+end
+
 local toldLocked = false
 
 function ns.Locked()
@@ -2426,16 +2875,35 @@ function ns.Send(c, text)
     if #parts == 0 then
         return false
     end
-    if c.bn then
+    local sendBn = c.bn
+    local sendChar = c
+    if ns.MergeWhispers() and c.bn then
+        local via = c.replyVia
+        local charKey = c.replyChar
+        if via ~= "char" and via ~= "bn" then
+            local last, row = ns.ShownLast(c)
+            if last and row and row.owner and not row.bn then
+                via = "char"
+                charKey = row.owner.key
+            else
+                via = "bn"
+            end
+        end
+        if via == "char" and type(charKey) == "string" and charKey ~= "" then
+            sendBn = nil
+            sendChar = ns.Get(charKey) or { key = charKey, name = charKey }
+        end
+    end
+    if sendBn then
         if not (C_BattleNet and C_BattleNet.SendWhisper) then
             return false
         end
         for i = 1, #parts do
-            C_BattleNet.SendWhisper(c.bn, parts[i])
+            C_BattleNet.SendWhisper(sendBn, parts[i])
         end
     else
         -- Forever whispers need "First Last"; stored keys stay "First-Last".
-        local target = (ns.FriendName and ns.FriendName(c)) or c.name
+        local target = (ns.FriendName and ns.FriendName(sendChar)) or sendChar.name
         if type(target) ~= "string" or target == "" then
             return false
         end
@@ -2554,6 +3022,7 @@ local function heard(event, ...)
         if not me and ns.IsBlocked(key) then
             return "ignored"
         end
+        ns.RememberBNetChars()
         isNew = (ns.convos[key] == nil)
         local tag = battleTag(id)
         c = make(key, tag or "Battle.net", id)
@@ -2570,6 +3039,7 @@ local function heard(event, ...)
         if not key then
             return "ignored"
         end
+        ns.RememberBNetChars()
         if not me and ns.IsBlocked(key) then
             return "ignored"
         end
@@ -2935,11 +3405,15 @@ function ns.ShowTip(owner, c)
     if type(note) == "string" and note ~= "" then
         GameTooltip:AddLine(note, 0.8, 0.8, 0.8, true)
     end
-    local last = c.msgs[#c.msgs]
+    local last, row = ns.ShownLast(c)
     if last and type(last.text) == "string" then
-        local line = ns.Emote(last.text, c.bn and true or false)
+        local lineBn = row and row.bn
+        if lineBn == nil then
+            lineBn = c.bn and true or false
+        end
+        local line = ns.Emote(last.text, lineBn)
         if last.me then
-            line = ns.Lf("You: %1$s", line)
+            line = ns.NameJoin(ns.L("You"), line)
         end
         GameTooltip:AddLine(line, 1, 1, 1, true)
     end

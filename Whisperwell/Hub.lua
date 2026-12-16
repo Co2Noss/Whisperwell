@@ -452,6 +452,17 @@ end
 
 local function lineHit(c, q)
     if q == "" then return nil end
+    local rows = ns.ShownLines and ns.ShownLines(c) or nil
+    if type(rows) == "table" then
+        for i = #rows, 1, -1 do
+            local line = rows[i] and rows[i].line
+            local text = line and line.text
+            if type(text) == "string" and string.find(string.lower(text), q, 1, true) then
+                return line
+            end
+        end
+        return nil
+    end
     for i = #c.msgs, 1, -1 do
         local line = c.msgs[i]
         local text = line and line.text
@@ -1304,10 +1315,12 @@ function ns.Hub.CloseOne(key)
 end
 
 function ns.Hub.OneShowing(key)
-    return frame and frame:IsShown() and picked == key and true or false
+    local view = ns.ViewKey and ns.ViewKey(key) or key
+    return frame and frame:IsShown() and (picked == key or picked == view) and true or false
 end
 
 function ns.Hub.OpenOne(key)
+    key = ns.OpenKey and ns.OpenKey(key) or key
     if not key or not ns.Get(key) then return end
     if not frame then build() end
     ns.Hub.Apply()
@@ -1322,11 +1335,13 @@ function ns.Hub.OpenOne(key)
 end
 
 function ns.Hub.SoloShowing(key)
-    local solo = key and solos[key]
+    local view = ns.ViewKey and ns.ViewKey(key) or key
+    local solo = (view and solos[view]) or (key and solos[key])
     return solo and solo.frame:IsShown() and true or false
 end
 
 function ns.Hub.OpenSolo(key)
+    key = ns.OpenKey and ns.OpenKey(key) or key
     if not key or not ns.Get(key) then return end
     local solo = ensureSolo(key)
     ns.Hub.Apply()
@@ -1341,11 +1356,12 @@ function ns.Hub.OpenSolo(key)
 end
 
 function ns.Hub.Showing(key)
+    local view = ns.ViewKey and ns.ViewKey(key) or key
     if separate() then
-        local solo = key and solos[key]
+        local solo = (view and solos[view]) or (key and solos[key])
         return solo and solo.frame:IsShown() and true or false
     end
-    return frame and frame:IsShown() and picked == key
+    return frame and frame:IsShown() and (picked == key or picked == view)
 end
 
 function ns.Hub.Render()
@@ -1392,8 +1408,16 @@ function ns.Hub.Render()
     for i = 1, #source do
         local c = source[i]
         local inBucket = showRequests and (c.request == true) or (not showRequests and not c.request)
-        if inBucket and matches(c, q) and (not onlyUnread or (c.unread or 0) > 0) then
+        local unread = ns.ShownUnread and ns.ShownUnread(c) or (c.unread or 0)
+        if inBucket and matches(c, q) and (not onlyUnread or unread > 0) then
             visible[#visible + 1] = c
+        end
+    end
+    if picked and ns.OpenKey then
+        local view = ns.OpenKey(picked)
+        if view and view ~= picked and ns.Get(view) then
+            picked = view
+            thread:SetKey(picked)
         end
     end
     if picked and not isLive(picked) then
@@ -1432,7 +1456,7 @@ function ns.Hub.Render()
                 indent = 32
             end
             button.name:ClearAllPoints()
-            local pinned = (not compact) and c.pinned and C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("Waypoint-MapPin-Untracked")
+            local pinned = (not compact) and (ns.ShownPinned and ns.ShownPinned(c) or c.pinned) and C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("Waypoint-MapPin-Untracked")
             if pinned then
                 button.pin:SetAtlas("Waypoint-MapPin-Untracked", false)
                 button.pin:SetSize(14, 14)
@@ -1459,16 +1483,25 @@ function ns.Hub.Render()
                 button.badge:SetPoint("TOPRIGHT", -6, -4)
             end
             button.name:SetTextColor(ns.NameColor(c, false))
-            local last = lineHit(c, q) or c.msgs[#c.msgs]
+            local last, lastRow = nil, nil
+            if ns.ShownLast then
+                last, lastRow = ns.ShownLast(c)
+            end
+            last = lineHit(c, q) or last or (c.msgs and c.msgs[#c.msgs])
             local sub = last and last.text or ""
             if last and last.me then
-                sub = ns.Lf("You: %1$s", sub)
+                sub = ns.NameJoin(ns.L("You"), sub)
             end
-            button.sub:SetText(ns.Emote(sub, c.bn and true or false))
+            local subBn = c.bn and true or false
+            if lastRow and last == lastRow.line then
+                subBn = lastRow.bn and true or false
+            end
+            button.sub:SetText(ns.Emote(sub, subBn))
             local br, bg, bb = ns.BodyColor()
             button.sub:SetTextColor(br, bg, bb)
-            if (c.unread or 0) > 0 then
-                button.badge:SetText(tostring(c.unread))
+            local unread = ns.ShownUnread and ns.ShownUnread(c) or (c.unread or 0)
+            if unread > 0 then
+                button.badge:SetText(tostring(unread))
                 local ur, ug, ub
                 if ns.Setting("look") == "class" then
                     ur, ug, ub = ns.ClassColor(c.class)
@@ -1558,6 +1591,7 @@ end
 
 function ns.Hub.Focus(key)
     if InCombatLockdown() then return end
+    key = ns.OpenKey and ns.OpenKey(key) or key
     if not key or not ns.Get(key) then return end
     if separate() then
         local solo = ensureSolo(key)
@@ -1586,7 +1620,7 @@ end
 function ns.Hub.Open(key)
     if separate() then
         local listNow = ns.List()
-        local which = key or (listNow[1] and listNow[1].key)
+        local which = key and (ns.OpenKey and ns.OpenKey(key) or key) or (listNow[1] and listNow[1].key)
         if not which then return end
         local solo = ensureSolo(which)
         ns.Hub.Apply()
@@ -1605,6 +1639,9 @@ function ns.Hub.Open(key)
     local listNow = ns.List()
     if picked and not isLive(picked) then
         picked = nil
+    end
+    if key and ns.OpenKey then
+        key = ns.OpenKey(key)
     end
     picked = key or picked or (listNow[1] and listNow[1].key)
     thread:SetKey(picked)
@@ -2409,7 +2446,7 @@ ns.OnChange(function(key, what)
         local listNow = ns.List()
         picked = listNow[1] and listNow[1].key or nil
         thread:SetKey(picked)
-    elseif thread and (what == "settings" or key == nil or key == picked) then
+    elseif thread and (what == "settings" or key == nil or key == picked or (key and ns.ViewKey and ns.ViewKey(key) == picked)) then
         thread:Refresh(what == "heard" or what == "sent", what == "settings")
         if (what == "heard" or what == "sent") and picked then
             ns.Read(ns.Get(picked))
