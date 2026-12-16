@@ -891,7 +891,7 @@ local function showPreview(c, text)
     if string.len(body) > 80 then
         body = string.sub(body, 1, 77) .. "..."
     end
-    body = ns.Emote(body)
+    body = ns.Emote(body, c and c.bn and true or false)
     preview.wwUnlockSample = nil
     preview.text:SetText(ns.DisplayName(c) .. ": " .. body)
     preview:Show()

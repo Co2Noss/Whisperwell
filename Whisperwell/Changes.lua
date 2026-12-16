@@ -2,7 +2,7 @@ local addonName, ns = ...
 
 -- The version this build reports. A packaged build replaces the placeholder in
 -- the .toc. That stamp wins only when it is the same version or newer.
-ns.VERSION = "1.4.2"
+ns.VERSION = "1.4.3"
 
 local function versionParts(v)
     local major, minor, patch = string.match(tostring(v or ""), "(%d+)%.(%d+)%.(%d+)")
@@ -38,8 +38,16 @@ end
 -- versions are kept. The first entry is the version this build reports.
 ns.CHANGES = {
     {
-        version = "1.4.2",
+        version = "1.4.3",
         current = true,
+        tag = "Hotfix",
+        features = {},
+        fixes = {
+            "Battle.net whispers: item, quest, and other game links arrive without color codes. Whisperwell restores those links so they stay clickable, and item links use the item's quality color.",
+        },
+    },
+    {
+        version = "1.4.2",
         tag = "Update",
         features = {
             {
@@ -274,17 +282,6 @@ ns.CHANGES = {
             "On WoW Forever, guild invites show a /ginvite line to copy, because the game blocks the invite call from addons.",
             "/ww debug reports Peer Link state, groups, trusted contacts, and the notice positions.",
             "Fixed: peer room themes apply cleanly without color errors, title bar buttons respond to hover and clicks, and the list no longer leaves a gap.",
-        },
-    },
-    {
-        version = "1.1",
-        tag = "Feature Patch",
-        notes = {
-            "Copy a whole conversation from its title bar icon, or drag over one line to copy just that line.",
-            "Add friend is in the conversation menu, and it is hidden when the person is already a friend. On WoW Forever it adds the first name and surname.",
-            "The one window has an Unread filter that shows only conversations with unread messages.",
-            "Whispers hidden during chat lockdown wait and join their conversation once WoW can read them. They are kept in memory for an hour and not through /reload.",
-            "The window stays solid on the Auto and EllesmereUI themes when EllesmereUI skins it.",
         },
     },
 }

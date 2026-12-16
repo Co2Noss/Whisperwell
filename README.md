@@ -6,9 +6,9 @@
 
 <p align="center"><strong>Whispers, next to the chat.</strong></p>
 
-<p align="center">Version 1.4.2</p>
+<p align="center">Version 1.4.3</p>
 
-> **v1.4.2 — GamePad, Who Upgrades & Polish.** Native GamePad support for WoW Forever & Retail (with ConsolePort support), Who & Discovery upgrades, and performance/static cleanup. **Peer Link** and **Whisperwell-only group chats** are still in beta. If you and a friend try them out, feedback is appreciated: use `/ww debug` and open a [GitHub issue](https://github.com/Co2Noss/Whisperwell/issues) or join our [Discord](https://discord.gg/wyGwzUSb6k)!
+> **v1.4.3 — Battle.net link hotfix.** Item, quest, and other game links in Battle.net whispers stay clickable, and item links use the item's quality color. **Peer Link** and **Whisperwell-only group chats** are still in beta. If you and a friend try them out, feedback is appreciated: use `/ww debug` and open a [GitHub issue](https://github.com/Co2Noss/Whisperwell/issues) or join our [Discord](https://discord.gg/wyGwzUSb6k)!
 
 > **Privacy is yours to set.** Open **Settings → Privacy** (`/ww options`) to control typing indicators, read receipts, style sharing, nudges, User Discovery (`/ww who`), stranger Requests, and blocks. Discovery is for meeting other Whisperwell players — not for spam.
 
@@ -20,9 +20,12 @@
 <p align="center">
   <a href="https://github.com/Co2Noss/Whisperwell"><img src="https://img.shields.io/github/stars/Co2Noss/Whisperwell?style=for-the-badge&label=GitHub%20Stars%20%E2%AD%90&logo=github&color=yellow" alt="GitHub Stars"></a>
   <a href="https://www.curseforge.com/wow/addons/whisperwell"><img src="https://cf.way2muchnoise.eu/full_1840958_Downloads.svg?badge_style=for_the_badge" alt="CurseForge Downloads"></a>
-  <a href="https://github.com/Co2Noss/Whisperwell/releases"><img src="https://img.shields.io/badge/version-1.4.2-0cd29f?style=for-the-badge" alt="Version 1.4.2"></a>
+  <a href="https://github.com/Co2Noss/Whisperwell/releases"><img src="https://img.shields.io/badge/version-1.4.3-0cd29f?style=for-the-badge" alt="Version 1.4.3"></a>
   <a href="https://discord.gg/wyGwzUSb6k"><img src="https://img.shields.io/badge/Discord-Join%20Server-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Join Discord"></a>
 </p>
+
+## What's new in 1.4.3
+- **Battle.net links:** item, quest, and other game links whispered through the Battle.net friends list stay clickable, and item links use the item's quality color. Character-to-character links were already fine.
 
 ## What's new in 1.4.2
 - **GamePad Integration (WoW Forever & Retail):** Native `C_GamePad` support with combat-safe capture (automatically yields on entering combat) and optional **ConsolePort** UI cursor registration. D-pad/bumpers cycle conversations, A focuses reply, B closes windows, X opens Quick Replies, Y opens Who, and triggers scroll logs.

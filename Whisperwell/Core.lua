@@ -1461,6 +1461,178 @@ local function findGameLink(text, pos)
     return nil
 end
 
+-- Battle.net whispers deliver game links without the color wrapper character
+-- whispers include: |Hitem:...|h[Name]|h instead of |cffffffff|Hitem:...|h[Name]|h|r.
+-- True when this |H is already the payload of a colored link our renderer keeps.
+local function coloredLinkOwns(text, hStart)
+    if hStart >= 11 then
+        local pre = string.sub(text, hStart - 10, hStart - 1)
+        if string.match(pre, "^|c%x%x%x%x%x%x%x%x$") then
+            return true
+        end
+    end
+    if hStart > 4 then
+        local head = string.sub(text, 1, hStart - 1)
+        if string.match(head, "|cn[%w_]+:$") then
+            return true
+        end
+    end
+    return false
+end
+
+-- Next bare allowlisted game link at or after pos.
+-- Returns start, end, and the |H...|h label |h span, or nil.
+local function findBareGameLink(text, pos)
+    local search = pos or 1
+    while search <= #text do
+        local hStart, hEnd, linkType, payload = string.find(
+            text, "|H([%a%d_]+):([^|\r\n]+)|h", search
+        )
+        if not hStart then
+            return nil
+        end
+        if not coloredLinkOwns(text, hStart) and SAFE_LINK_TYPES[linkType] and payload ~= "" then
+            local closeStart, closeEnd = string.find(text, "|h", hEnd + 1, true)
+            if closeStart then
+                local label = string.sub(text, hEnd + 1, closeStart - 1)
+                if label ~= "" and not string.find(label, "[\r\n]") then
+                    local stripped = string.gsub(label, "|A:[%w%-%_%.:]+|a", "")
+                    if not string.find(stripped, "|", 1, true) then
+                        if string.sub(text, closeEnd + 1, closeEnd + 2) == "|r" then
+                            closeEnd = closeEnd + 2
+                        end
+                        return hStart, closeEnd, string.sub(text, hStart, closeStart + 1)
+                    end
+                end
+            end
+        end
+        search = hStart + 2
+    end
+    return nil
+end
+
+local pendingItemColor = {}
+
+local function itemInfoFn()
+    if C_Item and type(C_Item.GetItemInfo) == "function" then
+        return C_Item.GetItemInfo
+    end
+    if type(GetItemInfo) == "function" then
+        return GetItemInfo
+    end
+    return nil
+end
+
+local function requestItemColor(itemId)
+    if pendingItemColor[itemId] then
+        return
+    end
+    pendingItemColor[itemId] = true
+    if C_Item and type(C_Item.RequestLoadItemDataByID) == "function" then
+        pcall(C_Item.RequestLoadItemDataByID, itemId)
+    end
+end
+
+-- Modern item links use |cnIQn: so the quality color follows the player's overrides.
+local function itemColorPrefix(payload)
+    local itemId = tonumber(string.match(payload or "", "^(%d+)"))
+    local info = itemInfoFn()
+    if not itemId or not info then
+        return "|cffffffff"
+    end
+    local ok, _, _, quality = pcall(info, itemId)
+    if ok and ns.Plain(quality) and type(quality) == "number" and quality >= 0 and quality <= 8 and quality == math.floor(quality) then
+        return "|cnIQ" .. tostring(quality) .. ":"
+    end
+    requestItemColor(itemId)
+    return "|cffffffff"
+end
+
+local function hexByte(n)
+    n = math.floor((tonumber(n) or 0) * 255 + 0.5)
+    if n < 0 then
+        n = 0
+    elseif n > 255 then
+        n = 255
+    end
+    return string.format("%02x", n)
+end
+
+local function questColorPrefix(payload)
+    local level = tonumber(string.match(payload or "", "^%d+:(%-?%d+)"))
+    if level and level >= 0 and type(GetQuestDifficultyColor) == "function" then
+        local ok, col = pcall(GetQuestDifficultyColor, level)
+        if ok and type(col) == "table" and ns.Plain(col.r) and ns.Plain(col.g) and ns.Plain(col.b) then
+            return "|cff" .. hexByte(col.r) .. hexByte(col.g) .. hexByte(col.b)
+        end
+    end
+    return "|cffffff00"
+end
+
+local LINK_COLOR = {
+    spell = "|cff71d5ff",
+    enchant = "|cffffd000",
+    trade = "|cffffd000",
+    achievement = "|cffffff00",
+    currency = "|cffffffff",
+    battlepet = "|cffffd200",
+}
+
+local function bareLinkColor(linkType, payload)
+    if linkType == "item" then
+        return itemColorPrefix(payload)
+    end
+    if linkType == "quest" then
+        return questColorPrefix(payload)
+    end
+    return LINK_COLOR[linkType] or "|cffffffff"
+end
+
+-- A Battle.net item link may already be stored as white from an earlier pass.
+-- Once the item is cached, swap that white wrapper for the quality color.
+local function recolorWhiteItem(linkText)
+    local payload = string.match(linkText, "^|cffffffff|Hitem:([^|\r\n]+)|h")
+    if not payload then
+        return linkText
+    end
+    local color = itemColorPrefix(payload)
+    if color == "|cffffffff" then
+        return linkText
+    end
+    return color .. string.sub(linkText, 11)
+end
+
+-- Wraps bare Battle.net game links in the colored form RenderLine keeps clickable.
+-- Colored links and unsafe markup are left unchanged.
+function ns.ColorBareLinks(text)
+    if type(text) ~= "string" or text == "" then
+        return text or ""
+    end
+    local out, pos = {}, 1
+    while pos <= #text do
+        local cs, ce = findGameLink(text, pos)
+        local bs, be, bare = findBareGameLink(text, pos)
+        if cs and (not bs or cs <= bs) then
+            if cs > pos then
+                out[#out + 1] = string.sub(text, pos, cs - 1)
+            end
+            out[#out + 1] = recolorWhiteItem(string.sub(text, cs, ce))
+            pos = ce + 1
+        elseif bs then
+            if bs > pos then
+                out[#out + 1] = string.sub(text, pos, bs - 1)
+            end
+            local linkType, payload = string.match(bare, "^|H([%a%d_]+):([^|\r\n]+)|h")
+            out[#out + 1] = bareLinkColor(linkType, payload) .. bare .. "|r"
+            pos = be + 1
+        else
+            out[#out + 1] = string.sub(text, pos)
+            break
+        end
+    end
+    return table.concat(out)
+end
+
 -- Replaces valid WoW game hyperlinks with their plain display text (e.g.
 -- "[Aln'hara Lantern]") for transports that cannot carry pipe escapes.
 function ns.StripLinks(text)
@@ -1512,7 +1684,10 @@ local function emotePlain(text)
     return out
 end
 
-function ns.Emote(text)
+function ns.Emote(text, bareLinks)
+    if bareLinks then
+        text = ns.ColorBareLinks(text)
+    end
     if type(text) ~= "string" or text == "" then
         return text or ""
     end
@@ -1661,7 +1836,10 @@ function ns.SingleEmojiSize()
 end
 
 -- What a chat line shows: valid game hyperlinks preserved, plain segments get emoticons and URL links.
-function ns.RenderLine(text, trusted)
+function ns.RenderLine(text, trusted, bareLinks)
+    if bareLinks then
+        text = ns.ColorBareLinks(text)
+    end
     if type(text) ~= "string" then
         return ""
     end
@@ -2402,6 +2580,9 @@ local function heard(event, ...)
     if not me and isNew and ns.Setting("requestsOn") == true and not isKnownContact(c) then
         c.request = true
     end
+    if c.bn then
+        text = ns.ColorBareLinks(text)
+    end
     ns.Add(c, text, me)
     if not me then
         maybeAway(c)
@@ -2578,7 +2759,38 @@ function ns.Listen()
         frame:RegisterEvent(event)
         addChatFilter(event, hideNotice)
     end
+    frame:RegisterEvent("GET_ITEM_INFO_RECEIVED")
     ns.OnChatEvent = receive
+end
+
+-- Recolor Battle.net item links that were stored white before the item was cached.
+function ns.OnItemInfo(itemId, success)
+    if not ns.Plain(itemId) or not ns.Plain(success) then
+        return
+    end
+    if success ~= true or type(itemId) ~= "number" then
+        return
+    end
+    pendingItemColor[itemId] = nil
+    for key, c in pairs(ns.convos) do
+        if c and c.bn and type(c.msgs) == "table" then
+            local dirty = false
+            for i = 1, #c.msgs do
+                local line = c.msgs[i]
+                if type(line) == "table" and type(line.text) == "string" then
+                    local nextText = ns.ColorBareLinks(line.text)
+                    if nextText ~= line.text then
+                        line.text = nextText
+                        dirty = true
+                    end
+                end
+            end
+            if dirty then
+                ns.Save(c)
+                ns.Fire(key, "heard")
+            end
+        end
+    end
 end
 
 function ns.GameAccountId(bnId)
@@ -2725,7 +2937,7 @@ function ns.ShowTip(owner, c)
     end
     local last = c.msgs[#c.msgs]
     if last and type(last.text) == "string" then
-        local line = ns.Emote(last.text)
+        local line = ns.Emote(last.text, c.bn and true or false)
         if last.me then
             line = ns.Lf("You: %1$s", line)
         end
@@ -3502,6 +3714,10 @@ ns.eventFrame:SetScript("OnEvent", function(_, event, ...)
     end
     if event == "CHAT_MSG_AFK" or event == "CHAT_MSG_DND" then
         ns.SafeCall("game notice", ns.OnNotice, event, ...)
+        return
+    end
+    if event == "GET_ITEM_INFO_RECEIVED" then
+        ns.SafeCall("item color", ns.OnItemInfo, ...)
         return
     end
     if event == "CHAT_MSG_ADDON" then

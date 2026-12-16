@@ -383,7 +383,7 @@ local report = ns.DebugReport()
 check("DebugReport includes addon and error", string.find(report, "Whisperwell", 1, true) ~= nil and string.find(report, "probe: ", 1, true) ~= nil)
 check("DebugReport includes peer link state", string.find(report, "Peer Link: on=", 1, true) ~= nil and string.find(report, "prefix=", 1, true) ~= nil)
 check("changelog puts the current version first", ns.CHANGES[1].version == ns.VERSION and ns.CHANGES[1].current == true)
-check("changelog keeps the last ten versions", #ns.CHANGES == 10 and ns.CHANGES[10].version == "1.1")
+check("changelog keeps the last ten versions", #ns.CHANGES == 10 and ns.CHANGES[10].version == "1.2")
 check("version falls back to the build constant without a toc value", ns.Version() == ns.VERSION)
 local savedAddOns = C_AddOns
 C_AddOns = { GetAddOnMetadata = function() return "1.2.3" end }
@@ -1483,6 +1483,47 @@ do
     -- Unsafe / fake links remain escaped
     check("fake uncolored item link is still escaped in RenderLine",
         ns.RenderLine("|Hitem:1|h[x]|h", true) == "||Hitem:1||h[x]||h")
+    local bareItem = "|Hitem:19019:0:0:0|h[Thunderfury]|h"
+    local bareQuest = "|Hquest:12345:80|h[The Missing Diplomat]|h"
+    check("ColorBareLinks wraps a bare Battle.net item link",
+        ns.ColorBareLinks("got " .. bareItem) == "got |cffffffff" .. bareItem .. "|r")
+    check("ColorBareLinks wraps a bare Battle.net quest link",
+        ns.ColorBareLinks(bareQuest) == "|cffffff00" .. bareQuest .. "|r")
+    local prevItem = _G.C_Item
+    _G.C_Item = {
+        GetItemInfo = function(id)
+            if id == 19019 then
+                return "Thunderfury", nil, 5
+            end
+            return nil
+        end,
+        RequestLoadItemDataByID = function() end,
+    }
+    check("ColorBareLinks paints a cached item with its quality color",
+        ns.ColorBareLinks(bareItem) == "|cnIQ5:" .. bareItem .. "|r")
+    check("ColorBareLinks recolors a white Battle.net item link once quality is known",
+        ns.ColorBareLinks("|cffffffff" .. bareItem .. "|r") == "|cnIQ5:" .. bareItem .. "|r")
+    _G.C_Item = prevItem
+    check("ColorBareLinks leaves an already colored item link unchanged",
+        ns.ColorBareLinks(legacyLink) == legacyLink and ns.ColorBareLinks(modernLink) == modernLink)
+    check("RenderLine keeps a Battle.net item link clickable",
+        ns.RenderLine("got " .. bareItem, true, true) == "got |cffffffff" .. bareItem .. "|r")
+    check("RenderLine still escapes a bare item link outside Battle.net",
+        ns.RenderLine(bareItem, true) == ns.EscapePipes(bareItem))
+    check("ColorBareLinks leaves a whisperwell link bare so RenderLine can escape it",
+        ns.ColorBareLinks("|Hwhisperwell:url:https://evil.test|h[click]|h")
+            == "|Hwhisperwell:url:https://evil.test|h[click]|h")
+    ns.Listen()
+    ns.OnChatEvent("CHAT_MSG_BN_WHISPER", "look " .. bareItem, "|Kq1|k", "", "", "", "", 0, 0, "", 0, 1, "", 42)
+    local bnConvo = ns.Get and ns.Get("bn:42") or ns.convos["bn:42"]
+    local bnText = bnConvo and bnConvo.msgs[#bnConvo.msgs] and bnConvo.msgs[#bnConvo.msgs].text
+    check("Battle.net whisper stores a bare item link in colored form",
+        bnText == "look |cffffffff" .. bareItem .. "|r")
+    ns.OnChatEvent("CHAT_MSG_WHISPER", bareItem, "Linkpal-Area52")
+    local charConvo = ns.Get and ns.Get(ns.ToonKey("Linkpal-Area52"))
+    local charText = charConvo and charConvo.msgs[#charConvo.msgs] and charConvo.msgs[#charConvo.msgs].text
+    check("character whisper keeps a bare item link uncolored",
+        charText == bareItem)
     check("fake whisperwell hyperlink is escaped",
         string.find(ns.RenderLine("|cffa335ee|Hwhisperwell:url:https://evil.test|h[click]|h|r", true), "||Hwhisperwell:", 1, true) ~= nil)
     check("item link with injected texture tag is escaped",

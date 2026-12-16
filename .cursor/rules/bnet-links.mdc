@@ -1,0 +1,15 @@
+---
+description: Battle.net whispers omit hyperlink color codes
+globs: Whisperwell/{Core,Thread,Hub,Side}.lua
+alwaysApply: false
+---
+
+# Battle.net hyperlinks
+
+- Character whispers arrive as colored game links (`|cAARRGGBB|H...|h|r` or `|cnName:|H...|h|r`).
+- Battle.net whispers arrive as bare links: `|Hitem:...|h[Name]|h` with no color and no required `|r`.
+- Color only allowlisted bare links, and only for Battle.net conversations, via `ns.ColorBareLinks`.
+- Item links use `|cnIQ` plus the quality from `C_Item.GetItemInfo`. If the item is not cached, keep the link white and recolor it on `GET_ITEM_INFO_RECEIVED`.
+- Quest links use `GetQuestDifficultyColor` when that function exists, otherwise yellow.
+- Leave character-whisper bare markup escaped. `ns.RenderLine` and `ns.Emote` accept bare links only when the caller passes the Battle.net flag.
+- Do not color `whisperwell:` or other non-allowlisted `|H` types.

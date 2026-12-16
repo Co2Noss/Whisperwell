@@ -1666,7 +1666,7 @@ function ns.Thread.New(parent, underBar, bare)
             if line.stamp then
                 body = "|TInterface\\AddOns\\Whisperwell\\Media\\Emoji\\" .. line.stamp .. ".tga:40:40|t"
             else
-                body = ns.RenderLine(line.text or "", line.me or trusted)
+                body = ns.RenderLine(line.text or "", line.me or trusted, c.bn and true or false)
             end
             local tail = ""
             local reactIcons = ""

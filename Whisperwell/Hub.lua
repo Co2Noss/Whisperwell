@@ -1464,7 +1464,7 @@ function ns.Hub.Render()
             if last and last.me then
                 sub = ns.Lf("You: %1$s", sub)
             end
-            button.sub:SetText(ns.Emote(sub))
+            button.sub:SetText(ns.Emote(sub, c.bn and true or false))
             local br, bg, bb = ns.BodyColor()
             button.sub:SetTextColor(br, bg, bb)
             if (c.unread or 0) > 0 then
