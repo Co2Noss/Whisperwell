@@ -457,6 +457,9 @@ local function ensureFrame()
     if ns.PaintWindow then
         ns.PaintWindow(win)
     end
+    if ns.GamePad and ns.GamePad.RegisterConsolePort then
+        ns.GamePad.RegisterConsolePort(win)
+    end
     frame = win
     return win
 end

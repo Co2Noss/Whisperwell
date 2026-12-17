@@ -6,9 +6,9 @@
 
 <p align="center"><strong>Whispers, next to the chat.</strong></p>
 
-<p align="center">Version 1.4.4</p>
+<p align="center">Version 1.4.5</p>
 
-> **v1.4.4 — Name separator and combined friend whispers.** Appearance can set the mark between a speaker's name and the message. Chat & Alerts can optionally show Battle.net whispers and character whispers from the same friend in one thread. **Peer Link** and **Whisperwell-only group chats** are still in beta. If you and a friend try them out, feedback is appreciated: use `/ww debug` and open a [GitHub issue](https://github.com/Co2Noss/Whisperwell/issues) or join our [Discord](https://discord.gg/wyGwzUSb6k)!
+> **v1.4.5 — Who language, Peer Link out of beta, ConsolePort frames.** Who shows each peer's WoW client language. Peer Link and Whisperwell-only group chats leave beta with Forever name matching fixes. ConsolePort can cursor the whisper, Who, and History windows.
 
 > **Privacy is yours to set.** Open **Settings → Privacy** (`/ww options`) to control typing indicators, read receipts, style sharing, nudges, User Discovery (`/ww who`), stranger Requests, and blocks. Discovery is for meeting other Whisperwell players — not for spam.
 
@@ -20,9 +20,14 @@
 <p align="center">
   <a href="https://github.com/Co2Noss/Whisperwell"><img src="https://img.shields.io/github/stars/Co2Noss/Whisperwell?style=for-the-badge&label=GitHub%20Stars%20%E2%AD%90&logo=github&color=yellow" alt="GitHub Stars"></a>
   <a href="https://www.curseforge.com/wow/addons/whisperwell"><img src="https://cf.way2muchnoise.eu/full_1840958_Downloads.svg?badge_style=for_the_badge" alt="CurseForge Downloads"></a>
-  <a href="https://github.com/Co2Noss/Whisperwell/releases"><img src="https://img.shields.io/badge/version-1.4.4-0cd29f?style=for-the-badge" alt="Version 1.4.4"></a>
+  <a href="https://github.com/Co2Noss/Whisperwell/releases"><img src="https://img.shields.io/badge/version-1.4.5-0cd29f?style=for-the-badge" alt="Version 1.4.5"></a>
   <a href="https://discord.gg/wyGwzUSb6k"><img src="https://img.shields.io/badge/Discord-Join%20Server-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Join Discord"></a>
 </p>
+
+## What's new in 1.4.5
+- **Who client language:** Discovery announces your WoW locale. The Who window shows a Language column and tooltip.
+- **Peer Link & group chats:** out of beta. Forever First Last / First-Last membership and whisper targets match consistently; accepted invites reopen closed rooms.
+- **ConsolePort:** whisper window, separate windows, Who, and History register for the ConsolePort UI cursor when that addon is installed.
 
 ## What's new in 1.4.4
 - **Name separator:** Appearance can put a space, colon, pipe, dash, middle dot, angle bracket, double chevron, tilde, or double colon between the name and the message. Space stays the default. The settings preview follows the choice.
@@ -119,7 +124,7 @@ A Sunwell button can sit on the minimap. Left-click opens the whisper windows, r
 
 The title bar holds hover-tooltip icons for Copy, Invite, Guild Invite, Who, Pin, Note, and Clear. Copy copies the whole conversation. Ctrl+A copies all of it in the thread, and dragging over one line copies just that line. URLs in whispers are clickable and open a copyable link dialog: links from strangers are amber with a safety warning, while friends and saved trusted contacts are blue with no warning. Right-click a contact to trust or stop trusting them, or to add them as a friend (hidden when they already are one). A narrow list drops the name and fills that column with the class icon. A few emoticons, such as :), show as emoji. A new whisper can flash the game icon on the taskbar while WoW is in the background.
 
-## Whisperwell Peer Link & Group Chats (Beta)
+## Whisperwell Peer Link & Group Chats
 
 When both players use Whisperwell, conversations link automatically over the `WHISPERWELL` addon channel:
 

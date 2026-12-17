@@ -1,0 +1,12 @@
+---
+description: WhisperwellDiscovery Who protocol and shared fields
+globs: Whisperwell/{Discovery,Hub,Options}.lua
+alwaysApply: false
+---
+
+# User Discovery / Who
+
+- Protocol stays `3`. HI/R payload: `3|KIND|Name-Realm|version|share|class|zone|locale`.
+- Locale is `GetLocale()` (ASCII like `enUS`). Older clients ignore the trailing field; missing locale stays nil.
+- Zone on the wire prefers `#mapId` so each client can localize. Do not send accented zone text.
+- Who shows Language from the stored locale. Privacy copy must mention client language.

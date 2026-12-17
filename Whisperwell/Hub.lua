@@ -884,6 +884,9 @@ local function build()
 
     place()
     ns.PaintWindow(frame)
+    if ns.GamePad and ns.GamePad.RegisterConsolePort then
+        ns.GamePad.RegisterConsolePort(frame)
+    end
     ns.Restyle()
     frame.wwReflow = function()
         if thread and thread.key then
@@ -1252,6 +1255,9 @@ local function ensureSolo(key)
     }
     solos[key] = solo
     ns.PaintWindow(win)
+    if ns.GamePad and ns.GamePad.RegisterConsolePort then
+        ns.GamePad.RegisterConsolePort(win)
+    end
     ns.Restyle()
     win.wwReflow = function()
         local item = solos[key]
@@ -1821,22 +1827,26 @@ end
 
 local function whoColWidths(win)
     local total = (win and win:GetWidth() or 560) - 20
-    if total < 400 then total = 400 end
-    local verW = 60
-    local classW = 100
-    local fixed = 22 + classW + verW + 24
+    if total < 440 then total = 440 end
+    local verW = 56
+    local langW = 48
+    local classW = 96
+    local fixed = 22 + classW + langW + verW + 32
     local flex = math.max(160, total - fixed)
     local userW = math.floor(flex * 0.57 + 0.5)
     local locW = flex - userW
-    return total, userW, classW, locW, verW
+    return total, userW, classW, locW, langW, verW
 end
 
 local function layoutWhoColumns(win)
     if not win or not win.hUser then return end
-    local total, userW, classW, locW, verW = whoColWidths(win)
+    local total, userW, classW, locW, langW, verW = whoColWidths(win)
     win.hUser:SetWidth(userW)
     win.hClass:SetWidth(classW)
     win.hLoc:SetWidth(locW)
+    if win.hLang then
+        win.hLang:SetWidth(langW)
+    end
     win.hVer:SetWidth(verW)
     if win.child then
         win.child:SetWidth(total)
@@ -1847,6 +1857,9 @@ local function layoutWhoColumns(win)
             row.name:SetWidth(userW)
             row.class:SetWidth(classW)
             row.zone:SetWidth(locW)
+            if row.lang then
+                row.lang:SetWidth(langW)
+            end
             row.ver:SetWidth(verW)
         end
     end
@@ -2003,18 +2016,25 @@ local function ensureWhoWindow()
     hLoc:SetWidth(150)
     hLoc:SetJustifyH("LEFT")
     hLoc:SetText(ns.L("Location"))
+    local hLang = head:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    hLang:SetPoint("LEFT", hLoc, "RIGHT", 8, 0)
+    hLang:SetWidth(48)
+    hLang:SetJustifyH("LEFT")
+    hLang:SetText(ns.L("Language"))
     local hVer = head:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    hVer:SetPoint("LEFT", hLoc, "RIGHT", 8, 0)
-    hVer:SetWidth(60)
+    hVer:SetPoint("LEFT", hLang, "RIGHT", 8, 0)
+    hVer:SetWidth(56)
     hVer:SetJustifyH("LEFT")
     hVer:SetText(ns.L("Version"))
     ns.TrackFont(hUser, "message")
     ns.TrackFont(hClass, "message")
     ns.TrackFont(hLoc, "message")
+    ns.TrackFont(hLang, "message")
     ns.TrackFont(hVer, "message")
     win.hUser = hUser
     win.hClass = hClass
     win.hLoc = hLoc
+    win.hLang = hLang
     win.hVer = hVer
 
     local footnote = win:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
@@ -2072,6 +2092,9 @@ local function ensureWhoWindow()
     win.emptyLbl = emptyLbl
 
     ns.PaintWindow(win)
+    if ns.GamePad and ns.GamePad.RegisterConsolePort then
+        ns.GamePad.RegisterConsolePort(win)
+    end
     hideExtraCloseButtons()
     dressGrip(win, 440, 240, 960, 760, function()
         layoutWhoColumns(win)
@@ -2168,6 +2191,10 @@ local function showWhoRowTip(owner)
     local classText = (owner.userClass and owner.userClass ~= "") and classLabel(owner.userClass) or ns.L("Class unknown")
     local zoneText = (u.zone and u.zone ~= "") and u.zone or ns.L("Somewhere in Azeroth")
     GameTooltip:AddLine(classText .. "  ·  " .. zoneText, 0.82, 0.82, 0.86, true)
+    local lang = (type(u.locale) == "string" and u.locale ~= "") and u.locale or nil
+    if lang then
+        GameTooltip:AddLine(ns.Lf("Client language: %s", lang), 0.82, 0.82, 0.86, true)
+    end
     GameTooltip:AddLine(" ")
     GameTooltip:AddLine(whoSourceBlurb(u), 0.70, 0.85, 1.0, true)
     local ver = tostring(u.version or "?")
@@ -2271,13 +2298,18 @@ renderWhoWindow = function()
         row.zone:SetPoint("LEFT", row.class, "RIGHT", 8, 0)
         row.zone:SetWidth(150)
         row.zone:SetJustifyH("LEFT")
+        row.lang = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        row.lang:SetPoint("LEFT", row.zone, "RIGHT", 8, 0)
+        row.lang:SetWidth(48)
+        row.lang:SetJustifyH("LEFT")
         row.ver = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        row.ver:SetPoint("LEFT", row.zone, "RIGHT", 8, 0)
-        row.ver:SetWidth(60)
+        row.ver:SetPoint("LEFT", row.lang, "RIGHT", 8, 0)
+        row.ver:SetWidth(56)
         row.ver:SetJustifyH("LEFT")
         ns.TrackFont(row.name, "message")
         ns.TrackFont(row.class, "message")
         ns.TrackFont(row.zone, "message")
+        ns.TrackFont(row.lang, "message")
         ns.TrackFont(row.ver, "message")
         row:SetScript("OnEnter", function(self)
             setWhoRowHot(self, true)
@@ -2340,6 +2372,15 @@ renderWhoWindow = function()
             end
             row.zone:SetText((u.zone and u.zone ~= "") and u.zone or "?")
             row.zone:SetTextColor(0.82, 0.82, 0.82)
+            if row.lang then
+                if type(u.locale) == "string" and u.locale ~= "" then
+                    row.lang:SetText(u.locale)
+                    row.lang:SetTextColor(0.82, 0.88, 0.94)
+                else
+                    row.lang:SetText("?")
+                    row.lang:SetTextColor(0.72, 0.72, 0.72)
+                end
+            end
             row.ver:SetText("v" .. tostring(u.version or "?"))
             row.ver:SetTextColor(0.85, 0.92, 1.0)
             row:Show()

@@ -406,7 +406,7 @@ do
     end
     check("release notes use only the in-game changelog", ok and string.find(notes, "Merge remote-tracking", 1, true) == nil)
 end
-check("changelog keeps the last ten versions", #ns.CHANGES == 10 and ns.CHANGES[10].version == "1.2.1")
+check("changelog keeps the last ten versions", #ns.CHANGES == 10 and ns.CHANGES[10].version == "1.2.2")
 check("version falls back to the build constant without a toc value", ns.Version() == ns.VERSION)
 local savedAddOns = C_AddOns
 C_AddOns = { GetAddOnMetadata = function() return "1.2.3" end }
@@ -415,6 +415,7 @@ C_AddOns = { GetAddOnMetadata = function() return "@project-version@" end }
 check("placeholder toc uses the build constant", ns.Version() == ns.VERSION)
 C_AddOns = savedAddOns
 check("DebugReport includes trusted, history, and notice", string.find(report, "Trusted contacts: ", 1, true) ~= nil and string.find(report, "History: ready", 1, true) ~= nil and string.find(report, "Notice: strip=", 1, true) ~= nil)
+check("DebugReport includes client locale", string.find(report, "Locale=" .. tostring(GetLocale()), 1, true) ~= nil)
 local debugOk, debugErr = pcall(SlashCmdList.WHISPERWELL, "debug")
 check("debug slash works without chat", debugOk == true)
 if not debugOk then
@@ -1060,6 +1061,10 @@ do
 
     local joined = ns.Peer.AcceptGroupInvite(gotInv)
     check("AcceptGroupInvite creates and joins room", joined ~= nil and joined.group == true and ns.Peer.MemberCount(joined) == 2)
+    joined.closed = true
+    local reopened = ns.Peer.AcceptGroupInvite(gotInv)
+    check("AcceptGroupInvite clears a closed group flag",
+        reopened == joined and joined.closed == nil)
     local listed = false
     local allList = ns.List()
     for i = 1, #allList do
@@ -1079,6 +1084,23 @@ do
     -- Leave group
     ns.Peer.LeaveGroup(joined)
     check("LeaveGroup removes room locally", ns.convos[joined.key] == nil)
+
+    -- Forever: First Last and First-Last must match as the same group member.
+    forever()
+    local foreverPeer = { key = "Ada-Shoeberry", name = "Ada-Shoeberry", msgs = {} }
+    ns.convos[foreverPeer.key] = foreverPeer
+    ns.Peer.Greet(foreverPeer)
+    local foreverRoom = ns.Peer.CreateGroup("Forever Room", foreverPeer)
+    ns.Peer.OnMessage("WHISPER", "Ada Shoeberry",
+        ns.Peer.Encode("GRP_HELLO", foreverRoom.groupId, foreverRoom.secret))
+    local msgCountBefore = #foreverRoom.msgs
+    ns.Peer.OnMessage("WHISPER", "Ada-Shoeberry",
+        ns.Peer.Encode("GRP_MSG", foreverRoom.groupId, "Ada Shoeberry", 1, "hello forever"))
+    check("Forever group treats First Last sender as First-Last member",
+        #foreverRoom.msgs == msgCountBefore + 1)
+    ns.Peer.LeaveGroup(foreverRoom)
+    ns.convos[foreverPeer.key] = nil
+    retail()
 
     -- Offline relay. A fresh room, with only me in it at first.
     local room = ns.Peer.CreateGroup("Relay Test", nil)
@@ -2126,20 +2148,26 @@ do
             end,
         }
         local encHI = ns.Discovery.EncodeAnnounce()
-        local kHI, nHI, vHI, mHI, cHI, zHI = ns.Discovery.Decode(encHI)
+        local kHI, nHI, vHI, mHI, cHI, zHI, lHI = ns.Discovery.Decode(encHI)
         check("Discovery HI encode/decode round-trip",
             kHI == "HI" and type(nHI) == "string" and type(vHI) == "string" and mHI == "everyone")
         check("Discovery encode keeps ASCII printable payloads on Lua 5.1",
             type(encHI) == "string" and string.find(encHI, "[^\32-\126]") == nil)
         check("Discovery announce sends stable zone id not localized text",
-            type(encHI) == "string" and string.find(encHI, "|#85$", 1, false) ~= nil
+            type(encHI) == "string" and string.find(encHI, "|#85|", 1, true) ~= nil
             and zHI == "#85")
+        check("Discovery announce shares client locale",
+            lHI == GetLocale()
+            and type(encHI) == "string"
+            and string.find(encHI, "|" .. GetLocale() .. "$", 1, false) ~= nil)
         ns.Discovery.ResetForTest()
         ns.SetSetting("discoveryOn", true, true)
-        ns.Discovery.OnMessage("CHANNEL", "Vionna-Hammer", "3|HI|Vionna-Hammer|1.4.1|everyone|ROGUE|#85")
+        ns.Discovery.OnMessage("CHANNEL", "Vionna-Hammer", "3|HI|Vionna-Hammer|1.4.1|everyone|ROGUE|#85|deDE")
         local listed = ns.Discovery.List()
         check("Discovery resolves zone id to local client name",
             #listed == 1 and listed[1].zone == "Tirisfal Glades" and listed[1].zoneId == 85)
+        check("Discovery stores shared client locale",
+            #listed == 1 and listed[1].locale == "deDE")
         check("Discovery.ResolveZone maps id field for display",
             ns.Discovery.ResolveZone("#85") == "Tirisfal Glades"
             and ns.Discovery.ResolveZone("Orgrimmar") == "Orgrimmar")
@@ -2149,14 +2177,17 @@ do
         listed = ns.Discovery.List()
         check("Discovery still accepts legacy localized zone text",
             #listed == 1 and listed[1].zone == "Orgrimmar" and listed[1].zoneId == nil)
+        check("Discovery keeps locale nil for older announces without it",
+            #listed == 1 and listed[1].locale == nil)
         _G.C_Map = prevMap
         ns.Discovery.ResetForTest()
         ns.SetSetting("discoveryOn", true, true)
     end
     local encHI = ns.Discovery.EncodeAnnounce()
-    local kHI, nHI, vHI, mHI = ns.Discovery.Decode(encHI)
+    local kHI, nHI, vHI, mHI, _, _, lSelf = ns.Discovery.Decode(encHI)
     check("Discovery HI encode/decode without map APIs still works",
-        kHI == "HI" and type(nHI) == "string" and type(vHI) == "string" and mHI == "everyone")
+        kHI == "HI" and type(nHI) == "string" and type(vHI) == "string" and mHI == "everyone"
+        and lSelf == GetLocale())
 
     local encQ = ns.Discovery.EncodeQuery()
     local kQ, nQ, vQ, mQ = ns.Discovery.Decode(encQ)
@@ -2164,9 +2195,10 @@ do
         kQ == "Q" and type(nQ) == "string" and type(vQ) == "string" and mQ == nil)
 
     local encR = ns.Discovery.EncodeReply()
-    local kR, nR, vR, mR = ns.Discovery.Decode(encR)
+    local kR, nR, vR, mR, _, _, lR = ns.Discovery.Decode(encR)
     check("Discovery R encode/decode round-trip",
-        kR == "R" and type(nR) == "string" and type(vR) == "string" and mR == "everyone")
+        kR == "R" and type(nR) == "string" and type(vR) == "string" and mR == "everyone"
+        and lR == GetLocale())
 
     check("Discovery.Decode rejects malformed and secret payloads",
         ns.Discovery.Decode("1|HI|Alice-Area52|1.5.0|everyone") == nil
@@ -2202,6 +2234,8 @@ do
         local me = ns.Discovery.Self()
         check("Discovery Self uses local version only for the You row",
             me and me.version == ns.VERSION and me.source == "self")
+        check("Discovery Self includes local client locale",
+            me and me.locale == GetLocale())
     end
     do
         local c = ns.EnsureCharacter("WhoWhisper-Area52", "MAGE")

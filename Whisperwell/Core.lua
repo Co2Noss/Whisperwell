@@ -564,8 +564,15 @@ end
 function ns.DebugReport()
     local version = ns.Version()
     local build, _, _, iface = GetBuildInfo()
+    local clientLocale = "?"
+    if type(GetLocale) == "function" then
+        local okLoc, loc = pcall(GetLocale)
+        if okLoc and type(loc) == "string" and loc ~= "" then
+            clientLocale = loc
+        end
+    end
     local lines = {
-        "Whisperwell " .. tostring(version) .. " | WoW " .. tostring(build or "?") .. " (" .. tostring(iface or "?") .. ") | Forever=" .. tostring(ns.IsForever and ns.IsForever() or false),
+        "Whisperwell " .. tostring(version) .. " | WoW " .. tostring(build or "?") .. " (" .. tostring(iface or "?") .. ") | Forever=" .. tostring(ns.IsForever and ns.IsForever() or false) .. " | Locale=" .. clientLocale,
         "AddOns: EllesmereUI=" .. tostring(addonOn("EllesmereUI")) .. " EllesmereUIChat=" .. tostring(addonOn("EllesmereUIChat")) .. " EUIStandaloneChat=" .. tostring(addonOn("EUIStandaloneChat")),
         "Host=" .. hostName() .. " ChatReady=" .. tostring(ns.ChatReady()) .. " ChatFrame1=" .. tostring(ChatFrame1 ~= nil),
         "Init: skin=" .. tostring(ns.skinInstalled and true or false) .. " options=" .. tostring(ns.optionsInstalled and true or false) .. " unlock=" .. tostring(ns.stripUnlock and true or false),

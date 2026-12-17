@@ -2,7 +2,7 @@ local addonName, ns = ...
 
 -- The version this build reports. A packaged build replaces the placeholder in
 -- the .toc. That stamp wins only when it is the same version or newer.
-ns.VERSION = "1.4.4"
+ns.VERSION = "1.4.5"
 
 local function versionParts(v)
     local major, minor, patch = string.match(tostring(v or ""), "(%d+)%.(%d+)%.(%d+)")
@@ -38,8 +38,30 @@ end
 -- versions are kept. The first entry is the version this build reports.
 ns.CHANGES = {
     {
-        version = "1.4.4",
+        version = "1.4.5",
         current = true,
+        tag = "Update",
+        features = {
+            {
+                title = "Who Client Language",
+                desc = "User Discovery announces your WoW client language (GetLocale). The Who window shows a Language column and tooltip so you can see which language each peer is running.",
+                page = "Privacy",
+                focus = "Enable User Discovery",
+            },
+            {
+                title = "Peer Link & Group Chats",
+                desc = "Peer Link and Whisperwell-only group chats leave beta. Forever membership keys and whisper targets use First Last / First-Last consistently, accepted invites reopen closed rooms, and friends-only invites match trusted contacts by ToonKey.",
+                page = "Privacy",
+            },
+            {
+                title = "ConsolePort Cursor Frames",
+                desc = "When ConsolePort is installed, the whisper window, separate windows, Who, and History register for its UI cursor.",
+            },
+        },
+        fixes = {},
+    },
+    {
+        version = "1.4.4",
         tag = "Update",
         features = {
             {
@@ -267,21 +289,6 @@ ns.CHANGES = {
         fixes = {
             "Groups: accepting a group invite now opens and lists the group right away, with a themed invite popup and Leave group support.",
             "Guild Invite: fires directly on Retail while keeping the /ginvite copy box on WoW Forever.",
-        },
-    },
-    {
-        version = "1.2.1",
-        tag = "Hotfix",
-        features = {
-            {
-                title = "Escape Key Window Closing",
-                desc = "Escape closes the one window, or closes separate windows one at a time (most recently focused first) via UISpecialFrames with no combat taint.",
-                page = "Windows",
-            },
-        },
-        fixes = {
-            "Peer Link: room themes now render above the window skin with richer colors, vertical wash, header glow, 4-sided border, and input underline.",
-            "Input: clicking and typing in the reply box works cleanly in both one window and separate windows when a room theme is active.",
         },
     },
 }

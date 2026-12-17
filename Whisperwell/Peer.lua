@@ -343,6 +343,13 @@ local function cleanGroupName(v)
 end
 
 local function myPlayerName()
+    -- Prefer PlayerKey so Forever stays First-Last and retail stays Name-Realm.
+    if ns.PlayerKey then
+        local key = ns.PlayerKey()
+        if type(key) == "string" and key ~= "" then
+            return key
+        end
+    end
     if type(UnitName) == "function" then
         local name, realm = UnitName("player")
         if name and name ~= "" then
@@ -361,10 +368,16 @@ local function myPlayerName()
     return "You"
 end
 
--- Lowercase Name-Realm with no spaces. A bare name gets our own realm, so
--- "Zara" from the same realm matches "Zara-Area52".
+-- Lowercase Name-Realm (retail) or First-Last (Forever). ToonKey folds
+-- "First Last" and "First-Last" together so group membership matches both.
 local function memberKey(name)
     if type(name) ~= "string" or name == "" then return nil end
+    if ns.ToonKey then
+        local tk = ns.ToonKey(name)
+        if type(tk) == "string" and tk ~= "" then
+            return string.lower(tk)
+        end
+    end
     local key = string.lower(name)
     if not string.find(key, "-", 1, true) then
         local realm = type(GetNormalizedRealmName) == "function" and GetNormalizedRealmName() or nil
@@ -374,6 +387,20 @@ local function memberKey(name)
     end
     key = string.gsub(key, "%s", "")
     return key
+end
+
+local function whisperTarget(name)
+    if type(name) ~= "string" or name == "" then
+        return name
+    end
+    -- Forever whisper targets need the spaced First Last form.
+    if ns.IsForever and ns.IsForever() and ns.FriendName then
+        local display = ns.FriendName({ name = name })
+        if type(display) == "string" and display ~= "" then
+            return display
+        end
+    end
+    return name
 end
 
 local function sendToMember(targetName, payload)
@@ -387,7 +414,7 @@ local function sendToMember(targetName, payload)
         return false
     end
     if C_ChatInfo and type(C_ChatInfo.SendAddonMessage) == "function" then
-        local ok = ns.SafeCall("Peer.SendAddonMessage", C_ChatInfo.SendAddonMessage, PREFIX, payload, "WHISPER", targetName)
+        local ok = ns.SafeCall("Peer.SendAddonMessage", C_ChatInfo.SendAddonMessage, PREFIX, payload, "WHISPER", whisperTarget(targetName))
         return ok == true
     end
     return false
@@ -944,6 +971,7 @@ function ns.Peer.AcceptGroupInvite(inv)
     end
     local c = ensureGroupConvo(inv.roomId, inv.roomName)
     c.secret = inv.secret
+    c.closed = nil
     if type(inv.members) == "table" then
         for i = 1, #inv.members do
             addMember(c, inv.members[i])
@@ -1509,11 +1537,15 @@ local function onGroupMessage(kind, parts, sender)
             return true
         end
         if invMode == "friends" then
-            local senderConvo = ns.Get and ns.Get(sender)
+            local senderKey = (ns.ToonKey and ns.ToonKey(sender)) or sender
+            local senderConvo = (ns.Get and senderKey and ns.Get(senderKey))
+                or (ns.Get and ns.Get(sender))
             local allowed = false
             if senderConvo and (senderConvo.bn or (ns.IsFriend and ns.IsFriend(senderConvo)) or (ns.IsTrusted and ns.IsTrusted(senderConvo))) then
                 allowed = true
-            elseif ns.IsFriend and ns.IsFriend({ name = sender }) then
+            elseif ns.IsFriend and ns.IsFriend({ name = senderKey or sender }) then
+                allowed = true
+            elseif ns.IsTrusted and ns.IsTrusted({ name = senderKey or sender, key = senderKey or sender }) then
                 allowed = true
             end
             if not allowed then

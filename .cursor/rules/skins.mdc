@@ -1,0 +1,11 @@
+---
+description: Window themes stay; art theme packs are shelved
+globs: Whisperwell/{Themes,Look}.lua
+alwaysApply: false
+---
+
+# Skins / theme packs
+
+- Keep host-matching window themes (Ellesmere, Blizzard, ElvUI, GW2, W2UI, RealUI, Minimal) and peer room accent washes.
+- Do not invest in art theme packs or expansion chrome packs unless players ask for them.
+- Small look tweaks only (message colors, optional rounding) — not bundled skins.

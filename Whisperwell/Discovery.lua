@@ -10,6 +10,7 @@ local MAX_NAME = 64
 local MAX_VERSION = 16
 local MAX_CLASS = 20
 local MAX_ZONE = 48
+local MAX_LOCALE = 8
 local MAX_USERS = 200
 local ENTRY_TTL = 900
 local JOIN_DELAY = 60
@@ -107,6 +108,19 @@ local function myClassToken()
         return nil
     end
     return cleanField(classToken, MAX_CLASS)
+end
+
+-- WoW client language code from GetLocale (enUS, deDE, zhCN, ...). ASCII only,
+-- so it stays safe on the discovery wire next to Name-Realm and zone ids.
+local function myLocale()
+    if type(GetLocale) ~= "function" then
+        return nil
+    end
+    local ok, loc = pcall(GetLocale)
+    if not ok then
+        return nil
+    end
+    return cleanField(loc, MAX_LOCALE)
 end
 
 local function myZoneName()
@@ -347,7 +361,7 @@ function ns.Discovery.Unhide(name)
     return true
 end
 
-local function encode(kind, nameRealm, version, shareMode, classToken, zoneName)
+local function encode(kind, nameRealm, version, shareMode, classToken, zoneName, locale)
     local cleanName = cleanField(nameRealm, MAX_NAME)
     local cleanVer = cleanField(version, MAX_VERSION)
     if not cleanName or not cleanVer then
@@ -358,7 +372,9 @@ local function encode(kind, nameRealm, version, shareMode, classToken, zoneName)
         local mode = (type(shareMode) == "string" and VALID_SHARE[shareMode]) and shareMode or "everyone"
         local cls = cleanField(classToken, MAX_CLASS) or ""
         local zone = cleanField(zoneName, MAX_ZONE) or ""
-        msg = DISC_PROTO .. "|" .. kind .. "|" .. cleanName .. "|" .. cleanVer .. "|" .. mode .. "|" .. cls .. "|" .. zone
+        local loc = cleanField(locale, MAX_LOCALE) or ""
+        -- Locale is optional for older clients: they ignore trailing fields.
+        msg = DISC_PROTO .. "|" .. kind .. "|" .. cleanName .. "|" .. cleanVer .. "|" .. mode .. "|" .. cls .. "|" .. zone .. "|" .. loc
     elseif kind == "Q" then
         msg = DISC_PROTO .. "|Q|" .. cleanName .. "|" .. cleanVer
     else
@@ -375,7 +391,7 @@ function ns.Discovery.EncodeAnnounce()
     if not me then
         return nil
     end
-    return encode("HI", me, myVersion(), ns.Discovery.ShareMode(), myClassToken(), myZoneWire())
+    return encode("HI", me, myVersion(), ns.Discovery.ShareMode(), myClassToken(), myZoneWire(), myLocale())
 end
 
 function ns.Discovery.EncodeQuery()
@@ -391,7 +407,7 @@ function ns.Discovery.EncodeReply()
     if not me then
         return nil
     end
-    return encode("R", me, myVersion(), ns.Discovery.ShareMode(), myClassToken(), myZoneWire())
+    return encode("R", me, myVersion(), ns.Discovery.ShareMode(), myClassToken(), myZoneWire(), myLocale())
 end
 
 function ns.Discovery.Self()
@@ -408,6 +424,7 @@ function ns.Discovery.Self()
         class = myClassToken(),
         zone = zone,
         zoneId = zoneId,
+        locale = myLocale(),
         source = "self",
         lastSeen = nowEpoch(),
     }
@@ -450,7 +467,9 @@ function ns.Discovery.Decode(payload)
         end
         local classToken = cleanField(parts[6], MAX_CLASS)
         local zoneName = cleanField(parts[7], MAX_ZONE)
-        return kind, nameRealm, version, shareMode, classToken, zoneName
+        -- Missing on 1.4.4 and earlier announces; empty string means unknown.
+        local locale = cleanField(parts[8], MAX_LOCALE)
+        return kind, nameRealm, version, shareMode, classToken, zoneName, locale
     elseif kind == "Q" then
         return kind, nameRealm, version, nil
     end
@@ -596,7 +615,7 @@ function ns.Discovery.Prune(now)
     return removed
 end
 
-local function storeUser(nameRealm, version, shareMode, source, now, classToken, zoneField, kind)
+local function storeUser(nameRealm, version, shareMode, source, now, classToken, zoneField, kind, locale)
     local key = normalizeKey(nameRealm)
     if not key then
         return false
@@ -631,6 +650,7 @@ local function storeUser(nameRealm, version, shareMode, source, now, classToken,
         class = classToken,
         zone = zoneName,
         zoneId = zoneId,
+        locale = cleanField(locale, MAX_LOCALE),
         lastSeen = ts,
         source = source or "channel",
         kind = (kind == "HI" or kind == "R" or kind == "peer") and kind or nil,
@@ -811,7 +831,7 @@ function ns.Discovery.OnMessage(channel, sender, payload, bnGameId)
     if sender ~= nil and not isPlain(sender) then
         return true
     end
-    local kind, nameRealm, version, shareMode, classToken, zoneName = ns.Discovery.Decode(payload)
+    local kind, nameRealm, version, shareMode, classToken, zoneName, locale = ns.Discovery.Decode(payload)
     if not kind then
         return true
     end
@@ -821,7 +841,7 @@ function ns.Discovery.OnMessage(channel, sender, payload, bnGameId)
     end
     if kind == "HI" or kind == "R" then
         local src = sourceForChannel(channel, sender or nameRealm, bnGameId)
-        storeUser(nameRealm, version, shareMode, src, nil, classToken, zoneName, kind)
+        storeUser(nameRealm, version, shareMode, src, nil, classToken, zoneName, kind, locale)
         return true
     elseif kind == "Q" then
         local mode = ns.Discovery.ShareMode()

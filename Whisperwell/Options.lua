@@ -826,7 +826,7 @@ local function page(pageName, parent, y)
                     set("discoveryOn", v and true or false)
                 end
             end,
-            L("Opt in to join the public WhisperwellDiscovery channel. Your character name, realm, and addon version will be visible to everyone on that channel."))
+            L("Opt in to join the public WhisperwellDiscovery channel. Your character name, realm, addon version, and client language will be visible to everyone on that channel."))
         y = y - h
         _, h = W:Dropdown(parent, L("Discovery sharing"), y,
             {

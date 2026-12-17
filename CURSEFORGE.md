@@ -6,10 +6,15 @@
 
 Whisperwell keeps your whispers beside EllesmereUI chat, instead of leaving them in the default whisper popups. A side strip shows your recent conversations, and a whisper window holds the whole thread.
 
-> **Version 1.4.4 — Name separator and combined friend whispers**
-> Appearance can set the mark between a speaker's name and the message. Chat & Alerts can optionally show Battle.net whispers and character whispers from the same friend in one thread. Peer Link and **Whisperwell-only group chats** (with offline relay sync) are still in beta. We still need testers — if you run into anything or have ideas, please grab `/ww debug` and share feedback on [GitHub Issues](https://github.com/Co2Noss/Whisperwell/issues) or [Discord](https://discord.gg/wyGwzUSb6k)!
+> **Version 1.4.5 — Who language, Peer Link out of beta, ConsolePort frames**
+> Who shows each peer's WoW client language. Peer Link and Whisperwell-only group chats leave beta with Forever name matching fixes. ConsolePort can cursor the whisper, Who, and History windows. Feedback welcome on [GitHub Issues](https://github.com/Co2Noss/Whisperwell/issues) or [Discord](https://discord.gg/wyGwzUSb6k)!
 
 > **Privacy is yours to set.** Open **Settings → Privacy** (`/ww options`) to control typing indicators, read receipts, style sharing, nudges, User Discovery (`/ww who`), stranger Requests, and blocks. Discovery is for meeting other Whisperwell players — not for spam.
+
+## What's new in 1.4.5
+- **Who client language:** Discovery announces your WoW locale. The Who window shows a Language column and tooltip.
+- **Peer Link & group chats:** out of beta. Forever First Last / First-Last membership and whisper targets match consistently; accepted invites reopen closed rooms.
+- **ConsolePort:** whisper window, separate windows, Who, and History register for the ConsolePort UI cursor when that addon is installed.
 
 ## What's new in 1.4.4
 - **Name separator:** choose a space, colon, pipe, dash, middle dot, angle bracket, double chevron, tilde, or double colon between the name and the message. Space stays the default.
@@ -116,7 +121,7 @@ Auto follows your chat. You can also pick a fixed look: Blizzard, ElvUI, Ellesme
 - Optional minimap button
 - Settings live in the Whisperwell section of the EllesmereUI options
 
-## Whisperwell Peer Link & Group Chats (Beta)
+## Whisperwell Peer Link & Group Chats
 
 ![Whisperwell Peer Link](https://raw.githubusercontent.com/Co2Noss/Whisperwell/main/screenshots/peer-link.png)
 
@@ -135,7 +140,7 @@ When two Whisperwell users whisper each other, the conversation links automatica
 - `/ww options`: open settings
 - `/ww who`: open the Who window of discovered Whisperwell users
 - `/ww history`: open the history browser and exporter
-- `/ww group <name>`: start a Whisperwell-only group chat (beta)
+- `/ww group <name>`: start a Whisperwell-only group chat
 - `/ww demo`: show a few fake whispers so you can see the strip and window
 - `/ww demo clear`: remove the fake whispers
 - `/ww away your message`: set an away reply and turn it on
