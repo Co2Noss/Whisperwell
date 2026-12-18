@@ -788,17 +788,18 @@ local function page(pageName, parent, y)
         ns.SetSetting(key, value)
     end
     local _, h
-    -- Hide previews when leaving preview tabs; do not hide the slot we are
-    -- about to rebuild (that left the spacer without re-showing the mock).
+    -- Hide previews when leaving preview tabs. Never tie this to header OnHide —
+    -- a brief parent Hide during layout would stick the mock hidden. On other
+    -- tabs hide every preview (parent is the new page, not the old header).
     if not isSearchPrebuild then
         if pageName == "Windows" or pageName == "Appearance" then
             if ns.HideSettingsPreviewExcept then
                 ns.HideSettingsPreviewExcept(pageName)
             elseif ns.HideSettingsPreview then
-                ns.HideSettingsPreview(parent)
+                ns.HideSettingsPreview()
             end
         elseif ns.HideSettingsPreview then
-            ns.HideSettingsPreview(parent)
+            ns.HideSettingsPreview()
         end
     end
     if (pageName == "Windows" or pageName == "Appearance") and not isSearchPrebuild and ns.SettingsPreviewHeader then

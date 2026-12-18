@@ -54,6 +54,7 @@ local function buildPreview(header)
     accent:SetHeight(2)
     accent:SetPoint("TOPLEFT", mock, "TOPLEFT", 4, -2)
     accent:SetPoint("TOPRIGHT", mock, "TOPRIGHT", -4, -2)
+    accent:SetColorTexture(1, 1, 1, 1)
     local logo = mock:CreateTexture(nil, "ARTWORK")
     logo:SetTexture(LOGO)
     logo:SetSize(14, 14)
@@ -405,17 +406,10 @@ function ns.HideSettingsPreviewExcept(keepPage)
     end
 end
 
-local function ensureHeaderHideHook(header)
-    if not header or header.wwPreviewHideHooked then
-        return
-    end
-    header.wwPreviewHideHooked = true
-    if header.HookScript then
-        header:HookScript("OnHide", function()
-            ns.HideSettingsPreview(header)
-        end)
-    end
-end
+-- Do not HookScript OnHide on the page header. EllesmereUI briefly hides the
+-- scroll child during layout; an explicit box:Hide() there sticks after the
+-- parent is shown again and leaves an empty preview gap. Page builds call
+-- HideSettingsPreview / HideSettingsPreviewExcept instead.
 
 -- header is the scroll child. pageKey is "Appearance" / "Windows" so tab
 -- rebuilds reuse the same mock instead of orphaning it on a dead header.
@@ -437,7 +431,6 @@ function ns.SettingsPreviewHeader(header, width, yOffset, pageKey)
     end
     rawset(box, "_previewPageKey", slot)
     rawset(box, "_previewHeader", header)
-    ensureHeaderHideHook(header)
 
     local top = (type(yOffset) == "number" and yOffset or 0) - 4
     box:SetParent(header)
@@ -446,6 +439,9 @@ function ns.SettingsPreviewHeader(header, width, yOffset, pageKey)
     box:SetPoint("TOPRIGHT", header, "TOPRIGHT", -8, top)
     box:SetHeight(PREVIEW_H)
     box:Show()
+    if box.mock and box.mock.Show then
+        box.mock:Show()
+    end
 
     ns.RefreshSettingsPreview(box, width)
     return PREVIEW_H + 8

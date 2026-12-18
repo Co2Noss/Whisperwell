@@ -406,7 +406,7 @@ do
     end
     check("release notes use only the in-game changelog", ok and string.find(notes, "Merge remote-tracking", 1, true) == nil)
 end
-check("changelog keeps the last ten versions", #ns.CHANGES == 10 and ns.CHANGES[10].version == "1.2.3")
+check("changelog keeps the last ten versions", #ns.CHANGES == 10 and ns.CHANGES[10].version == "1.3.1")
 check("version falls back to the build constant without a toc value", ns.Version() == ns.VERSION)
 local savedAddOns = C_AddOns
 C_AddOns = { GetAddOnMetadata = function() return "1.2.3" end }
@@ -1690,7 +1690,7 @@ do
                 end
                 ns.SettingsPreviewHeader(header, 560, 0, pageName)
             elseif ns.HideSettingsPreview then
-                ns.HideSettingsPreview(header)
+                ns.HideSettingsPreview()
             end
         end
 
@@ -1700,6 +1700,13 @@ do
         check("appearance preview shows on first build",
             box1 and box1.mock and box1:IsShown() == true)
 
+        -- EllesmereUI may briefly Hide the scroll child during layout. An
+        -- OnHide → box:Hide() path would leave a permanent empty gap.
+        headerA1:Hide()
+        headerA1:Show()
+        check("appearance preview survives brief parent Hide/Show",
+            box1 and box1:IsShown() == true)
+
         tabBuild("Strip", headerA1)
         check("Strip build hides Appearance preview",
             box1 and box1:IsShown() == false)
@@ -1708,7 +1715,7 @@ do
         local headerA2 = makeSettingsFrame("Frame", scroll)
         tabBuild("Appearance", headerA2)
         local box2 = ns.SettingsPreviewBox("Appearance")
-        check("Appearance preview shows after tab switch rebuild",
+        check("appearance preview shows after tab switch rebuild",
             box2 and box2:IsShown() == true and box2.mock)
 
         ns.HideSettingsPreview()

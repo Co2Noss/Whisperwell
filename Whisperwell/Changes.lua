@@ -2,7 +2,7 @@ local addonName, ns = ...
 
 -- The version this build reports. A packaged build replaces the placeholder in
 -- the .toc. That stamp wins only when it is the same version or newer.
-ns.VERSION = "1.5.0"
+ns.VERSION = "1.5.1"
 
 local function versionParts(v)
     local major, minor, patch = string.match(tostring(v or ""), "(%d+)%.(%d+)%.(%d+)")
@@ -38,8 +38,16 @@ end
 -- versions are kept. The first entry is the version this build reports.
 ns.CHANGES = {
     {
-        version = "1.5.0",
+        version = "1.5.1",
         current = true,
+        tag = "Hotfix",
+        features = {},
+        fixes = {
+            "The Appearance settings preview shows again instead of a blank gap at the top of the tab.",
+        },
+    },
+    {
+        version = "1.5.0",
         tag = "Update",
         features = {
             {
@@ -285,25 +293,6 @@ ns.CHANGES = {
             "Strip: tiles no longer run off the bottom or side of the screen.",
             "Guild invite: Retail Midnight 12.1.7 protects C_GuildInfo.Invite, so Invite to Guild now opens the copyable /ginvite dialog on both Retail and WoW Forever instead of triggering ADDON_ACTION_FORBIDDEN.",
             "Mini card: closing a conversation with the trash icon now closes the mini card beside the chat too, instead of leaving it open on the closed conversation.",
-        },
-    },
-    {
-        version = "1.2.3",
-        tag = "Mini Patch",
-        features = {
-            {
-                title = "Settings: 6 Focused Tabs",
-                desc = "Reorganized Settings into Windows, Strip, Chat & Alerts, Peer Link, Appearance, and Changes. All saved settings are preserved.",
-                page = "Windows",
-            },
-            {
-                title = "Performance Pass",
-                desc = "Typing indicators and read receipts update only the status bar without rebuilding the message log, Battle.net friend lookups are cached, and hidden Hub renders wait until shown.",
-            },
-        },
-        fixes = {
-            "One Window: closing the last conversation now clears the right pane to the empty state instead of leaving the closed chat visible.",
-            "Cleanup: removed unused locale strings and deduplicated shared menu and prompt builders.",
         },
     },
 }
