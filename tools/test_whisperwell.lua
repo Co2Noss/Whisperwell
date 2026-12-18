@@ -1471,7 +1471,7 @@ do
     }
     local linkedCount = 0
     local allPagesValid = true
-    local sawTabAutoPage = false
+    local sawThemeCardsPage = false
     for i = 1, #ns.CHANGES do
         local feats = ns.CHANGES[i].features or {}
         for j = 1, #feats do
@@ -1481,13 +1481,13 @@ do
                 if not validPages[f.page] then
                     allPagesValid = false
                 end
-                if f.title == "Tab Autocomplete" and f.page == "Chat & Alerts" then
-                    sawTabAutoPage = true
+                if f.title == "Theme Cards" and f.page == "Appearance" then
+                    sawThemeCardsPage = true
                 end
             end
         end
     end
-    check("changelog features map to valid settings tabs", linkedCount >= 4 and allPagesValid and sawTabAutoPage)
+    check("changelog features map to valid settings tabs", linkedCount >= 4 and allPagesValid and sawThemeCardsPage)
 
     check("themeGroups cover every themeOrder id",
         type(ns.themeGroups) == "table" and type(ns.themeOrder) == "table")
