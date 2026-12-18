@@ -4,9 +4,11 @@ local LOGO = "Interface\\AddOns\\Whisperwell\\Media\\logo-ui.png"
 local PREVIEW_H = 232
 
 local previews = {}
--- Strong keys: "Appearance" / "Windows". Page headers are recreated each tab
--- build; weak header keys orphaned the mock and left an empty spacer.
-local byPage = {}
+-- One preview per settings page header (weak). Tab rebuilds create a new
+-- header, so a new mock. Strong by-page reuse left blank gaps after the old
+-- header was torn down (retail and Forever).
+local owned = {}
+setmetatable(owned, { __mode = "k" })
 
 local function paint(tex, color)
     if not tex or not color then
@@ -357,108 +359,40 @@ function ns.RefreshSettingsPreview(box, width)
     box.reply:SetPoint("BOTTOMRIGHT", box.chat, "BOTTOMRIGHT", 0, 0)
 end
 
-local function frameAlive(frame)
-    if type(frame) ~= "table" or type(frame.GetObjectType) ~= "function" then
-        return false
-    end
-    local ok, typ = pcall(frame.GetObjectType, frame)
-    return ok and typ ~= nil
-end
-
-local function hideOnePreview(box)
-    if not box then
-        return
-    end
-    if frameAlive(box) then
+function ns.HideSettingsPreview(header)
+    local box = header and owned[header]
+    if box then
         box:Hide()
     end
 end
 
-local function pruneByPage()
-    for page, box in pairs(byPage) do
-        if not box or not frameAlive(box) then
-            byPage[page] = nil
-        end
-    end
-end
-
-function ns.HideSettingsPreview(header)
-    pruneByPage()
-    if header then
-        for _, box in pairs(byPage) do
-            if box and rawget(box, "_previewHeader") == header then
-                hideOnePreview(box)
-            end
-        end
-        return
-    end
-    for _, box in pairs(byPage) do
-        hideOnePreview(box)
-    end
-end
-
-function ns.HideSettingsPreviewExcept(keepPage)
-    pruneByPage()
-    for page, box in pairs(byPage) do
-        if page ~= keepPage then
-            hideOnePreview(box)
-        end
-    end
-end
-
--- Do not HookScript OnHide on the page header. EllesmereUI briefly hides the
--- scroll child during layout; an explicit box:Hide() there sticks after the
--- parent is shown again and leaves an empty preview gap. Page builds call
--- HideSettingsPreview / HideSettingsPreviewExcept instead.
-
--- header is the scroll child. pageKey is "Appearance" / "Windows" so tab
--- rebuilds reuse the same mock instead of orphaning it on a dead header.
+-- header is the scroll child. Optional pageKey is ignored (kept for call sites).
 function ns.SettingsPreviewHeader(header, width, yOffset, pageKey)
-    local slot = pageKey
-    if type(slot) ~= "string" or slot == "" then
-        slot = "Appearance"
-    end
-    local box = byPage[slot]
-    local existingMock = box and rawget(box, "mock")
-    if box and not (frameAlive(box) and type(existingMock) == "table" and frameAlive(existingMock)) then
-        byPage[slot] = nil
-        box = nil
-    end
+    local box = owned[header]
     if not box then
         box = buildPreview(header)
-        byPage[slot] = box
+        owned[header] = box
         previews[#previews + 1] = box
+    else
+        box:SetParent(header)
     end
-    rawset(box, "_previewPageKey", slot)
-    rawset(box, "_previewHeader", header)
-
     local top = (type(yOffset) == "number" and yOffset or 0) - 4
-    box:SetParent(header)
     box:ClearAllPoints()
     box:SetPoint("TOPLEFT", header, "TOPLEFT", 8, top)
     box:SetPoint("TOPRIGHT", header, "TOPRIGHT", -8, top)
     box:SetHeight(PREVIEW_H)
     box:Show()
-    if box.mock and box.mock.Show then
-        box.mock:Show()
-    end
-
     ns.RefreshSettingsPreview(box, width)
     return PREVIEW_H + 8
 end
 
 function ns.RefreshSettingsPreviews()
-    local live = {}
     for i = 1, #previews do
         local box = previews[i]
-        if box and frameAlive(box) and box.mock and frameAlive(box.mock) then
-            live[#live + 1] = box
-            if box:IsShown() then
-                ns.RefreshSettingsPreview(box)
-            end
+        if box and box.IsShown and box:IsShown() then
+            ns.RefreshSettingsPreview(box)
         end
     end
-    previews = live
 end
 
 ns.OnChange(function(_, what)
@@ -467,10 +401,20 @@ ns.OnChange(function(_, what)
     end
 end)
 
--- Test harness: fetch the live mock for a settings preview tab.
-function ns.SettingsPreviewBox(pageKey)
-    if type(pageKey) ~= "string" or pageKey == "" then
+-- Test harness: preview owned by a settings page header.
+function ns.SettingsPreviewBox(header)
+    if header == nil then
         return nil
     end
-    return byPage[pageKey]
+    if type(header) == "table" then
+        return owned[header]
+    end
+    -- Legacy string pageKey: return the most recently shown preview.
+    for i = #previews, 1, -1 do
+        local box = previews[i]
+        if box and box.IsShown and box:IsShown() then
+            return box
+        end
+    end
+    return nil
 end

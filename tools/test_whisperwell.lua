@@ -406,7 +406,7 @@ do
     end
     check("release notes use only the in-game changelog", ok and string.find(notes, "Merge remote-tracking", 1, true) == nil)
 end
-check("changelog keeps the last ten versions", #ns.CHANGES == 10 and ns.CHANGES[10].version == "1.3.1")
+check("changelog keeps the last ten versions", #ns.CHANGES == 10 and ns.CHANGES[10].version == "1.3.2")
 check("version falls back to the build constant without a toc value", ns.Version() == ns.VERSION)
 local savedAddOns = C_AddOns
 C_AddOns = { GetAddOnMetadata = function() return "1.2.3" end }
@@ -1536,8 +1536,7 @@ do
         check("ThemeCardTip explains every theme", tipMissing == 0)
         check("SettingsPreviewHeader is available for Appearance preview",
             type(ns.SettingsPreviewHeader) == "function"
-            and type(ns.HideSettingsPreview) == "function"
-            and type(ns.HideSettingsPreviewExcept) == "function")
+            and type(ns.HideSettingsPreview) == "function")
         check("theme groups start collapsed",
             type(ns.IsThemeGroupOpen) == "function"
             and ns.IsThemeGroupOpen("looks") ~= true
@@ -1683,42 +1682,30 @@ do
         local prevRefreshPreview = ns.RefreshSettingsPreview
         ns.RefreshSettingsPreview = function() end
 
-        local function tabBuild(pageName, header)
-            if pageName == "Appearance" or pageName == "Windows" then
-                if ns.HideSettingsPreviewExcept then
-                    ns.HideSettingsPreviewExcept(pageName)
-                end
-                ns.SettingsPreviewHeader(header, 560, 0, pageName)
-            elseif ns.HideSettingsPreview then
-                ns.HideSettingsPreview()
-            end
-        end
-
+        -- Match Options.lua / 1.4.x: one mock per page header (weak-owned).
         local headerA1 = makeSettingsFrame("Frame", scroll)
-        tabBuild("Appearance", headerA1)
-        local box1 = ns.SettingsPreviewBox and ns.SettingsPreviewBox("Appearance")
+        ns.SettingsPreviewHeader(headerA1, 560, 0)
+        local box1 = ns.SettingsPreviewBox and ns.SettingsPreviewBox(headerA1)
         check("appearance preview shows on first build",
             box1 and box1.mock and box1:IsShown() == true)
 
-        -- EllesmereUI may briefly Hide the scroll child during layout. An
-        -- OnHide → box:Hide() path would leave a permanent empty gap.
         headerA1:Hide()
         headerA1:Show()
         check("appearance preview survives brief parent Hide/Show",
             box1 and box1:IsShown() == true)
 
-        tabBuild("Strip", headerA1)
-        check("Strip build hides Appearance preview",
-            box1 and box1:IsShown() == false)
-
+        -- Leaving Appearance destroys the old scroll child; a new header gets
+        -- a fresh mock (do not strongly reuse across rebuilds).
+        ns.HideSettingsPreview(headerA1)
         headerA1:Hide()
         local headerA2 = makeSettingsFrame("Frame", scroll)
-        tabBuild("Appearance", headerA2)
-        local box2 = ns.SettingsPreviewBox("Appearance")
+        ns.SettingsPreviewHeader(headerA2, 560, 0)
+        local box2 = ns.SettingsPreviewBox(headerA2)
         check("appearance preview shows after tab switch rebuild",
-            box2 and box2:IsShown() == true and box2.mock)
+            box2 and box2:IsShown() == true and box2.mock
+            and box2 ~= box1)
 
-        ns.HideSettingsPreview()
+        ns.HideSettingsPreview(headerA2)
         ns.RefreshSettingsPreview = prevRefreshPreview
         CreateFrame = prevCreateFrame
     end

@@ -6,9 +6,9 @@
 
 <p align="center"><strong>Whispers, next to the chat.</strong></p>
 
-<p align="center">Version 1.5.1</p>
+<p align="center">Version 1.5.2</p>
 
-> **v1.5.1 — Appearance preview hotfix.** The settings preview at the top of Appearance shows again instead of a blank gap. **v1.5.0** brought empty screens that help, start from the hub, mood & away, a welcome tour, and theme cards in collapsible folders.
+> **v1.5.2 — Appearance preview hotfix.** The settings preview is created fresh each time so it shows on retail and Forever. **v1.5.0** brought empty screens that help, start from the hub, mood & away, a welcome tour, and theme cards in collapsible folders.
 
 > **Privacy is yours to set.** Open **Settings → Privacy** (`/ww options`) to control typing indicators, read receipts, style sharing, nudges, User Discovery (`/ww who`), stranger Requests, and blocks. Discovery is for meeting other Whisperwell players — not for spam.
 
@@ -20,9 +20,12 @@
 <p align="center">
   <a href="https://github.com/Co2Noss/Whisperwell"><img src="https://img.shields.io/github/stars/Co2Noss/Whisperwell?style=for-the-badge&label=GitHub%20Stars%20%E2%AD%90&logo=github&color=yellow" alt="GitHub Stars"></a>
   <a href="https://www.curseforge.com/wow/addons/whisperwell"><img src="https://cf.way2muchnoise.eu/full_1840958_Downloads.svg?badge_style=for_the_badge" alt="CurseForge Downloads"></a>
-  <a href="https://github.com/Co2Noss/Whisperwell/releases"><img src="https://img.shields.io/badge/version-1.5.1-0cd29f?style=for-the-badge" alt="Version 1.5.1"></a>
+  <a href="https://github.com/Co2Noss/Whisperwell/releases"><img src="https://img.shields.io/badge/version-1.5.2-0cd29f?style=for-the-badge" alt="Version 1.5.2"></a>
   <a href="https://discord.gg/wyGwzUSb6k"><img src="https://img.shields.io/badge/Discord-Join%20Server-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Join Discord"></a>
 </p>
+
+## What's new in 1.5.2
+- **Fix:** Appearance preview is created fresh for each settings page again, so it shows on retail and Forever.
 
 ## What's new in 1.5.1
 - **Fix:** The Appearance settings preview shows again instead of a blank gap at the top of the tab.

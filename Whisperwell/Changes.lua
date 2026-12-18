@@ -2,7 +2,7 @@ local addonName, ns = ...
 
 -- The version this build reports. A packaged build replaces the placeholder in
 -- the .toc. That stamp wins only when it is the same version or newer.
-ns.VERSION = "1.5.1"
+ns.VERSION = "1.5.2"
 
 local function versionParts(v)
     local major, minor, patch = string.match(tostring(v or ""), "(%d+)%.(%d+)%.(%d+)")
@@ -38,8 +38,16 @@ end
 -- versions are kept. The first entry is the version this build reports.
 ns.CHANGES = {
     {
-        version = "1.5.1",
+        version = "1.5.2",
         current = true,
+        tag = "Hotfix",
+        features = {},
+        fixes = {
+            "Appearance preview is created fresh for each settings page again, so it shows on retail and Forever instead of a blank gap.",
+        },
+    },
+    {
+        version = "1.5.1",
         tag = "Hotfix",
         features = {},
         fixes = {
@@ -219,80 +227,6 @@ ns.CHANGES = {
         features = {},
         fixes = {
             "Keybinds: Toggle Whisperwell now appears in WoW's Key Bindings menu without unrecognized XML warnings at login. This fixes the warnings 1.3.1 introduced.",
-        },
-    },
-    {
-        version = "1.3.1",
-        tag = "Major Update",
-        features = {
-            {
-                title = "Update Notice",
-                desc = "Know when a newer Whisperwell is out. At login, Whisperwell asks your guild which versions are running, and you get one chat line if a newer build is out.",
-            },
-            {
-                title = "Tab Autocomplete",
-                desc = "Dimmed suggestions appear as you type common WoW words and phrases. Press Tab to complete. It also learns the words you use most. Manage learned words, build a never-suggest list, or turn it off in Chat & Alerts.",
-                page = "Chat & Alerts",
-                focus = "AUTOCOMPLETE",
-            },
-            {
-                title = "Quick Replies",
-                desc = "A + button beside the emoji button opens your saved snippets. Click one to send it, or Shift-click to drop it into the reply box and edit first. Edit up to 10 snippets or turn the button off in Chat & Alerts.",
-                page = "Chat & Alerts",
-                focus = "QUICK REPLIES",
-            },
-            {
-                title = "Long Whispers up to 800 Characters",
-                desc = "The reply box takes 800 characters with a live counter. Long messages split on word boundaries and never break a hyperlink.",
-            },
-            {
-                title = "Shift-Click Linking",
-                desc = "Shift-click items, spells, quests, and achievements to insert them into a Whisperwell reply box.",
-            },
-            {
-                title = "Drafts & Date Dividers",
-                desc = "Unsent text is kept for each conversation, even across a reload. Today, Yesterday, and date dividers mark each new day in a thread.",
-            },
-            {
-                title = "Window Scale, Sound Channel & Auto-Open",
-                desc = "Scale the whisper window, separate windows, and mini card from 75% to 150%. Pick the Master or SFX sound channel. Optionally open the window out of combat when a new whisper arrives.",
-                page = "Windows",
-                focus = "Window scale",
-            },
-            {
-                title = "Toggle Keybind",
-                desc = "Whisperwell now has a Toggle Whisperwell entry in WoW's Key Bindings menu.",
-            },
-            {
-                title = "Strip Overflow",
-                desc = "When more tiles are open than fit on screen, choose Wrap (another row or column), +N tile (a menu of the rest), or Scroll (arrows and mouse wheel). Set it in Strip.",
-                page = "Strip",
-                focus = "Strip overflow",
-            },
-            {
-                title = "Right-Click Settings",
-                desc = "Right-click the Whisperwell icon beside the chat to open Settings. Left-click still opens the whisper window.",
-                page = "Strip",
-                focus = "SIDE STRIP",
-            },
-            {
-                title = "Clickable Changelog",
-                desc = "Click any feature row that has a Settings tab to jump straight to it.",
-            },
-            {
-                title = "Single-Emoji Sizing",
-                desc = "Messages containing only a single emoji or emoticon render larger in the thread log (28px by default, adjustable from 16px to 48px in Appearance).",
-                page = "Appearance",
-                focus = "Single emoji size",
-            },
-        },
-        fixes = {
-            "Shift-click linking: items, weapons, spells, quests, and achievements now insert into a focused Whisperwell reply box from every Blizzard source, including bags and the character sheet.",
-            "Window drag: dragging the top bar no longer makes the hub or a separate window jump or bounce, including at window scales other than 100%.",
-            "Window position: saved positions stay put when the window scale changes.",
-            "Strip: tiles no longer run off the bottom or side of the screen.",
-            "Guild invite: Retail Midnight 12.1.7 protects C_GuildInfo.Invite, so Invite to Guild now opens the copyable /ginvite dialog on both Retail and WoW Forever instead of triggering ADDON_ACTION_FORBIDDEN.",
-            "Mini card: closing a conversation with the trash icon now closes the mini card beside the chat too, instead of leaving it open on the closed conversation.",
         },
     },
 }

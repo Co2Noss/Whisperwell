@@ -788,25 +788,14 @@ local function page(pageName, parent, y)
         ns.SetSetting(key, value)
     end
     local _, h
-    -- Hide previews when leaving preview tabs. Never tie this to header OnHide —
-    -- a brief parent Hide during layout would stick the mock hidden. On other
-    -- tabs hide every preview (parent is the new page, not the old header).
-    if not isSearchPrebuild then
-        if pageName == "Windows" or pageName == "Appearance" then
-            if ns.HideSettingsPreviewExcept then
-                ns.HideSettingsPreviewExcept(pageName)
-            elseif ns.HideSettingsPreview then
-                ns.HideSettingsPreview()
-            end
-        elseif ns.HideSettingsPreview then
-            ns.HideSettingsPreview()
-        end
-    end
+    -- Fresh preview per page header (same as 1.4.x). Old tab content goes away
+    -- with its scroll child; do not strongly reuse a mock across rebuilds.
     if (pageName == "Windows" or pageName == "Appearance") and not isSearchPrebuild and ns.SettingsPreviewHeader then
         local pw = parent and parent.GetWidth and parent:GetWidth() or nil
-        -- Inline preview; pageName keys the mock across tab rebuilds.
-        h = ns.SettingsPreviewHeader(parent, pw, y, pageName)
+        h = ns.SettingsPreviewHeader(parent, pw, y)
         y = y - h
+    elseif ns.HideSettingsPreview then
+        ns.HideSettingsPreview(parent)
     end
     if pageName == "Windows" then
         _, h = W:SectionHeader(parent, L("LAYOUT"), y)
