@@ -6,6 +6,7 @@ alwaysApply: false
 
 # Name separator
 
+- Nicknames are display-only (`ns.DisplayName` / UI underlines via `ns.RealName`). Whisper, friend, guild, and `|Hplayer|` targets use `ns.FriendName` / `c.name` — never the nickname.
 - `nameSep` defaults to `space`, which keeps the current thread look: a space between the name and the message.
 - Choices are space, colon, pipe, dash (ASCII hyphen), middle dot, angle bracket, double chevron, tilde, and double colon.
 - Draw the chosen separator through `ns.NameSepText()` / `ns.NameJoin()` on thread lines, the settings preview, the hub and tooltip "You" lines, and the side new-whisper notice.

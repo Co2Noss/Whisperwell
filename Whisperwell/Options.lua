@@ -4,14 +4,20 @@ local function L(text)
     return ns.L(text)
 end
 
+-- Match EllesmereUI SectionHeader / Toggle / Button left inset. Hand-built
+-- rows at 18 sat left of AWAY / Privacy headers. Short fields nest a bit
+-- further right under their parent toggle.
+local OPTIONS_INSET = 40
+local FIELD_INSET = 56
+
 local function blurb(parent, y, text)
     local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     local width = parent:GetWidth()
     if type(width) ~= "number" or width < 200 then
         width = 520
     end
-    fs:SetWidth(width - 36)
-    fs:SetPoint("TOPLEFT", parent, "TOPLEFT", 18, y)
+    fs:SetWidth(math.max(120, width - (OPTIONS_INSET * 2)))
+    fs:SetPoint("TOPLEFT", parent, "TOPLEFT", OPTIONS_INSET, y)
     fs:SetJustifyH("LEFT")
     fs:SetJustifyV("TOP")
     fs:SetWordWrap(true)
@@ -23,6 +29,58 @@ local function blurb(parent, y, text)
         height = 16
     end
     return height + 10
+end
+
+-- Short settings fields: left-aligned under the parent row, not full-bleed,
+-- and not a stubby fixed width that looks lost in a wide options pane.
+local function shortFieldWidth(parent, fraction, minW, maxW)
+    local pane = parent and parent.GetWidth and parent:GetWidth() or 0
+    if type(pane) ~= "number" or pane < 200 then
+        pane = 520
+    end
+    local w = math.floor(pane * (fraction or 0.55) + 0.5)
+    if w < (minW or 240) then
+        w = minW or 240
+    end
+    if w > (maxW or 480) then
+        w = maxW or 480
+    end
+    local cap = pane - (FIELD_INSET + OPTIONS_INSET)
+    if w > cap then
+        w = cap
+    end
+    return w
+end
+
+local function shortEditField(parent, y, label, width, maxLetters, initial, onSave)
+    local lbl = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    lbl:SetPoint("TOPLEFT", parent, "TOPLEFT", FIELD_INSET, y - 2)
+    lbl:SetText(label)
+    lbl:SetTextColor(0.75, 0.78, 0.80)
+    if ns.TrackFont then ns.TrackFont(lbl, "message") end
+    y = y - 18
+    local edit = CreateFrame("EditBox", nil, parent)
+    edit:SetFontObject("GameFontHighlight")
+    edit:SetAutoFocus(false)
+    edit:SetHeight(22)
+    edit:SetWidth(width)
+    edit:SetPoint("TOPLEFT", parent, "TOPLEFT", FIELD_INSET, y)
+    edit:SetMaxLetters(maxLetters or 120)
+    if edit.SetTextInsets then edit:SetTextInsets(6, 6, 0, 0) end
+    edit:SetText(initial or "")
+    if ns.TrackEdit then ns.TrackEdit(edit) end
+    if ns.SkinEdit then ns.SkinEdit(edit) end
+    edit:SetScript("OnEnterPressed", function(self)
+        if onSave then onSave(self) end
+        self:ClearFocus()
+    end)
+    edit:SetScript("OnEditFocusLost", function(self)
+        if onSave then onSave(self) end
+    end)
+    edit:SetScript("OnEscapePressed", function(self)
+        self:ClearFocus()
+    end)
+    return edit, y - 28
 end
 
 local function soundChoices(which)
@@ -389,6 +447,303 @@ local msgColorRowRefresh = {}
 local msgColorLastKey = nil
 local pickerWatchFrame
 
+-- Theme cards for Appearance (compact: icon + name; color lives in preview/tooltip).
+-- Groups collapse like Changes cards — closed by default.
+-- Do not TrackButton these — Ellesmere skin.Button would wipe custom paints.
+local THEME_CARD_W, THEME_CARD_H, THEME_CARD_GAP, THEME_CARD_COLS = 156, 40, 6, 3
+local THEME_GROUP_HEAD_H = 28
+local themeGroupOpen = {}
+local themeGroupsLayoutFn = nil
+
+function ns.ExpandThemeGroup(id)
+    if type(id) ~= "string" or id == "" then
+        return false
+    end
+    themeGroupOpen[id] = true
+    if type(themeGroupsLayoutFn) == "function" then
+        themeGroupsLayoutFn()
+    end
+    return true
+end
+
+function ns.IsThemeGroupOpen(id)
+    return themeGroupOpen[id] == true
+end
+
+local function paintThemeCard(card, selected)
+    local ar, ag, ab = 0.32, 0.82, 0.72
+    if ns.Accent then
+        local r, g, b = ns.Accent()
+        if type(r) == "number" then
+            ar, ag, ab = r, g, b
+        end
+    end
+    if card.edge then
+        if selected then
+            card.edge:SetColorTexture(ar, ag, ab, 0.95)
+        else
+            card.edge:SetColorTexture(1, 1, 1, 0.12)
+        end
+    end
+    if card.check then
+        card.check:SetShown(selected)
+        if selected then
+            card.check:SetColorTexture(ar, ag, ab, 1)
+        end
+    end
+    if card.bg then
+        if selected then
+            card.bg:SetColorTexture(ar, ag, ab, 0.12)
+        else
+            card.bg:SetColorTexture(0.08, 0.09, 0.11, 0.92)
+        end
+    end
+end
+
+local function themeSolid(tex, rgba, fallback)
+    local c = rgba or fallback
+    tex:SetColorTexture(c[1] or 0, c[2] or 0, c[3] or 0, 1)
+end
+
+local function themeSkinCards(parent, y, setTheme, after)
+    local groups = ns.themeGroups
+    if type(groups) ~= "table" then
+        return 0
+    end
+    local startY = y
+    local paneW = parent and parent.GetWidth and parent:GetWidth()
+    if type(paneW) ~= "number" or paneW < 200 then
+        paneW = 520
+    end
+    local innerW = paneW - (OPTIONS_INSET * 2)
+    local cols = THEME_CARD_COLS
+    local cardW = math.floor((innerW - (cols - 1) * THEME_CARD_GAP) / cols)
+    if cardW < 120 then
+        cardW = 120
+        cols = math.max(1, math.floor((innerW + THEME_CARD_GAP) / (cardW + THEME_CARD_GAP)))
+    elseif cardW > THEME_CARD_W + 28 then
+        cardW = THEME_CARD_W + 28
+    end
+    local cards = {}
+    local sections = {}
+
+    local function refreshAll()
+        local cur = ns.Setting("theme") or "AUTO"
+        for i = 1, #cards do
+            paintThemeCard(cards[i], cards[i].themeId == cur)
+        end
+    end
+
+    local function layoutThemeGroups()
+        local yy = startY
+        for i = 1, #sections do
+            local s = sections[i]
+            local h = THEME_GROUP_HEAD_H
+            if s.open then
+                h = THEME_GROUP_HEAD_H + s.bodyH
+            end
+            s.frame:ClearAllPoints()
+            s.frame:SetPoint("TOPLEFT", parent, "TOPLEFT", OPTIONS_INSET, yy)
+            s.frame:SetPoint("RIGHT", parent, "RIGHT", -OPTIONS_INSET, 0)
+            s.frame:SetHeight(h)
+            s.body:SetShown(s.open)
+            s.chevron:SetText(s.open and "^" or "v")
+            yy = yy - h - 8
+        end
+        -- Trailing Appearance rows (blurb, Style, …) live on `after` so they
+        -- slide with folder open/close — no OpenSettings rebuild needed.
+        if after and after.ClearAllPoints then
+            after:ClearAllPoints()
+            after:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, yy)
+            after:SetPoint("RIGHT", parent, "RIGHT", 0, 0)
+        end
+        themeGroupsLayoutFn = layoutThemeGroups
+        return (startY - yy)
+    end
+
+    local function bindGroupToggle(section)
+        return function()
+            section.open = not section.open
+            themeGroupOpen[section.id] = section.open
+            layoutThemeGroups()
+        end
+    end
+
+    for g = 1, #groups do
+        local group = groups[g]
+        local gid = group.id or ("g" .. tostring(g))
+        local order = group.order or {}
+        local open = themeGroupOpen[gid] == true
+
+        local frame = CreateFrame("Frame", nil, parent)
+        frame:SetWidth(innerW)
+
+        local header = CreateFrame("Button", nil, frame)
+        header:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+        header:SetPoint("RIGHT", frame, "RIGHT", 0, 0)
+        header:SetHeight(THEME_GROUP_HEAD_H)
+        if header.RegisterForClicks then
+            header:RegisterForClicks("LeftButtonUp")
+        end
+        if header.SetHighlightTexture then
+            header:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+        end
+
+        local title = header:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        title:SetPoint("LEFT", header, "LEFT", 4, 0)
+        title:SetText(L(group.title or ""))
+        title:SetTextColor(0.70, 0.74, 0.78, 1)
+        if ns.TrackFont then
+            ns.TrackFont(title, "message")
+        end
+
+        local count = header:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        count:SetPoint("LEFT", title, "RIGHT", 8, 0)
+        count:SetText(tostring(#order))
+        count:SetTextColor(0.50, 0.54, 0.58, 1)
+
+        local chevron = header:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        chevron:SetPoint("RIGHT", header, "RIGHT", -4, 0)
+        chevron:SetTextColor(0.68, 0.74, 0.78, 1)
+
+        local body = CreateFrame("Frame", nil, frame)
+        body:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -THEME_GROUP_HEAD_H)
+        body:SetPoint("RIGHT", frame, "RIGHT", 0, 0)
+        body:SetWidth(innerW)
+
+        local col, rowY = 0, -2
+        for i = 1, #order do
+            local id = order[i]
+            local card = CreateFrame("Button", nil, body)
+            card:SetSize(cardW, THEME_CARD_H)
+            card:SetPoint("TOPLEFT", body, "TOPLEFT",
+                col * (cardW + THEME_CARD_GAP), rowY)
+            card.themeId = id
+            card.wwThemeCard = true
+
+            local edge = card:CreateTexture(nil, "BACKGROUND", nil, -8)
+            edge:SetPoint("TOPLEFT", -1, 1)
+            edge:SetPoint("BOTTOMRIGHT", 1, -1)
+            edge:SetColorTexture(1, 1, 1, 0.12)
+            card.edge = edge
+
+            local bg = card:CreateTexture(nil, "BACKGROUND", nil, -7)
+            bg:SetAllPoints()
+            bg:SetColorTexture(0.08, 0.09, 0.11, 0.92)
+            card.bg = bg
+
+            local swatchBg, swatchAccent = ns.ThemeCardSwatches(id)
+            local chipEdge = card:CreateTexture(nil, "ARTWORK", nil, 1)
+            chipEdge:SetSize(28, 28)
+            chipEdge:SetPoint("LEFT", card, "LEFT", 8, 0)
+            chipEdge:SetColorTexture(1, 1, 1, 0.14)
+
+            local chip = card:CreateTexture(nil, "ARTWORK", nil, 2)
+            chip:SetSize(26, 26)
+            chip:SetPoint("CENTER", chipEdge, "CENTER", 0, 0)
+            local iconTex, iconAtlas = nil, nil
+            if ns.ThemeCardIcon then
+                iconTex, iconAtlas = ns.ThemeCardIcon(id)
+            end
+            local painted = false
+            if type(iconAtlas) == "string" and iconAtlas ~= "" and chip.SetAtlas then
+                local ok = pcall(chip.SetAtlas, chip, iconAtlas)
+                painted = ok == true
+            end
+            if not painted and (type(iconTex) == "string" or type(iconTex) == "number") then
+                local ok = pcall(chip.SetTexture, chip, iconTex)
+                painted = ok == true
+            end
+            if painted then
+                if chip.SetTexCoord then
+                    chip:SetTexCoord(0, 1, 0, 1)
+                end
+                chip:SetVertexColor(1, 1, 1, 1)
+            else
+                themeSolid(chip, swatchAccent, swatchBg or { 0.05, 0.05, 0.05 })
+            end
+
+            local name = card:CreateFontString(nil, "OVERLAY")
+            name:SetFontObject("GameFontHighlightSmall")
+            name:SetPoint("LEFT", chipEdge, "RIGHT", 8, 0)
+            name:SetPoint("RIGHT", card, "RIGHT", -16, 0)
+            name:SetJustifyH("LEFT")
+            name:SetWordWrap(false)
+            name:SetText(L(ns.ThemeLabel(id)))
+            name:SetTextColor(0.92, 0.94, 0.96, 1)
+            if ns.TrackFont then
+                ns.TrackFont(name, "message")
+            end
+
+            local check = card:CreateTexture(nil, "OVERLAY", nil, 5)
+            check:SetSize(7, 7)
+            check:SetPoint("TOPRIGHT", card, "TOPRIGHT", -5, -5)
+            check:SetColorTexture(0.32, 0.82, 0.72, 1)
+            check:Hide()
+            card.check = check
+
+            card:SetScript("OnEnter", function(self)
+                if (ns.Setting("theme") or "AUTO") ~= self.themeId then
+                    self.edge:SetColorTexture(1, 1, 1, 0.28)
+                end
+                local tip = ns.ThemeCardTip and ns.ThemeCardTip(self.themeId)
+                if type(tip) == "string" and tip ~= "" and GameTooltip then
+                    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+                    GameTooltip:SetText(L(ns.ThemeLabel(self.themeId)), 1, 1, 1, 1, true)
+                    GameTooltip:AddLine(L(tip), 0.78, 0.82, 0.86, true)
+                    if GameTooltip.SetFrameStrata then
+                        GameTooltip:SetFrameStrata("TOOLTIP")
+                    end
+                    GameTooltip:Show()
+                end
+            end)
+            card:SetScript("OnLeave", function(self)
+                paintThemeCard(self, (ns.Setting("theme") or "AUTO") == self.themeId)
+                if GameTooltip then
+                    GameTooltip:Hide()
+                end
+            end)
+            card:SetScript("OnClick", function(self)
+                if setTheme then
+                    setTheme(self.themeId)
+                end
+                refreshAll()
+            end)
+
+            cards[#cards + 1] = card
+            col = col + 1
+            if col >= cols then
+                col = 0
+                rowY = rowY - (THEME_CARD_H + THEME_CARD_GAP)
+            end
+        end
+        local bodyH
+        if col == 0 then
+            bodyH = math.abs(rowY) + 4
+        else
+            bodyH = math.abs(rowY) + THEME_CARD_H + THEME_CARD_GAP + 4
+        end
+        if #order == 0 then
+            bodyH = 4
+        end
+        body:SetHeight(bodyH)
+
+        local s = {
+            id = gid,
+            frame = frame,
+            body = body,
+            chevron = chevron,
+            bodyH = bodyH,
+            open = open,
+        }
+        header:SetScript("OnClick", bindGroupToggle(s))
+        sections[#sections + 1] = s
+    end
+
+    refreshAll()
+    return layoutThemeGroups()
+end
+
 local function page(pageName, parent, y)
     local host = ns.Host()
     local rawW = host and host.Widgets
@@ -433,12 +788,24 @@ local function page(pageName, parent, y)
         ns.SetSetting(key, value)
     end
     local _, h
+    -- Hide previews when leaving preview tabs; do not hide the slot we are
+    -- about to rebuild (that left the spacer without re-showing the mock).
+    if not isSearchPrebuild then
+        if pageName == "Windows" or pageName == "Appearance" then
+            if ns.HideSettingsPreviewExcept then
+                ns.HideSettingsPreviewExcept(pageName)
+            elseif ns.HideSettingsPreview then
+                ns.HideSettingsPreview(parent)
+            end
+        elseif ns.HideSettingsPreview then
+            ns.HideSettingsPreview(parent)
+        end
+    end
     if (pageName == "Windows" or pageName == "Appearance") and not isSearchPrebuild and ns.SettingsPreviewHeader then
         local pw = parent and parent.GetWidth and parent:GetWidth() or nil
-        h = ns.SettingsPreviewHeader(parent, pw, y)
+        -- Inline preview; pageName keys the mock across tab rebuilds.
+        h = ns.SettingsPreviewHeader(parent, pw, y, pageName)
         y = y - h
-    elseif ns.HideSettingsPreview then
-        ns.HideSettingsPreview(parent)
     end
     if pageName == "Windows" then
         _, h = W:SectionHeader(parent, L("LAYOUT"), y)
@@ -697,7 +1064,7 @@ local function page(pageName, parent, y)
         _, h = W:Toggle(parent, L("Combine Battle.net and character whispers"), y,
             function() return ns.Setting("mergeWhispers") == true end,
             function(v) set("mergeWhispers", v and true or false) end,
-            L("When a Battle.net friend also whispers from a character, show both in one thread. Replies go out on the channel of the last message. Turning this off shows the two threads again."))
+            L("Put a friend's Battle.net and character whispers in one thread. Off until you turn it on. Replies use whichever channel they used last."))
         y = y - h
         _, h = W:Toggle(parent, L("Auto-open on incoming whisper"), y,
             function() return ns.Setting("autoOpen") == true end,
@@ -741,8 +1108,26 @@ local function page(pageName, parent, y)
         _, h = W:Toggle(parent, L("Away reply"), y,
             function() return ns.Setting("awayOn") and true or false end,
             function(v) set("awayOn", v and true or false) end,
-            L("While you are flagged Away, reply once every 15 minutes. Set the text with /ww away your message."))
+            L("While you're Away, Whisperwell replies once every 15 minutes. Edit the message below, or use /ww away."))
         y = y - h
+        if not isSearchPrebuild then
+            local _, nextY = shortEditField(
+                parent,
+                y,
+                L("Away message"),
+                shortFieldWidth(parent, 0.62, 320, 460),
+                120,
+                tostring(ns.Setting("awayText") or ns.DEFAULTS.awayText or ""),
+                function(self)
+                    local text = string.match(self:GetText() or "", "^%s*(.-)%s*$") or ""
+                    if text == "" then
+                        text = ns.DEFAULTS.awayText
+                    end
+                    set("awayText", text)
+                end
+            )
+            y = nextY
+        end
     elseif pageName == "Privacy" then
         _, h = W:SectionHeader(parent, L("WHISPERWELL LINK"), y)
         y = y - h
@@ -772,8 +1157,46 @@ local function page(pageName, parent, y)
                     ns.Peer.BroadcastStyle()
                 end
             end,
-            L("Share your chosen whisper color, font, and mood with linked peers."))
+            L("Share your whisper color, font, and mood with linked peers."))
         y = y - h
+        if not isSearchPrebuild then
+            local moodW = shortFieldWidth(parent, 0.45, 260, 340)
+            local _, nextY = shortEditField(
+                parent,
+                y,
+                L("Mood"),
+                moodW,
+                24,
+                tostring(ns.Setting("peerMood") or ""),
+                function(self)
+                    local text = string.match(self:GetText() or "", "^%s*(.-)%s*$") or ""
+                    if ns.Peer and ns.Peer.CleanMood then
+                        text = ns.Peer.CleanMood(text) or ""
+                    elseif #text > 24 then
+                        text = string.sub(text, 1, 24)
+                    end
+                    set("peerMood", text)
+                    if ns.Peer and ns.Peer.BroadcastStyle then
+                        ns.Peer.BroadcastStyle()
+                    end
+                end
+            )
+            y = nextY
+            local moodHelp = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            moodHelp:SetPoint("TOPLEFT", parent, "TOPLEFT", FIELD_INSET, y)
+            -- Use the full pane (not the short edit width) so this line doesn't wrap early.
+            local paneW = parent:GetWidth()
+            if type(paneW) ~= "number" or paneW < 200 then
+                paneW = 520
+            end
+            moodHelp:SetWidth(math.max(120, paneW - FIELD_INSET - OPTIONS_INSET))
+            moodHelp:SetJustifyH("LEFT")
+            moodHelp:SetWordWrap(true)
+            moodHelp:SetText(L("A short line linked peers can see on your Peer Link badge. Empty is fine."))
+            moodHelp:SetTextColor(0.62, 0.66, 0.70)
+            if ns.TrackFont then ns.TrackFont(moodHelp, "message") end
+            y = y - ((moodHelp:GetStringHeight() or 14) + 10)
+        end
         _, h = W:Toggle(parent, L("Allow nudges"), y,
             function() return ns.Setting("peerNudge") ~= false end,
             function(v) set("peerNudge", v and true or false) end,
@@ -826,7 +1249,7 @@ local function page(pageName, parent, y)
                     set("discoveryOn", v and true or false)
                 end
             end,
-            L("Opt in to join the public WhisperwellDiscovery channel. Your character name, realm, addon version, and client language will be visible to everyone on that channel."))
+            L("Join WhisperwellDiscovery so other players can find you in Who. They'll see your name, realm, version, and client language."))
         y = y - h
         _, h = W:Dropdown(parent, L("Discovery sharing"), y,
             {
@@ -902,23 +1325,49 @@ local function page(pageName, parent, y)
     elseif pageName == "Appearance" then
         _, h = W:SectionHeader(parent, L("THEME"), y)
         y = y - h
-        _, h = W:Dropdown(parent, L("Window theme"), y,
-            {
-                AUTO = L("Auto"),
-                BLIZZARD = L("Blizzard"),
-                ELVUI = L("ElvUI"),
-                ELLESMERE = L("EllesmereUI"),
-                GW2 = L("GW2 UI"),
-                W2UI = L("W2UI"),
-                REALUI = L("RealUI"),
-                MINIMAL = L("Minimal"),
-            },
-            function() return ns.Setting("theme") or "AUTO" end,
-            function(v) set("theme", v) end,
-            { "AUTO", "BLIZZARD", "ELVUI", "ELLESMERE", "GW2", "W2UI", "REALUI", "MINIMAL" },
-            L("Auto keeps the EllesmereUI skin. Blizzard Style and Classic WoW UI use Blizzard's panel instead. The WoW Forever chat look stays on the EllesmereUI skin. ElvUI, GW2 UI, and W2UI use that addon's own colors when it is installed. The preview above follows this."))
-        y = y - h
-        _, h = W:Dropdown(parent, L("Style"), y,
+        -- Live UI: theme folders + an `after` frame for everything below so
+        -- expand/collapse can reflow without OpenSettings. Search prebuild
+        -- still needs a Dropdown label for the index.
+        local bodyParent = parent
+        local bodyY = y
+        local themeH = 0
+        local afterFrame = nil
+        if isSearchPrebuild then
+            _, h = W:Dropdown(parent, L("Window theme"), bodyY,
+                {
+                    AUTO = L("Auto"),
+                    BLIZZARD = L("Blizzard"),
+                    ELVUI = L("ElvUI"),
+                    ELLESMERE = L("EllesmereUI"),
+                    GW2 = L("GW2 UI"),
+                    W2UI = L("W2UI"),
+                    REALUI = L("RealUI"),
+                    MINIMAL = L("Minimal"),
+                    CELESTIAL = L("Brass Night"),
+                    OBSIDIAN = L("Deep Glass"),
+                    FOLIO = L("Field Journal"),
+                    TACTICAL = L("Scout's Kit"),
+                    HALO = L("Radiant"),
+                    VELVET = L("Soft Blush"),
+                    NORDIC = L("Frostline"),
+                    AUTUMN = L("Harvest Ember"),
+                    STARLIGHT = L("Violet Mist"),
+                },
+                function() return ns.Setting("theme") or "AUTO" end,
+                function(v) set("theme", v) end,
+                ns.themeOrder,
+                L("Auto keeps the EllesmereUI skin. Blizzard Style and Classic WoW UI use Blizzard's panel instead. The WoW Forever chat look stays on the EllesmereUI skin. ElvUI, GW2 UI, and W2UI use that addon's own colors when it is installed. Extra looks use their own palettes. The preview above follows this."))
+            bodyY = bodyY - h
+        else
+            afterFrame = CreateFrame("Frame", nil, parent)
+            afterFrame:EnableMouse(false)
+            themeH = themeSkinCards(parent, y, function(v) set("theme", v) end, afterFrame)
+            bodyParent = afterFrame
+            bodyY = 0
+            h = blurb(bodyParent, bodyY, L("Auto keeps the EllesmereUI skin. Blizzard Style and Classic WoW UI use Blizzard's panel instead. The WoW Forever chat look stays on the EllesmereUI skin. ElvUI, GW2 UI, and W2UI use that addon's own colors when it is installed. Extra looks use their own palettes. The preview above follows this."))
+            bodyY = bodyY - h
+        end
+        _, h = W:Dropdown(bodyParent, L("Style"), bodyY,
             {
                 match = L("Match EllesmereUI"),
                 soft = L("Soft"),
@@ -930,14 +1379,14 @@ local function page(pageName, parent, y)
             function(v) set("look", v) end,
             { "match", "soft", "compact", "class", "inset" },
             L("How the conversation is drawn on top of your EllesmereUI theme."))
-        y = y - h
-        _, h = W:Toggle(parent, L("Soft fade"), y,
+        bodyY = bodyY - h
+        _, h = W:Toggle(bodyParent, L("Soft fade"), bodyY,
             function() return ns.Setting("fade") and true or false end,
             function(v) set("fade", v and true or false) end,
             L("The whisper window, separate windows, the card, and the emoji grid fade in and out. Starts off. Unread tiles on the strip stay visible."))
-        y = y - h
-        _, h = W:SectionHeader(parent, L("MESSAGE COLORS"), y)
-        y = y - h
+        bodyY = bodyY - h
+        _, h = W:SectionHeader(bodyParent, L("MESSAGE COLORS"), bodyY)
+        bodyY = bodyY - h
         local function msgColorGet(key)
             local r, g, b
             if ns.ParseHexColor then
@@ -965,26 +1414,26 @@ local function page(pageName, parent, y)
         hookColorPickerSaveLabel()
         local inColorRow, outColorRow
         if type(W.ColorPicker) == "function" then
-            inColorRow, h = W:ColorPicker(parent, L("Incoming message color"), y,
+            inColorRow, h = W:ColorPicker(bodyParent, L("Incoming message color"), bodyY,
                 function() return msgColorGet("msgColorIn") end,
                 msgColorSet("msgColorIn"),
                 false)
-            y = y - h
-            outColorRow, h = W:ColorPicker(parent, L("Outgoing message color"), y,
+            bodyY = bodyY - h
+            outColorRow, h = W:ColorPicker(bodyParent, L("Outgoing message color"), bodyY,
                 function() return msgColorGet("msgColorOut") end,
                 msgColorSet("msgColorOut"),
                 false)
-            y = y - h
+            bodyY = bodyY - h
             msgColorRowRefresh.msgColorIn = inColorRow
             msgColorRowRefresh.msgColorOut = outColorRow
         else
             -- Older EllesmereUI without ColorPicker: keep search labels working.
-            _, h = W:Button(parent, L("Incoming message color"), y, function() end)
-            y = y - h
-            _, h = W:Button(parent, L("Outgoing message color"), y, function() end)
-            y = y - h
+            _, h = W:Button(bodyParent, L("Incoming message color"), bodyY, function() end)
+            bodyY = bodyY - h
+            _, h = W:Button(bodyParent, L("Outgoing message color"), bodyY, function() end)
+            bodyY = bodyY - h
         end
-        _, h = W:Button(parent, L("Reset message colors"), y, function()
+        _, h = W:Button(bodyParent, L("Reset message colors"), bodyY, function()
             msgColorLive.msgColorIn = nil
             msgColorLive.msgColorOut = nil
             set("msgColorIn", "")
@@ -996,8 +1445,8 @@ local function page(pageName, parent, y)
                 outColorRow.RefreshSwatch()
             end
         end)
-        y = y - h
-        _, h = W:Dropdown(parent, L("Name separator"), y,
+        bodyY = bodyY - h
+        _, h = W:Dropdown(bodyParent, L("Name separator"), bodyY,
             {
                 space = L("Space"),
                 colon = L("Colon"),
@@ -1013,9 +1462,9 @@ local function page(pageName, parent, y)
             function(v) set("nameSep", v) end,
             { "space", "colon", "pipe", "dash", "dot", "angle", "chevron", "tilde", "colon2" },
             L("Character between the name and the message. Space keeps the current look."))
-        y = y - h
-        _, h = W:SectionHeader(parent, L("TYPE"), y)
-        y = y - h
+        bodyY = bodyY - h
+        _, h = W:SectionHeader(bodyParent, L("TYPE"), bodyY)
+        bodyY = bodyY - h
         local values, order
         if host.BuildFontDropdownData then
             values, order = host.BuildFontDropdownData()
@@ -1023,26 +1472,26 @@ local function page(pageName, parent, y)
             values = { __global = L("EUI Global Font") }
             order = { "__global" }
         end
-        _, h = W:Dropdown(parent, L("Font"), y, values,
+        _, h = W:Dropdown(bodyParent, L("Font"), bodyY, values,
             function() return ns.Setting("font") end,
             function(v) set("font", v) end,
             order,
             L("EUI Global Font follows the font chosen in EllesmereUI."))
-        y = y - h
-        _, h = W:Slider(parent, L("Message size"), y, 8, 24, 1,
+        bodyY = bodyY - h
+        _, h = W:Slider(bodyParent, L("Message size"), bodyY, 8, 24, 1,
             function() return ns.Setting("messageSize") end,
             function(v) set("messageSize", v) end)
-        y = y - h
-        _, h = W:Slider(parent, L("Name size"), y, 8, 24, 1,
+        bodyY = bodyY - h
+        _, h = W:Slider(bodyParent, L("Name size"), bodyY, 8, 24, 1,
             function() return ns.Setting("nameSize") end,
             function(v) set("nameSize", v) end)
-        y = y - h
-        _, h = W:Slider(parent, L("Single emoji size"), y, 16, 48, 2,
+        bodyY = bodyY - h
+        _, h = W:Slider(bodyParent, L("Single emoji size"), bodyY, 16, 48, 2,
             function() return ns.SingleEmojiSize() end,
             function(v) set("singleEmojiSize", v) end,
             L("Size in pixels when a message is just a single emoji."))
-        y = y - h
-        _, h = W:Dropdown(parent, L("Outline"), y,
+        bodyY = bodyY - h
+        _, h = W:Dropdown(bodyParent, L("Outline"), bodyY,
             {
                 __global = L("Match EllesmereUI"),
                 none = L("None"),
@@ -1052,9 +1501,143 @@ local function page(pageName, parent, y)
             function() return ns.Setting("outline") end,
             function(v) set("outline", v) end,
             { "__global", "none", "outline", "thick" })
-        y = y - h
+        bodyY = bodyY - h
+        if afterFrame then
+            local afterH = math.abs(bodyY)
+            afterFrame:SetHeight(afterH + 4)
+            y = y - themeH - afterH
+        else
+            y = bodyY
+        end
     elseif pageName == "Changes" then
         y = changesPage(parent, y)
+    elseif pageName == "Support" then
+        _, h = W:SectionHeader(parent, L("SUPPORT"), y)
+        y = y - h
+        y = y - blurb(parent, y, L("Stuck, found a bug, or just want to say hi? Discord is fastest for chat. GitHub Issues is best for reproducible bugs."))
+
+        _, h = W:SectionHeader(parent, L("LINKS"), y)
+        y = y - h
+        if not isSearchPrebuild then
+            local function supportLinkButton(label, iconPath, url, xOff)
+                local btn = CreateFrame("Button", nil, parent)
+                btn:SetSize(148, 36)
+                btn:SetPoint("TOPLEFT", parent, "TOPLEFT", OPTIONS_INSET + (xOff or 0), y)
+                local bg = btn:CreateTexture(nil, "BACKGROUND")
+                bg:SetAllPoints()
+                bg:SetColorTexture(0.10, 0.12, 0.14, 0.95)
+                local icon = btn:CreateTexture(nil, "ARTWORK")
+                icon:SetSize(22, 22)
+                icon:SetPoint("LEFT", 10, 0)
+                icon:SetTexture(iconPath)
+                local text = btn:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+                text:SetPoint("LEFT", icon, "RIGHT", 8, 0)
+                text:SetPoint("RIGHT", btn, "RIGHT", -8, 0)
+                text:SetJustifyH("LEFT")
+                text:SetText(label)
+                if ns.TrackFont then ns.TrackFont(text, "message") end
+                if ns.TrackButton then ns.TrackButton(btn) end
+                btn:SetScript("OnClick", function()
+                    if ns.ShowLink then
+                        ns.ShowLink(url, true)
+                    end
+                end)
+                btn:SetScript("OnEnter", function(self)
+                    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+                    GameTooltip:SetText(ns.L("Click to copy this link."), 1, 1, 1, 1, true)
+                    GameTooltip:SetFrameStrata("TOOLTIP")
+                    GameTooltip:Show()
+                end)
+                btn:SetScript("OnLeave", function()
+                    GameTooltip:Hide()
+                end)
+                return btn
+            end
+            supportLinkButton(
+                L("Discord"),
+                "Interface\\AddOns\\Whisperwell\\Media\\Support\\discord.png",
+                "https://discord.gg/wyGwzUSb6k",
+                0
+            )
+            supportLinkButton(
+                L("GitHub"),
+                "Interface\\AddOns\\Whisperwell\\Media\\Support\\github.png",
+                "https://github.com/Co2Noss/Whisperwell/issues",
+                160
+            )
+            y = y - 48
+        end
+
+        _, h = W:SectionHeader(parent, L("WELCOME TOUR"), y)
+        y = y - h
+        y = y - blurb(parent, y, L("New players get a short walkthrough of the strip and whisper window. Replay it anytime, or reset so it can offer again."))
+        if not isSearchPrebuild then
+            _, h = W:WideDualButton(parent, L("Replay welcome tour"), L("Reset tutorials"), y,
+                function()
+                    if ns.Tutorial and ns.Tutorial.Replay then
+                        ns.Tutorial.Replay()
+                    end
+                end,
+                function()
+                    if ns.Tutorial then
+                        if ns.Tutorial.Reset then
+                            ns.Tutorial.Reset()
+                        end
+                        if ns.Tutorial.SetNever then
+                            ns.Tutorial.SetNever(false)
+                        end
+                    end
+                    ns.Print("Tutorial reset. Open /ww or wait a moment for the welcome tour.")
+                end)
+            y = y - h
+        end
+
+        _, h = W:SectionHeader(parent, L("QUICK CHECKS"), y)
+        y = y - h
+        local checks = {
+            L("1. EllesmereUI Chat has to be on — standalone Chat, or Chat enabled in the suite."),
+            L("2. After an update, /reload once so Whisperwell and EllesmereUI load together."),
+            L("3. If the strip or window is missing, open Settings > Windows and turn the chat icon or minimap button back on."),
+            L("4. For a sticky bug, run /ww debug, copy the text, and paste it in Discord or a GitHub issue."),
+        }
+        for i = 1, #checks do
+            y = y - blurb(parent, y, checks[i])
+        end
+        if not isSearchPrebuild then
+            local debugBtn = CreateFrame("Button", nil, parent)
+            debugBtn:SetSize(180, 28)
+            debugBtn:SetPoint("TOPLEFT", parent, "TOPLEFT", OPTIONS_INSET, y)
+            local dbgBg = debugBtn:CreateTexture(nil, "BACKGROUND")
+            dbgBg:SetAllPoints()
+            dbgBg:SetColorTexture(0.10, 0.12, 0.14, 0.95)
+            local dbgLabel = debugBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+            dbgLabel:SetPoint("CENTER")
+            dbgLabel:SetText(L("Open /ww debug"))
+            if ns.TrackFont then ns.TrackFont(dbgLabel, "message") end
+            if ns.TrackButton then ns.TrackButton(debugBtn) end
+            debugBtn:SetScript("OnClick", function()
+                if ns.ShowDebug then
+                    ns.ShowDebug()
+                end
+            end)
+            y = y - 40
+        end
+
+        _, h = W:SectionHeader(parent, L("COMMANDS"), y)
+        y = y - h
+        y = y - blurb(parent, y, L("Type these in chat. /ww alone still opens or closes the window."))
+        local cmdLines = ns.SlashHelpLines and ns.SlashHelpLines() or {}
+        for i = 1, #cmdLines do
+            local line = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            line:SetPoint("TOPLEFT", parent, "TOPLEFT", OPTIONS_INSET, y)
+            line:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -OPTIONS_INSET, y)
+            line:SetJustifyH("LEFT")
+            line:SetWordWrap(true)
+            line:SetText(L(cmdLines[i]))
+            line:SetTextColor(0.78, 0.82, 0.84)
+            if ns.TrackFont then ns.TrackFont(line, "message") end
+            y = y - ((line:GetStringHeight() or 14) + 4)
+        end
     end
     if focusY and focusH then
         flashSetting(parent, focusY, focusH, focusWidget)
@@ -1334,6 +1917,30 @@ hookColorPickerSaveLabel = function()
     end)
 end
 
+local function accentHex()
+    local r, g, b = 12 / 255, 210 / 255, 157 / 255
+    if type(ns.Accent) == "function" then
+        local ar, ag, ab = ns.Accent()
+        if type(ar) == "number" and type(ag) == "number" and type(ab) == "number" then
+            r, g, b = ar, ag, ab
+        end
+    end
+    local function channel(v)
+        return math.max(0, math.min(255, math.floor(v * 255 + 0.5)))
+    end
+    return string.format("%02x%02x%02x", channel(r), channel(g), channel(b))
+end
+
+-- Same header pattern as TustUI: tagline, accent affiliation line, red support line.
+local function pluginDescription()
+    return L("Whisper conversations beside your chat.")
+        .. "\n|cff" .. accentHex()
+        .. L("Whisperwell is independently developed and is not affiliated with, endorsed by, or maintained by the EllesmereUI team.")
+        .. "|r\n|cffC62828"
+        .. L("The EllesmereUI team does not provide any support for the Whisperwell addon.")
+        .. "|r"
+end
+
 function ns.InstallOptions()
     if ns.optionsInstalled or not ns.ChatReady() then
         return
@@ -1350,8 +1957,8 @@ function ns.InstallOptions()
             {
                 key = "General",
                 title = "Whisperwell",
-                description = L("Whisper conversations beside your chat."),
-                pages = { "Windows", "Strip", "Chat & Alerts", "Privacy", "Appearance", "Changes" },
+                description = pluginDescription(),
+                pages = { "Windows", "Strip", "Chat & Alerts", "Privacy", "Appearance", "Changes", "Support" },
                 buildPage = function(pageName, parent, yOffset)
                     return page(pageName, parent, yOffset)
                 end,

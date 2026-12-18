@@ -15,6 +15,7 @@ ns.DEFAULTS = {
     maxLines = 80,
     awayOn = false,
     awayText = "I'm away right now. I'll get back to you soon.",
+    peerMood = "",
     look = "match",
     msgColorIn = "",
     msgColorOut = "",
@@ -143,6 +144,295 @@ function ns.DefaultQuickReplies()
         copy[i] = DEFAULT_QUICK_REPLIES[i]
     end
     return copy
+end
+
+-- One-shot player prompts / toasts (account-wide, not Settings toggles).
+function ns.PlayerFlag(key)
+    if type(key) ~= "string" or key == "" then
+        return nil
+    end
+    ns.InitDB()
+    local flags = WhisperwellDB.flags
+    if type(flags) ~= "table" then
+        return nil
+    end
+    return flags[key]
+end
+
+function ns.SetPlayerFlag(key, value)
+    if type(key) ~= "string" or key == "" then
+        return
+    end
+    ns.InitDB()
+    if type(WhisperwellDB.flags) ~= "table" then
+        WhisperwellDB.flags = {}
+    end
+    WhisperwellDB.flags[key] = value
+end
+
+-- Plain-language /ww help lines (testable without UI).
+function ns.SlashHelpLines()
+    return {
+        "/ww — open or close the whisper window",
+        "/ww help — list these commands",
+        "/ww options (or /ww config) — open Whisperwell settings",
+        "/ww who — open Who (other Whisperwell players)",
+        "/ww history — browse and export saved whispers",
+        "/ww group <name> — start a Whisperwell group chat",
+        "/ww demo — play a few fake whispers to try the strip",
+        "/ww demo clear — remove those fake conversations",
+        "/ww tutorial — replay the welcome tour",
+        "/ww tutorial reset — show the tour again next time",
+        "/ww away your message — set an away reply and turn it on",
+        "/ww away — turn that reply on or off",
+        "/ww debug — copyable diagnostics for bug reports",
+    }
+end
+
+function ns.PrintSlashHelp()
+    local lines = ns.SlashHelpLines()
+    if DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.AddMessage then
+        DEFAULT_CHAT_FRAME:AddMessage("|cff0cd29fWhisperwell:|r " .. ns.L("Commands"))
+        for i = 1, #lines do
+            DEFAULT_CHAT_FRAME:AddMessage("|cff9ad4c6" .. ns.L(lines[i]) .. "|r")
+        end
+    else
+        ns.Print("Commands")
+        for i = 1, #lines do
+            print("|cff9ad4c6" .. ns.L(lines[i]) .. "|r")
+        end
+    end
+end
+
+-- Left-list empty copy: only used when a search has no matches.
+-- A truly empty inbox stays blank; start actions live on the right pane.
+function ns.HubEmptyCopy(hasSearch)
+    if hasSearch then
+        return ns.L("Nothing matches that search.")
+    end
+    return ""
+end
+
+function ns.ThreadEmptyCopy()
+    return ns.L("Pick a conversation, or start a new whisper below.")
+end
+
+function ns.HistoryEmptyCopy(hasSearch)
+    if hasSearch then
+        return ns.L("Nothing matches that search.")
+    end
+    return ns.L("No saved history yet. Whispers you keep will show up here.")
+end
+
+-- Who empty: Discovery off vs waiting vs everyone hidden.
+function ns.WhoEmptyCopy()
+    if not (ns.Discovery and ns.Discovery.IsEnabled and ns.Discovery.IsEnabled()) then
+        return ns.L("User Discovery is off. Turn it on in Privacy to meet other Whisperwell players.")
+    end
+    local hidden = 0
+    if type(WhisperwellDB) == "table" and type(WhisperwellDB.discoveryHide) == "table" then
+        for _ in pairs(WhisperwellDB.discoveryHide) do
+            hidden = hidden + 1
+        end
+    end
+    local raw = 0
+    if ns.Discovery.Count then
+        -- Count visible; if zero with hides, explain.
+        raw = ns.Discovery.Count() or 0
+    end
+    if raw == 0 and hidden > 0 then
+        return ns.L("Everyone nearby is on your hide list. Clear hidden users in Privacy if you want them back.")
+    end
+    return ns.L("Waiting for other Whisperwell players on this realm...")
+end
+
+function ns.MaybePeerUnlockToast()
+    if ns.PlayerFlag("peerUnlockToastSeen") then
+        return false
+    end
+    ns.SetPlayerFlag("peerUnlockToastSeen", true)
+    ns.Print("Peer Link unlocked — typing, themes, and reactions are live in this chat.")
+    return true
+end
+
+function ns.MaybeWhatsNewNotice()
+    local ver = (ns.Version and ns.Version()) or ns.VERSION
+    if type(ver) ~= "string" or ver == "" then
+        return false
+    end
+    if ns.PlayerFlag("seenWhatsNew") == ver then
+        return false
+    end
+    local entry = ns.CHANGES and ns.CHANGES[1]
+    if not entry or entry.version ~= ver then
+        return false
+    end
+    local titles = {}
+    local feats = entry.features
+    if type(feats) == "table" then
+        for i = 1, math.min(3, #feats) do
+            if type(feats[i]) == "table" and type(feats[i].title) == "string" and feats[i].title ~= "" then
+                titles[#titles + 1] = feats[i].title
+            end
+        end
+    end
+    if #titles == 0 then
+        return false
+    end
+    ns.SetPlayerFlag("seenWhatsNew", ver)
+    local joined = table.concat(titles, ", ")
+    if DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.AddMessage then
+        DEFAULT_CHAT_FRAME:AddMessage("|cff0cd29fWhisperwell " .. ver .. ":|r " .. joined .. " — " .. ns.L("/ww options"))
+    end
+    return true
+end
+
+local optInPromptFrame
+
+local function ensureOptInPrompt()
+    if optInPromptFrame then
+        return optInPromptFrame
+    end
+    local frame = CreateFrame("Frame", "WhisperwellOptInPrompt", UIParent)
+    frame:SetSize(360, 120)
+    frame:SetPoint("CENTER", UIParent, "CENTER", 0, 60)
+    frame:SetFrameStrata("FULLSCREEN_DIALOG")
+    frame:EnableMouse(true)
+    frame:Hide()
+    if ns.RegisterPlate then
+        ns.RegisterPlate(frame)
+    end
+    local title = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    title:SetPoint("TOPLEFT", 14, -12)
+    title:SetPoint("TOPRIGHT", -14, -12)
+    title:SetJustifyH("LEFT")
+    title:SetWordWrap(true)
+    if ns.TrackFont then ns.TrackFont(title, "name") end
+    frame.title = title
+    local body = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    body:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -8)
+    body:SetPoint("TOPRIGHT", -14, -8)
+    body:SetJustifyH("LEFT")
+    body:SetWordWrap(true)
+    if ns.TrackFont then ns.TrackFont(body, "message") end
+    frame.body = body
+    local function makeBtn(label, x)
+        local b = CreateFrame("Button", nil, frame)
+        b:SetSize(100, 22)
+        b:SetPoint("BOTTOMLEFT", x, 12)
+        local bg = b:CreateTexture(nil, "BACKGROUND")
+        bg:SetAllPoints()
+        bg:SetColorTexture(0.18, 0.20, 0.22, 0.95)
+        local t = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        t:SetPoint("CENTER")
+        t:SetText(label)
+        if ns.TrackFont then ns.TrackFont(t, "message") end
+        if ns.TrackButton then ns.TrackButton(b) end
+        return b
+    end
+    frame.yesBtn = makeBtn(ns.L("Turn on"), 14)
+    frame.noBtn = makeBtn(ns.L("Not now"), 124)
+    frame:SetScript("OnShow", function(self)
+        if ns.PaintPlate then ns.PaintPlate(self) end
+    end)
+    optInPromptFrame = frame
+    return frame
+end
+
+function ns.ShowOptInPrompt(kind)
+    if InCombatLockdown and InCombatLockdown() then
+        return false
+    end
+    if kind == "merge" then
+        if ns.PlayerFlag("promptMergeDismissed") or ns.Setting("mergeWhispers") == true then
+            return false
+        end
+    elseif kind == "requests" then
+        if ns.PlayerFlag("promptRequestsDismissed") or ns.Setting("requestsOn") == true then
+            return false
+        end
+    else
+        return false
+    end
+    local frame = ensureOptInPrompt()
+    if frame:IsShown() then
+        return false
+    end
+    frame.kind = kind
+    if kind == "merge" then
+        frame.title:SetText(ns.L("Combine friend whispers?"))
+        frame.body:SetText(ns.L("This friend whispered on Battle.net and as a character. Put both in one thread?"))
+    else
+        frame.title:SetText(ns.L("Stranger Requests?"))
+        frame.body:SetText(ns.L("Whispers from people you don't know can land in a Requests list instead of your main inbox."))
+    end
+    frame.yesBtn:SetScript("OnClick", function()
+        if frame.kind == "merge" then
+            ns.SetSetting("mergeWhispers", true)
+            ns.SetPlayerFlag("promptMergeDismissed", true)
+        else
+            ns.SetSetting("requestsOn", true)
+            ns.SetPlayerFlag("promptRequestsDismissed", true)
+        end
+        frame:Hide()
+    end)
+    frame.noBtn:SetScript("OnClick", function()
+        if frame.kind == "merge" then
+            ns.SetPlayerFlag("promptMergeDismissed", true)
+        else
+            ns.SetPlayerFlag("promptRequestsDismissed", true)
+        end
+        frame:Hide()
+    end)
+    if ns.PaintPlate then ns.PaintPlate(frame) end
+    frame:Show()
+    return true
+end
+
+function ns.MaybePromptMergeWhispers(c)
+    if not c or ns.MergeWhispers() or ns.PlayerFlag("promptMergeDismissed") then
+        return false
+    end
+    -- Character side of a known Battle.net friend, or BNet with a linked character thread.
+    if c.bn then
+        local chars = ns.LinkedChars and ns.LinkedChars(c.bn) or {}
+        if #chars == 0 then
+            return false
+        end
+        for i = 1, #chars do
+            if chars[i] and ns.convos[chars[i].key] then
+                return ns.ShowOptInPrompt("merge")
+            end
+        end
+        return false
+    end
+    local map = WhisperwellDB and WhisperwellDB.bnetChars
+    local key = c.key
+    if type(map) ~= "table" or type(key) ~= "string" then
+        return false
+    end
+    local bnId = map[key] or map[string.lower(key)]
+    if not bnId then
+        return false
+    end
+    local bnKey = "bn:" .. tostring(bnId)
+    if ns.convos[bnKey] then
+        return ns.ShowOptInPrompt("merge")
+    end
+    return false
+end
+
+function ns.MaybePromptRequests(c)
+    if not c or c.bn or c.demo or c.request then
+        return false
+    end
+    if ns.Setting("requestsOn") == true or ns.PlayerFlag("promptRequestsDismissed") then
+        return false
+    end
+    if c.bn or (ns.IsTrusted and ns.IsTrusted(c)) or (ns.IsFriend and ns.IsFriend(c)) then
+        return false
+    end
+    return ns.ShowOptInPrompt("requests")
 end
 
 -- Splits a long message into chunks <= limit bytes (max 4), preferring word
@@ -883,6 +1173,12 @@ function ns.InitDB()
     if type(WhisperwellDB.bnetChars) ~= "table" then
         WhisperwellDB.bnetChars = {}
     end
+    if type(WhisperwellDB.flags) ~= "table" then
+        WhisperwellDB.flags = {}
+    end
+    if type(WhisperwellDB.tutorials) ~= "table" then
+        WhisperwellDB.tutorials = {}
+    end
 end
 
 function ns.Setting(key)
@@ -1094,6 +1390,7 @@ end
 
 -- Remember which character a Battle.net friend is playing. Old characters stay mapped
 -- so a later whisper from that character still lands in the same friend thread.
+local lastBNetCharScan = 0
 function ns.RememberBNetChars()
     if not ns.MergeWhispers() then
         return
@@ -1101,6 +1398,13 @@ function ns.RememberBNetChars()
     if type(BNGetNumFriends) ~= "function" or not C_BattleNet or type(C_BattleNet.GetFriendAccountInfo) ~= "function" then
         return
     end
+    -- ns.List() used to scan the full BNet roster on every Hub/Side refresh.
+    -- Skip only when GetTime has actually advanced (frozen clocks in tests still rescan).
+    local now = (type(GetTime) == "function" and GetTime()) or 0
+    if now > 0 and lastBNetCharScan > 0 and now ~= lastBNetCharScan and (now - lastBNetCharScan) < 30 then
+        return
+    end
+    lastBNetCharScan = now
     ns.InitDB()
     local okN, total = pcall(BNGetNumFriends)
     if not okN or type(total) ~= "number" then
@@ -2328,11 +2632,19 @@ function ns.ClearDemo()
     return any
 end
 
-function ns.PlayDemo()
+-- Optional maxLines limits how many demo messages play (tutorial uses 2).
+function ns.PlayDemo(maxLines)
     ns.ClearDemo()
     local gen = demoGen
+    local last = #DEMO_LINES
+    if type(maxLines) == "number" and maxLines > 0 then
+        last = math.min(maxLines, #DEMO_LINES)
+    end
     local function step(i)
         if gen ~= demoGen then
+            return
+        end
+        if i > last then
             return
         end
         local line = DEMO_LINES[i]
@@ -2347,7 +2659,7 @@ function ns.PlayDemo()
         end
         c.class = line.class
         ns.Add(c, line.text, false)
-        if i < #DEMO_LINES then
+        if i < last then
             C_Timer.After(1.5, function()
                 step(i + 1)
             end)
@@ -3063,6 +3375,10 @@ local function heard(event, ...)
     ns.Add(c, text, me)
     if not me then
         maybeAway(c)
+        if isNew and not c.request then
+            ns.MaybePromptRequests(c)
+        end
+        ns.MaybePromptMergeWhispers(c)
     end
     return "done"
 end
@@ -3328,16 +3644,16 @@ function ns.Ignore(c)
     end
 end
 
--- The name WIM uses for friend calls. Forever names keep the space ("First Last");
--- retail uses Name-Realm as it is.
+-- Wire name for whispers / friends / player links. Forever wants "First Last";
+-- retail keeps Name-Realm. Never use nicknames here — those are display-only.
 function ns.FriendName(c)
     if not c or type(c.name) ~= "string" or c.name == "" then
         return nil
     end
     if ns.IsForever() then
-        local display = ns.DisplayName(c)
-        if type(display) == "string" and display ~= "" then
-            return display
+        local real = ns.RealName(c)
+        if type(real) == "string" and real ~= "" then
+            return real
         end
     end
     return c.name
@@ -3408,6 +3724,11 @@ function ns.ShowTip(owner, c)
     GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
     local r, g, b = ns.ClassColor(c.class)
     GameTooltip:SetText(ns.DisplayName(c), r, g, b)
+    local nick = ns.Nickname and ns.Nickname(c)
+    local real = ns.RealName and ns.RealName(c)
+    if nick and type(real) == "string" and real ~= "" and real ~= nick then
+        GameTooltip:AddLine(real, 0.72, 0.72, 0.72, true)
+    end
     local note = ns.Note(c)
     if type(note) == "string" and note ~= "" then
         GameTooltip:AddLine(note, 0.8, 0.8, 0.8, true)
@@ -3475,6 +3796,57 @@ function ns.OpenSettings(pageName)
     end
     if type(host.OpenPlugin) == "function" then
         host.OpenPlugin("Whisperwell")
+    end
+end
+
+function ns.CloseSettings()
+    local function tryHide(f)
+        if type(f) ~= "table" or type(f.Hide) ~= "function" then
+            return false
+        end
+        local okShown, shown = pcall(function()
+            return f.IsShown and f:IsShown()
+        end)
+        if not okShown or not shown then
+            return false
+        end
+        local okHide = pcall(f.Hide, f)
+        return okHide == true
+    end
+
+    local host = ns.Host()
+    if type(host) == "table" then
+        if type(host.ClosePlugin) == "function" then
+            host.ClosePlugin("Whisperwell")
+            return
+        end
+        if type(host.HidePlugin) == "function" then
+            host.HidePlugin("Whisperwell")
+            return
+        end
+        local frames = {
+            host.frame, host.Frame, host.configFrame, host.ConfigFrame,
+            host.panel, host.Panel, host.window, host.Window,
+            host.settingsFrame, host.SettingsFrame, host.mainFrame, host.MainFrame,
+        }
+        for i = 1, #frames do
+            if tryHide(frames[i]) then
+                return
+            end
+        end
+    end
+    local names = {
+        "EllesmereUIFrame",
+        "EllesmereUIConfig",
+        "EllesmereUIConfigFrame",
+        "EllesmereUI_Config",
+        "EllesmereUIOptions",
+        "EllesmereUIOptionsFrame",
+    }
+    for i = 1, #names do
+        if tryHide(_G[names[i]]) then
+            return
+        end
     end
 end
 
@@ -3553,12 +3925,14 @@ end
 
 local promptFrames = {}
 
-local function makePromptDialog(name, titleText, maxLen, onSubmit)
+local function makePromptDialog(name, titleText, maxLen, onSubmit, opts)
     if promptFrames[name] then
         return promptFrames[name]
     end
+    opts = opts or {}
+    local showClear = opts.clear == true
     local frame = CreateFrame("Frame", name, UIParent)
-    frame:SetSize(280, 88)
+    frame:SetSize(280, showClear and 118 or 88)
     frame:SetPoint("CENTER", UIParent, "CENTER", 0, 80)
     frame:SetFrameStrata("FULLSCREEN_DIALOG")
     frame:EnableMouse(true)
@@ -3573,11 +3947,14 @@ local function makePromptDialog(name, titleText, maxLen, onSubmit)
     edit:SetSize(256, 22)
     edit:SetPoint("TOPLEFT", 12, -32)
     edit:SetMaxLetters(maxLen)
-    edit:SetScript("OnEnterPressed", function(self)
+    local function submit(text)
         if frame.convo and onSubmit then
-            onSubmit(frame.convo, self:GetText() or "")
+            onSubmit(frame.convo, text or "")
         end
         frame:Hide()
+    end
+    edit:SetScript("OnEnterPressed", function(self)
+        submit(self:GetText() or "")
     end)
     edit:SetScript("OnEscapePressed", function()
         frame:Hide()
@@ -3585,6 +3962,38 @@ local function makePromptDialog(name, titleText, maxLen, onSubmit)
     frame.edit = edit
     frame.title = title
     ns.TrackEdit(edit)
+
+    if showClear then
+        local function makePromptBtn(label, width)
+            local btn = CreateFrame("Button", nil, frame)
+            btn:SetSize(width or 72, 22)
+            local lbl = btn:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+            lbl:SetPoint("CENTER")
+            lbl:SetText(label)
+            btn.label = lbl
+            if ns.TrackFont then
+                ns.TrackFont(lbl, "message")
+            end
+            if ns.TrackButton then
+                ns.TrackButton(btn)
+            end
+            return btn
+        end
+        local okBtn = makePromptBtn(ns.L("OK"), 72)
+        okBtn:SetPoint("BOTTOMRIGHT", -12, 12)
+        okBtn:SetScript("OnClick", function()
+            submit(edit:GetText() or "")
+        end)
+        frame.okBtn = okBtn
+        local clearBtn = makePromptBtn(ns.L("Clear"), 72)
+        clearBtn:SetPoint("RIGHT", okBtn, "LEFT", -8, 0)
+        clearBtn:SetScript("OnClick", function()
+            edit:SetText("")
+            submit("")
+        end)
+        frame.clearBtn = clearBtn
+    end
+
     frame:SetScript("OnShow", function(self)
         if ns.PaintPlate then
             ns.PaintPlate(self)
@@ -3594,6 +4003,14 @@ local function makePromptDialog(name, titleText, maxLen, onSubmit)
         end
         if ns.SkinEdit then
             ns.SkinEdit(self.edit)
+        end
+        if ns.PaintEllesmere then
+            if self.okBtn then
+                ns.PaintEllesmere(self.okBtn)
+            end
+            if self.clearBtn then
+                ns.PaintEllesmere(self.clearBtn)
+            end
         end
         self.edit:SetFocus()
     end)
@@ -3628,7 +4045,7 @@ function ns.PromptNickname(c)
     if not c or c.group or c.demo then return end
     local frame = makePromptDialog("WhisperwellNickname", ns.L("Set nickname"), 32, function(convo, text)
         ns.SetNickname(convo, text)
-    end)
+    end, { clear = true })
     frame.convo = c
     frame.edit:SetText(ns.Nickname(c) or "")
     frame:Show()
@@ -3784,6 +4201,12 @@ local function showWhoTip(owner, c, info)
     GameTooltip:ClearLines()
     local title = c and ns.DisplayName(c) or info.name
     GameTooltip:SetText(title, r, g, b)
+    if c and ns.Nickname and ns.Nickname(c) then
+        local real = ns.RealName and ns.RealName(c)
+        if type(real) == "string" and real ~= "" and real ~= title then
+            GameTooltip:AddLine(real, 0.72, 0.72, 0.72, true)
+        end
+    end
     local parts = {}
     if info.level then
         parts[#parts + 1] = tostring(info.level)
@@ -4272,6 +4695,12 @@ ns.eventFrame:SetScript("OnEvent", function(_, event, ...)
         end
         if ns.Side and ns.Side.Init then
             ns.Side.Init()
+        end
+        if ns.MaybeWhatsNewNotice then
+            ns.MaybeWhatsNewNotice()
+        end
+        if ns.Tutorial and ns.Tutorial.Init then
+            ns.Tutorial.Init()
         end
         return
     end

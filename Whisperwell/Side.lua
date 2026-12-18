@@ -450,6 +450,50 @@ function ns.Side.IsOpen()
     return cardOpen and true or false
 end
 
+-- Logo + tile strip root (nil before Side.Init). Used by the welcome tour spotlight.
+function ns.Side.StripFrame()
+    if ready and anchor then
+        return anchor
+    end
+    return nil
+end
+
+-- Prefer the tiles row when it extends farther than the logo (coach placement).
+function ns.Side.StripPlaceFrame()
+    local root = ns.Side.StripFrame()
+    if not root then
+        return nil
+    end
+    if row and row.IsShown and row:IsShown() and row.GetRight and root.GetRight then
+        local rr = row:GetRight()
+        local ar = root:GetRight()
+        if type(rr) == "number" and type(ar) == "number" and rr > ar + 1 then
+            return row
+        end
+    end
+    return root
+end
+
+-- Visible strip tile for a conversation key (welcome tour spotlight).
+function ns.Side.TileForKey(key)
+    if type(key) ~= "string" or key == "" then
+        return nil
+    end
+    local want = ns.ViewKey and ns.ViewKey(key) or key
+    for i = 1, #tiles do
+        local button = tiles[i]
+        local c = button and button.convo
+        if c and button:IsShown() then
+            local ck = c.key
+            local view = ns.ViewKey and ns.ViewKey(ck) or ck
+            if ck == key or ck == want or view == key or view == want then
+                return button
+            end
+        end
+    end
+    return nil
+end
+
 function ns.Side.Place()
     if not ready or not anchor or not bubble or not row or not ChatFrame1 then return end
     if sizing then return end
@@ -1198,7 +1242,29 @@ function ns.Side.Init()
                 ns.Side.Close()
             end
         elseif thread and cardOpen and (key == cardKey or what == "settings" or (key and ns.ViewKey and ns.ViewKey(key) == cardKey)) then
-            thread:Refresh(what == "heard" or what == "sent", what == "settings")
+            if what ~= "presence" then
+                thread:Refresh(what == "heard" or what == "sent", what == "settings")
+            else
+                thread:Refresh(false, false)
+            end
+        end
+        -- Presence only needs status dots — full strip rebuild was optional work.
+        if what == "presence" then
+            for i = 1, #tiles do
+                local button = tiles[i]
+                local c = button and button.convo
+                if button and button:IsShown() and button.dot and c then
+                    local pinfo = (not c.group and not c.demo and ns.Presence and ns.Presence.Get) and ns.Presence.Get(c) or nil
+                    if pinfo and ns.Presence.StatusColor then
+                        local dr, dg, db = ns.Presence.StatusColor(pinfo.status)
+                        button.dot:SetColorTexture(dr, dg, db, 1)
+                        button.dot:Show()
+                    else
+                        button.dot:Hide()
+                    end
+                end
+            end
+            return
         end
         ns.Side.Refresh()
     end)

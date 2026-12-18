@@ -6,9 +6,9 @@
 
 <p align="center"><strong>Whispers, next to the chat.</strong></p>
 
-<p align="center">Version 1.4.5</p>
+<p align="center">Version 1.5.0</p>
 
-> **v1.4.5 — Who language, Peer Link out of beta, ConsolePort frames.** Who shows each peer's WoW client language. Peer Link and Whisperwell-only group chats leave beta with Forever name matching fixes. ConsolePort can cursor the whisper, Who, and History windows.
+> **v1.5.0 — Empty screens that help, start from the hub, mood & away.** Blank views offer a next step. Start a whisper by name or from online friends. Set mood and Away text in settings. Soft prompts, Peer Link unlock toast, `/ww help`, a skippable welcome tour (`/ww tutorial`), and Appearance theme cards in collapsible folders.
 
 > **Privacy is yours to set.** Open **Settings → Privacy** (`/ww options`) to control typing indicators, read receipts, style sharing, nudges, User Discovery (`/ww who`), stranger Requests, and blocks. Discovery is for meeting other Whisperwell players — not for spam.
 
@@ -20,18 +20,27 @@
 <p align="center">
   <a href="https://github.com/Co2Noss/Whisperwell"><img src="https://img.shields.io/github/stars/Co2Noss/Whisperwell?style=for-the-badge&label=GitHub%20Stars%20%E2%AD%90&logo=github&color=yellow" alt="GitHub Stars"></a>
   <a href="https://www.curseforge.com/wow/addons/whisperwell"><img src="https://cf.way2muchnoise.eu/full_1840958_Downloads.svg?badge_style=for_the_badge" alt="CurseForge Downloads"></a>
-  <a href="https://github.com/Co2Noss/Whisperwell/releases"><img src="https://img.shields.io/badge/version-1.4.5-0cd29f?style=for-the-badge" alt="Version 1.4.5"></a>
+  <a href="https://github.com/Co2Noss/Whisperwell/releases"><img src="https://img.shields.io/badge/version-1.5.0-0cd29f?style=for-the-badge" alt="Version 1.5.0"></a>
   <a href="https://discord.gg/wyGwzUSb6k"><img src="https://img.shields.io/badge/Discord-Join%20Server-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Join Discord"></a>
 </p>
 
+## What's new in 1.5.0
+- **Empty screens that help:** Hub, thread, History, and Who suggest a next step — demo, Who, clear search, or start a whisper.
+- **Start from the hub:** name box, online-friend class tiles, and + for a new whisper by name.
+- **Mood & Away message:** edit mood on Privacy and Away text under the Away toggle.
+- **Soft discoverability:** Peer Link unlock toast, one-time opt-in prompts, `/ww help`, and a Support settings tab (links, quick checks, commands). Quick replies stay on the `+` button beside the reply box.
+- **Welcome tour:** Skippable first-run walkthrough of Hub, strip demo whispers, + / settings, and Privacy. Replay with `/ww tutorial` or Support; Forever skips the optional keybind tip.
+- **Theme cards:** Appearance picks your window theme from collapsible folders — Match your UI, Other addons, and nine Looks — with icon cards and a live preview.
+- **Fix:** Friend presence updates no longer spike memory when you hover the Game Menu. Nicknames stay labels only — whispers still use the real character name.
+
 ## What's new in 1.4.5
-- **Who client language:** Discovery announces your WoW locale. The Who window shows a Language column and tooltip.
-- **Peer Link & group chats:** out of beta. Forever First Last / First-Last membership and whisper targets match consistently; accepted invites reopen closed rooms.
-- **ConsolePort:** whisper window, separate windows, Who, and History register for the ConsolePort UI cursor when that addon is installed.
+- **Who client language:** Who shows each peer's WoW client language.
+- **Peer Link & group chats:** ready for everyday use, with Forever name matching fixes.
+- **ConsolePort:** whisper, Who, and History work with the ConsolePort UI cursor when installed.
 
 ## What's new in 1.4.4
-- **Name separator:** Appearance can put a space, colon, pipe, dash, middle dot, angle bracket, double chevron, tilde, or double colon between the name and the message. Space stays the default. The settings preview follows the choice.
-- **Combined friend whispers:** Chat & Alerts can show Battle.net whispers and character whispers from the same friend in one thread. The toggle starts off. Replies use the channel of the last message.
+- **Name separator:** Appearance can put a space, colon, pipe, dash, middle dot, angle bracket, double chevron, tilde, or double colon between the name and the message. Space is the default.
+- **Combined friend whispers:** Chat & Alerts can show Battle.net whispers and character whispers from the same friend in one thread. Off until you turn it on. Replies use the channel of the last message.
 
 ## What's new in 1.4.3
 - **Battle.net links:** item, quest, and other game links whispered through the Battle.net friends list stay clickable, and item links use the item's quality color. Character-to-character links were already fine.
@@ -110,7 +119,7 @@ EllesmereUI Chat has to be on. That is either the standalone Chat addon, or the 
 
 Up to six tiles sit on the corner of the chat frame. Each tile is that person's class icon, plus an unread count. Initials stand in when the class is not known yet. Hover the chat frame and the recent ones rise. They sink again after a short delay. Unread tiles stay up.
 
-Left-click a tile to open that conversation. Behavior settings choose what opens: the mini card beside the chat, the one window on that person, or only their window. Click the same tile again to close it. Right-click to pin, note, invite, ignore, or forget. A new whisper can show a short preview above the tiles. The Sunwell on the strip opens the whisper window and shows the unread total.
+Left-click a tile to open that conversation. Chat & Alerts settings choose what opens: the mini card beside the chat, the one window on that person, or only their window. Click the same tile again to close it. Right-click to pin, note, invite, ignore, or close. A new whisper can show a short preview above the tiles. The Sunwell on the strip opens the whisper window and shows the unread total.
 
 The strip starts on a corner of chat. The Sunwell logo opens the window, and a count sits on it when something is unread. Tiles extend right, left, down, or up from that logo. The conversation card opens to the right, left, up, or down. Up to twelve tiles can sit on the strip.
 
@@ -141,7 +150,7 @@ Window settings can switch that to a separate window per person. Each one has th
 
 Saved lines come back in grey, so you can tell them from what was said this session. Timestamps can be off, 12-hour, or 24-hour. Readable whispers are kept out of the default chat. A whisper you send can bring that conversation forward when you are out of combat.
 
-Incoming and outgoing sounds are chosen in Behavior. Whisper is the game tell. Any other name in the list is a sound registered with LibSharedMedia, including ones you added with SharedMedia.
+Incoming and outgoing sounds are chosen in Chat & Alerts. Whisper is the game tell. Any other name in the list is a sound registered with LibSharedMedia, including ones you added with SharedMedia.
 
 ## In game
 
@@ -161,7 +170,7 @@ The strip beside chat. Tiles use the class icon, and the count is unread whisper
 
 ## Looks and type
 
-The window theme can stay on EllesmereUI, or follow Blizzard, ElvUI, GW2 UI, W2UI, RealUI, or a minimal look. Auto uses Blizzard's panel when chat is set to Blizzard Style or Classic WoW UI. Whisperwell then has its own looks on top of that chrome: Match EllesmereUI, Soft, Compact, Class, and Inset. On the Ellesmere theme the window, the card, the strip tiles, and the emoji grid use a small rounded corner. Soft fade, on the Look page, starts off and fades those windows in and out. Unread strip tiles stay visible. Sender names follow chat's class-color setting. A preview of the window sits at the top of the settings and follows those choices. The Changes tab is the changelog.
+The window theme can stay on EllesmereUI, follow Blizzard, ElvUI, GW2 UI, W2UI, RealUI, or a minimal look, or pick one of nine extra looks (Brass Night through Violet Mist). Auto uses Blizzard's panel when chat is set to Blizzard Style or Classic WoW UI. Whisperwell then has its own looks on top of that chrome: Match EllesmereUI, Soft, Compact, Class, and Inset. On the Ellesmere theme the window, the card, the strip tiles, and the emoji grid use a small rounded corner. Soft fade, on the Look page, starts off and fades those windows in and out. Unread strip tiles stay visible. Sender names follow chat's class-color setting. A preview of the window sits at the top of the settings and follows those choices. The Changes tab is the changelog.
 
 Type is separate. The font list is the EllesmereUI font, Blizzard, Blizzard Chat, EllesmereUI's bundled fonts, and SharedMedia. Message size, name size, and outline can each be set. Match EllesmereUI outline follows the font setting you already chose.
 
@@ -170,11 +179,15 @@ Settings are the Whisperwell section of the EllesmereUI options. `/ww options` o
 ## Commands
 
 - `/ww` or `/whisperwell` — open or close the whisper window
-- `/ww options` — open the Whisperwell settings
+- `/ww help` — list these commands in chat
+- `/ww options` or `/ww config` — open the Whisperwell settings
 - `/ww who` — open the Who window of discovered Whisperwell users
 - `/ww history` — open the searchable history browser and exporter (TXT, Markdown, JSON, CSV)
+- `/ww group <name>` — start a Whisperwell-only group chat
 - `/ww demo` — play a few fake whispers so you can see the strip and the preview
 - `/ww demo clear` — remove those fake conversations
+- `/ww tutorial` — replay the welcome tour
+- `/ww tutorial reset` — clear tutorial progress so it can offer again
 - `/ww away your message` — set an away reply and turn it on
 - `/ww away` — turn that reply on or off
 - `/ww debug` — open a copyable diagnostic summary for troubleshooting or bug reports

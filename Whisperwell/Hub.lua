@@ -2,7 +2,8 @@ local _, ns = ...
 
 ns.Hub = {}
 
-local frame, list, search, thread, empty, clearBtn, unreadBtn, requestsBtn
+local frame, list, search, thread, empty, emptyPanel, emptyClearBtn, clearBtn, unreadBtn, requestsBtn, newChatBtn
+local newWhisperFrame
 local filterMode = "all"
 local rows = {}
 local picked
@@ -525,6 +526,13 @@ local function makeRow(parent)
     name:SetWordWrap(false)
     button.name = name
     ns.TrackFont(name, "name")
+    local char = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    char:SetJustifyH("LEFT")
+    char:SetWordWrap(false)
+    char:SetTextColor(0.62, 0.62, 0.66)
+    char:Hide()
+    button.char = char
+    ns.TrackFont(char, "message")
     local sub = button:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     sub:SetPoint("BOTTOMLEFT", 8, 4)
     sub:SetPoint("RIGHT", button, "RIGHT", -8, 0)
@@ -782,6 +790,40 @@ local function build()
     end)
     frame.gear = gear
 
+    -- Footer left of gear: Clear | + (new whisper) | gear
+    newChatBtn = CreateFrame("Button", nil, left)
+    frame.newChatBtn = newChatBtn
+    newChatBtn:SetSize(22, 22)
+    newChatBtn:SetPoint("RIGHT", gear, "LEFT", -6, 0)
+    local newChatBg = newChatBtn:CreateTexture(nil, "BACKGROUND")
+    newChatBg:SetAllPoints()
+    newChatBg:SetColorTexture(0.1, 0.1, 0.11, 0.95)
+    local newChatLabel = newChatBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    newChatLabel:SetPoint("CENTER")
+    newChatLabel:SetText("+")
+    newChatLabel:SetTextColor(0.90, 0.75, 0.44, 1)
+    if ns.TrackFont then ns.TrackFont(newChatLabel, "message") end
+    if ns.TrackButton then ns.TrackButton(newChatBtn) end
+    newChatBtn:SetScript("OnClick", function()
+        if ns.Hub.PromptNewWhisper then
+            ns.Hub.PromptNewWhisper()
+        end
+    end)
+    newChatBtn:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(ns.L("New whisper"), 1, 1, 1, 1, true)
+        GameTooltip:SetFrameStrata("TOOLTIP")
+        GameTooltip:Show()
+    end)
+    newChatBtn:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
+    clearBtn:SetPoint("BOTTOMRIGHT", newChatBtn, "BOTTOMLEFT", -6, 0)
+    local baseLevel = left:GetFrameLevel()
+    clearBtn:SetFrameLevel(baseLevel + 2)
+    newChatBtn:SetFrameLevel(baseLevel + 4)
+    gear:SetFrameLevel(baseLevel + 4)
+
     local scroll = CreateFrame("ScrollFrame", nil, left)
     scroll:SetPoint("TOPLEFT", search, "BOTTOMLEFT", 0, -6)
     scroll:SetPoint("BOTTOMRIGHT", clearBtn, "TOPRIGHT", 0, 6)
@@ -803,11 +845,41 @@ local function build()
     list = child
     frame.scroll = scroll
 
-    empty = left:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    empty:SetPoint("CENTER", left, "CENTER", 0, 0)
-    empty:SetWidth(180)
+    -- Left list stays blank when there are no conversations. Search-no-match
+    -- keeps a short line and Clear search; start actions live on the right pane.
+    emptyPanel = CreateFrame("Frame", nil, left)
+    emptyPanel:SetPoint("TOPLEFT", left, "TOPLEFT", 8, -40)
+    emptyPanel:SetPoint("BOTTOMRIGHT", left, "BOTTOMRIGHT", -8, 40)
+    emptyPanel:Hide()
+
+    empty = emptyPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    empty:SetPoint("TOP", emptyPanel, "TOP", 0, -24)
+    empty:SetWidth(160)
+    empty:SetJustifyH("CENTER")
+    empty:SetWordWrap(true)
     ns.TrackFont(empty, "message")
-    empty:SetText(ns.L("No conversations yet."))
+    empty:SetText("")
+
+    emptyClearBtn = CreateFrame("Button", nil, emptyPanel)
+    emptyClearBtn:SetHeight(22)
+    emptyClearBtn:SetPoint("TOPLEFT", empty, "BOTTOMLEFT", 0, -10)
+    emptyClearBtn:SetPoint("TOPRIGHT", empty, "BOTTOMRIGHT", 0, -10)
+    local clearBg = emptyClearBtn:CreateTexture(nil, "BACKGROUND")
+    clearBg:SetAllPoints()
+    clearBg:SetColorTexture(0.14, 0.16, 0.18, 0.95)
+    local clearLbl = emptyClearBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    clearLbl:SetPoint("CENTER")
+    clearLbl:SetText(ns.L("Clear search"))
+    emptyClearBtn.label = clearLbl
+    if ns.TrackFont then ns.TrackFont(clearLbl, "message") end
+    if ns.TrackButton then ns.TrackButton(emptyClearBtn) end
+    emptyClearBtn:SetScript("OnClick", function()
+        if search then
+            search:SetText("")
+            ns.Hub.Render()
+        end
+    end)
+    emptyClearBtn:Hide()
 
     local right = CreateFrame("Frame", nil, frame)
     right:SetPoint("TOPLEFT", left, "TOPRIGHT", 0, 0)
@@ -943,8 +1015,14 @@ local function fitList()
     local pillsOn = showReqPill
     clearBtn:SetShown(clearOn)
     frame.gear:SetShown(gearOn)
+    if newChatBtn then
+        newChatBtn:SetShown(not compact)
+    end
     frame.gear:ClearAllPoints()
     clearBtn:ClearAllPoints()
+    if newChatBtn then
+        newChatBtn:ClearAllPoints()
+    end
     local gearH = 22
     if compact then
         if w < 40 then
@@ -961,12 +1039,28 @@ local function fitList()
         if gearOn then
             frame.gear:SetPoint("BOTTOMRIGHT", left, "BOTTOMRIGHT", -8, 8)
         end
+        if newChatBtn then
+            newChatBtn:SetSize(22, 22)
+            if gearOn then
+                newChatBtn:SetPoint("RIGHT", frame.gear, "LEFT", -6, 0)
+            else
+                newChatBtn:SetPoint("BOTTOMRIGHT", left, "BOTTOMRIGHT", -8, 8)
+            end
+        end
         clearBtn:SetPoint("BOTTOMLEFT", left, "BOTTOMLEFT", 8, 8)
-        if gearOn then
+        if newChatBtn and newChatBtn:IsShown() then
+            clearBtn:SetPoint("BOTTOMRIGHT", newChatBtn, "BOTTOMLEFT", -6, 0)
+        elseif gearOn then
             clearBtn:SetPoint("BOTTOMRIGHT", frame.gear, "BOTTOMLEFT", -6, 0)
         else
             clearBtn:SetPoint("BOTTOMRIGHT", left, "BOTTOMRIGHT", -8, 8)
         end
+        local baseLevel = left:GetFrameLevel()
+        clearBtn:SetFrameLevel(baseLevel + 2)
+        if newChatBtn then
+            newChatBtn:SetFrameLevel(baseLevel + 4)
+        end
+        frame.gear:SetFrameLevel(baseLevel + 4)
     end
     frame.scroll:ClearAllPoints()
     if compact then
@@ -986,7 +1080,7 @@ local function fitList()
             frame.scroll:SetPoint("TOPRIGHT", left, "TOPRIGHT", -8, -8)
         end
         local bottom = 8
-        if clearOn or gearOn then
+        if clearOn or gearOn or (newChatBtn and newChatBtn:IsShown()) then
             bottom = 36
         end
         frame.scroll:SetPoint("BOTTOMRIGHT", left, "BOTTOMRIGHT", searchOn and -10 or -8, bottom)
@@ -1370,6 +1464,44 @@ function ns.Hub.Showing(key)
     return frame and frame:IsShown() and (picked == key or picked == view)
 end
 
+-- Combined hub frame (nil before first Open / build). Used by the welcome tour spotlight.
+function ns.Hub.MainFrame()
+    return frame
+end
+
+-- Footer + / gear buttons for the welcome tour spotlight (nil before build).
+function ns.Hub.FooterControls()
+    if not frame then
+        return nil, nil
+    end
+    return frame.newChatBtn, frame.gear
+end
+
+-- Selected Hub list row for the welcome tour (nil if Hub closed / nothing picked).
+function ns.Hub.SelectedRow()
+    if not frame or not frame:IsShown() or not picked then
+        return nil
+    end
+    local want = ns.ViewKey and ns.ViewKey(picked) or picked
+    for i = 1, #rows do
+        local button = rows[i]
+        local c = button and button.convo
+        if c and button:IsShown() then
+            local key = c.key
+            local view = ns.ViewKey and ns.ViewKey(key) or key
+            if key == picked or key == want or view == picked or view == want then
+                return button
+            end
+        end
+    end
+    return nil
+end
+
+-- Thread pane host inside the Hub (nil before build).
+function ns.Hub.ThreadHost()
+    return thread and thread.host or nil
+end
+
 function ns.Hub.Render()
     if not frame or not frame:IsShown() then
         hubDirty = true
@@ -1433,6 +1565,9 @@ function ns.Hub.Render()
     while #rows < #visible do
         rows[#rows + 1] = makeRow(list)
     end
+    local listW = frame.left:GetWidth() or 220
+    local compact = listW < 118
+    local yOff = 0
     for i = 1, #rows do
         local button = rows[i]
         local c = visible[i]
@@ -1441,13 +1576,13 @@ function ns.Hub.Render()
             button.convo = nil
         else
             button.convo = c
-            local listW = frame.left:GetWidth() or 220
-            local compact = listW < 118
-            local rowH = compact and (listW - 4) or 40
+            local nickOn = (not compact and not c.group and not c.demo and ns.Nickname and ns.Nickname(c)) and true or false
+            local rowH = compact and (listW - 4) or (nickOn and 48 or 40)
             button:SetHeight(rowH)
             button:ClearAllPoints()
-            button:SetPoint("TOPLEFT", list, "TOPLEFT", 0, -((i - 1) * rowH))
-            button:SetPoint("TOPRIGHT", list, "TOPRIGHT", 0, -((i - 1) * rowH))
+            button:SetPoint("TOPLEFT", list, "TOPLEFT", 0, -yOff)
+            button:SetPoint("TOPRIGHT", list, "TOPRIGHT", 0, -yOff)
+            yOff = yOff + rowH
             local indent = 8
             local hasIcon = ns.ConvoIcon(button.icon, c)
             button.icon:ClearAllPoints()
@@ -1475,15 +1610,25 @@ function ns.Hub.Render()
             button.badge:ClearAllPoints()
             if compact then
                 button.name:Hide()
+                if button.char then button.char:Hide() end
                 button.sub:Hide()
                 button.badge:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -2, 3)
             else
                 button.name:Show()
-                button.name:SetPoint("TOPLEFT", indent, -4)
+                button.name:SetPoint("TOPLEFT", indent, nickOn and -2 or -4)
                 button.name:SetPoint("RIGHT", button, "RIGHT", -36, 0)
                 button.name:SetText(ns.DisplayName(c))
+                if nickOn and button.char then
+                    button.char:ClearAllPoints()
+                    button.char:SetPoint("TOPLEFT", button.name, "BOTTOMLEFT", 0, 0)
+                    button.char:SetPoint("RIGHT", button, "RIGHT", -edge, 0)
+                    button.char:SetText(ns.RealName(c) or "")
+                    button.char:Show()
+                elseif button.char then
+                    button.char:Hide()
+                end
                 button.sub:ClearAllPoints()
-                button.sub:SetPoint("BOTTOMLEFT", indent, 4)
+                button.sub:SetPoint("BOTTOMLEFT", indent, 3)
                 button.sub:SetPoint("RIGHT", button, "RIGHT", -edge, 0)
                 button.sub:Show()
                 button.badge:SetPoint("TOPRIGHT", -6, -4)
@@ -1543,17 +1688,30 @@ function ns.Hub.Render()
     if type(scrollWidth) == "number" and scrollWidth > 1 then
         list:SetWidth(scrollWidth)
     end
-    local listW = frame.left:GetWidth() or 220
-    local rowH = 40
+    local isEmpty = #visible == 0
+    local hasSearch = q ~= ""
+    -- Truly empty inbox: leave the list blank. Only show copy for a failed search.
+    local showEmptyChrome = isEmpty and hasSearch
     if listW < 118 then
-        rowH = listW - 4
-        empty:SetText(q ~= "" and ns.L("No match") or ns.L("None"))
+        empty:SetText(hasSearch and ns.L("No match") or "")
+        if emptyClearBtn then emptyClearBtn:Hide() end
+        showEmptyChrome = isEmpty and hasSearch
     else
-        empty:SetText(q ~= "" and ns.L("No conversations match.") or ns.L("No conversations yet."))
+        if hasSearch then
+            empty:SetText(ns.HubEmptyCopy and ns.HubEmptyCopy(true) or ns.L("Nothing matches that search."))
+            if emptyClearBtn then emptyClearBtn:Show() end
+        else
+            empty:SetText("")
+            if emptyClearBtn then emptyClearBtn:Hide() end
+        end
     end
-    empty:SetWidth(math.max(20, listW - 12))
-    list:SetHeight(math.max(1, #visible * rowH))
-    empty:SetShown(#visible == 0)
+    empty:SetWidth(math.max(20, listW - 24))
+    list:SetHeight(math.max(1, yOff))
+    if emptyPanel then
+        emptyPanel:SetShown(showEmptyChrome)
+    else
+        empty:SetShown(showEmptyChrome)
+    end
 end
 
 function ns.Hub.SelectedKey()
@@ -1823,6 +1981,144 @@ function ns.Hub.StartWhisper(name, classToken)
         return true
     end
     return false
+end
+
+local function ensureNewWhisperDialog()
+    if newWhisperFrame then
+        return newWhisperFrame
+    end
+    local dlg = CreateFrame("Frame", "WhisperwellNewWhisper", UIParent)
+    dlg:SetSize(360, 140)
+    dlg:SetPoint("CENTER", UIParent, "CENTER", 0, 60)
+    dlg:SetFrameStrata("FULLSCREEN_DIALOG")
+    dlg:EnableMouse(true)
+    if dlg.SetClampedToScreen then
+        dlg:SetClampedToScreen(true)
+    end
+    dlg:Hide()
+
+    local title = dlg:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    title:SetPoint("TOPLEFT", 14, -12)
+    title:SetText(ns.L("New whisper"))
+    if ns.TrackFont then ns.TrackFont(title, "name") end
+    dlg.title = title
+
+    local hint = dlg:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    hint:SetPoint("TOPLEFT", 14, -36)
+    hint:SetPoint("RIGHT", dlg, "RIGHT", -14, 0)
+    hint:SetJustifyH("LEFT")
+    hint:SetWordWrap(true)
+    hint:SetText(ns.L("Type a character name. Same realm can be just the name; other realms need Name-Realm."))
+    hint:SetTextColor(0.72, 0.76, 0.80)
+    if ns.TrackFont then ns.TrackFont(hint, "message") end
+
+    local edit = CreateFrame("EditBox", nil, dlg)
+    edit:SetFontObject("GameFontHighlight")
+    edit:SetAutoFocus(false)
+    edit:SetHeight(24)
+    edit:SetPoint("TOPLEFT", 14, -72)
+    edit:SetPoint("RIGHT", dlg, "RIGHT", -14, 0)
+    edit:SetMaxLetters(64)
+    if edit.SetTextInsets then edit:SetTextInsets(6, 6, 0, 0) end
+    if ns.TrackEdit then ns.TrackEdit(edit) end
+    if ns.SkinEdit then ns.SkinEdit(edit) end
+    dlg.edit = edit
+
+    local function submit()
+        local name = edit:GetText() or ""
+        name = string.match(name, "^%s*(.-)%s*$") or ""
+        if name == "" then
+            return
+        end
+        dlg:Hide()
+        ns.Hub.StartWhisper(name)
+    end
+
+    edit:SetScript("OnEnterPressed", function(self)
+        submit()
+        self:ClearFocus()
+    end)
+    edit:SetScript("OnEscapePressed", function()
+        dlg:Hide()
+    end)
+
+    local openBtn = CreateFrame("Button", nil, dlg)
+    openBtn:SetSize(72, 22)
+    openBtn:SetPoint("BOTTOMRIGHT", -12, 12)
+    local openBg = openBtn:CreateTexture(nil, "BACKGROUND")
+    openBg:SetAllPoints()
+    openBg:SetColorTexture(0.14, 0.16, 0.18, 0.95)
+    local openLbl = openBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    openLbl:SetPoint("CENTER")
+    openLbl:SetText(ns.L("Open"))
+    if ns.TrackFont then ns.TrackFont(openLbl, "message") end
+    if ns.TrackButton then ns.TrackButton(openBtn) end
+    openBtn:SetScript("OnClick", submit)
+
+    local closeBtn = CreateFrame("Button", nil, dlg)
+    closeBtn:SetSize(72, 22)
+    closeBtn:SetPoint("RIGHT", openBtn, "LEFT", -8, 0)
+    local closeBg = closeBtn:CreateTexture(nil, "BACKGROUND")
+    closeBg:SetAllPoints()
+    closeBg:SetColorTexture(0.14, 0.16, 0.18, 0.95)
+    local closeLbl = closeBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    closeLbl:SetPoint("CENTER")
+    closeLbl:SetText(ns.L("Close"))
+    if ns.TrackFont then ns.TrackFont(closeLbl, "message") end
+    if ns.TrackButton then ns.TrackButton(closeBtn) end
+    closeBtn:SetScript("OnClick", function()
+        dlg:Hide()
+    end)
+
+    if ns.PaintWindow then
+        ns.PaintWindow(dlg)
+    elseif ns.RegisterWindow then
+        ns.RegisterWindow(dlg)
+    end
+    dlg:SetScript("OnShow", function(self)
+        if ns.PaintWindow then
+            ns.PaintWindow(self)
+        end
+        if ns.Restyle then
+            ns.Restyle()
+        end
+    end)
+    dlg:SetScript("OnHide", function(self)
+        if self.edit then
+            self.edit:ClearFocus()
+            self.edit:SetText("")
+        end
+    end)
+
+    if type(UISpecialFrames) == "table" then
+        local found = false
+        for i = 1, #UISpecialFrames do
+            if UISpecialFrames[i] == "WhisperwellNewWhisper" then
+                found = true
+                break
+            end
+        end
+        if not found then
+            UISpecialFrames[#UISpecialFrames + 1] = "WhisperwellNewWhisper"
+        end
+    end
+
+    newWhisperFrame = dlg
+    return dlg
+end
+
+function ns.Hub.PromptNewWhisper()
+    if InCombatLockdown and InCombatLockdown() then
+        return false
+    end
+    local dlg = ensureNewWhisperDialog()
+    dlg.edit:SetText("")
+    dlg:Show()
+    if dlg.Raise then
+        dlg:Raise()
+    end
+    dlg.edit:SetFocus()
+    return true
 end
 
 local function whoColWidths(win)
@@ -2337,7 +2633,14 @@ renderWhoWindow = function()
         whoRows[#whoRows + 1] = row
     end
 
-    whoFrame.emptyLbl:SetShown(#data == 0)
+    if #data == 0 then
+        if whoFrame.emptyLbl then
+            whoFrame.emptyLbl:SetText(ns.WhoEmptyCopy and ns.WhoEmptyCopy() or ns.L("No discovery users yet."))
+            whoFrame.emptyLbl:Show()
+        end
+    elseif whoFrame.emptyLbl then
+        whoFrame.emptyLbl:Hide()
+    end
     for i = 1, #whoRows do
         local row = whoRows[i]
         local u = data[i]
@@ -2483,6 +2786,27 @@ ns.OnChange(function(key, what)
         hubDirty = true
         return
     end
+    -- Presence: update dots/zone only — full Render was rebuilding the list on every friend event.
+    if what == "presence" then
+        if thread and picked then
+            thread:Refresh(false, false)
+        end
+        for i = 1, #rows do
+            local button = rows[i]
+            local c = button and button.convo
+            if button and button:IsShown() and button.dot and c then
+                local pinfo = (not c.group and not c.demo and ns.Presence and ns.Presence.Get) and ns.Presence.Get(c) or nil
+                if pinfo and ns.Presence.StatusColor then
+                    local dr, dg, db = ns.Presence.StatusColor(pinfo.status)
+                    button.dot:SetColorTexture(dr, dg, db, 1)
+                    button.dot:Show()
+                else
+                    button.dot:Hide()
+                end
+            end
+        end
+        return
+    end
     if picked and not isLive(picked) then
         local listNow = ns.List()
         picked = listNow[1] and listNow[1].key or nil
@@ -2503,6 +2827,12 @@ SlashCmdList.WHISPERWELL = function(msg)
     local cmd, rest = string.match(msg, "^%s*(%S+)%s*(.-)%s*$")
     if cmd then
         cmd = string.lower(cmd)
+    end
+    if cmd == "help" or cmd == "?" then
+        if ns.PrintSlashHelp then
+            ns.PrintSlashHelp()
+        end
+        return
     end
     if cmd == "debug" then
         ns.ShowDebug()
@@ -2554,6 +2884,22 @@ SlashCmdList.WHISPERWELL = function(msg)
             end
         else
             ns.PlayDemo()
+        end
+        return
+    end
+    if cmd == "tutorial" or cmd == "tour" then
+        if not ns.Tutorial then
+            return
+        end
+        local which = rest and string.lower(rest) or ""
+        if which == "reset" or which == "clear" then
+            ns.Tutorial.Reset()
+            ns.Tutorial.SetNever(false)
+            ns.Print("Tutorial reset. Open /ww or wait a moment for the welcome tour.")
+        else
+            if ns.Tutorial.Replay then
+                ns.Tutorial.Replay()
+            end
         end
         return
     end

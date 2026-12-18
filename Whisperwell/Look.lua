@@ -703,6 +703,10 @@ end
 
 function ns.SkinButton(button)
     if not button then return end
+    -- Appearance theme cards paint their own swatches; EUI Button skin would wipe them.
+    if button.wwThemeCard then
+        return
+    end
     local colors, name = ns.ResolvePalette()
     if name ~= "ELLESMERE" then
         paintPaletteButton(button, colors)

@@ -6,44 +6,10 @@
 
 Whisperwell keeps your whispers beside EllesmereUI chat, instead of leaving them in the default whisper popups. A side strip shows your recent conversations, and a whisper window holds the whole thread.
 
-> **Version 1.4.5 — Who language, Peer Link out of beta, ConsolePort frames**
-> Who shows each peer's WoW client language. Peer Link and Whisperwell-only group chats leave beta with Forever name matching fixes. ConsolePort can cursor the whisper, Who, and History windows. Feedback welcome on [GitHub Issues](https://github.com/Co2Noss/Whisperwell/issues) or [Discord](https://discord.gg/wyGwzUSb6k)!
+> **Version 1.5.0 — Empty screens that help, start from the hub, mood & away**
+> Blank views offer a next step. Start a whisper by name or from online friends. Set mood and Away text in settings. Soft prompts, Peer Link unlock toast, `/ww help`, a skippable welcome tour (`/ww tutorial`), and Appearance theme cards in collapsible folders. Friend presence no longer spikes memory when you hover the Game Menu. Feedback welcome on [GitHub Issues](https://github.com/Co2Noss/Whisperwell/issues) or [Discord](https://discord.gg/wyGwzUSb6k)!
 
 > **Privacy is yours to set.** Open **Settings → Privacy** (`/ww options`) to control typing indicators, read receipts, style sharing, nudges, User Discovery (`/ww who`), stranger Requests, and blocks. Discovery is for meeting other Whisperwell players — not for spam.
-
-## What's new in 1.4.5
-- **Who client language:** Discovery announces your WoW locale. The Who window shows a Language column and tooltip.
-- **Peer Link & group chats:** out of beta. Forever First Last / First-Last membership and whisper targets match consistently; accepted invites reopen closed rooms.
-- **ConsolePort:** whisper window, separate windows, Who, and History register for the ConsolePort UI cursor when that addon is installed.
-
-## What's new in 1.4.4
-- **Name separator:** choose a space, colon, pipe, dash, middle dot, angle bracket, double chevron, tilde, or double colon between the name and the message. Space stays the default.
-- **Combined friend whispers:** optional toggle in Chat & Alerts. Battle.net whispers and character whispers from the same friend share one thread. Replies use the channel of the last message.
-
-## What's new in 1.4.3
-- **Battle.net links:** item, quest, and other game links whispered through the Battle.net friends list stay clickable, and item links use the item's quality color.
-
-## What's new in 1.4.2
-- **GamePad Integration (WoW Forever & Retail):** Native `C_GamePad` support (combat-safe, auto-yields in combat) plus optional **ConsolePort** UI cursor support.
-- **Who & Discovery upgrades:** Forever `First Last` names, rate-limited Refresh icon, per-row whisper buttons, resize grip, hover tooltips, and stable localized zone IDs.
-- **Performance & Fixes:** Idle-gated Who/Side ticks and unlock-mode preview fix.
-
-## What's new in 1.4.1
-
-- **Optional message colors:** pick incoming and outgoing body colors in Appearance (theme body color until you choose). The settings preview follows them.
-- **User Discovery & Who:** Peer Link contacts show up again on WoW Lua 5.1. `/ww who` refreshes only on WhisperwellDiscovery, so offline whispers no longer spam chat. The Who window closes in combat and no longer eats Esc / keys.
-- **Reply & Quote:** Reply stays Peer Link only and never appears on your own lines. Quotes stay out of the whisper body and paint as a teal blockquote in-thread.
-
-## What's new in 1.4.0
-
-- **Privacy & Peer Link tab:** typing, seen, style sharing, nudges, and group invite policy live in one Privacy tab.
-- **Live contact presence:** online / AFK / DND / offline dots on Hub rows and strip tiles, plus current zone in the thread header.
-- **Local contact controls:** mute notifications, set a nickname (real name stays searchable), and get online / zone-change alerts.
-- **Reply & Quote:** in Peer Link chats, click `[Reply]` on a message for a quote bar. The whisper stays clean; Whisperwell shows a quoted line in-thread, and 1.4+ peers get the quote over Peer Link.
-- **User Discovery:** on by default (turn off in Privacy). Browse other Whisperwell users with `/ww who` or Open Who window.
-- **Stranger Requests:** optional Requests inbox (off by default) for non-friends / non-guild / untrusted senders, with Accept, Delete, and Block.
-- **Timed & permanent blocks:** 1 day, 1 week, or Forever, with auto-expiry and an unblock list under Privacy.
-- **Fixes:** emoji reactions sit on their own indented line; Peer Link capability flags keep 1.3.2 and 1.4+ clients interoperable.
 
 ## Privacy
 
@@ -89,7 +55,7 @@ Prefer a window per person? Each one has its own reply box, and clicking a windo
 
 ## Themes
 
-Auto follows your chat. You can also pick a fixed look: Blizzard, ElvUI, EllesmereUI, GW2 UI, W2UI, RealUI, or Minimal. Only the EllesmereUI theme rounds the corners.
+Auto follows your chat. You can also pick a fixed look: Blizzard, ElvUI, EllesmereUI, GW2 UI, W2UI, RealUI, Minimal, or one of nine extra looks. Only the EllesmereUI theme rounds the corners.
 
 ![EllesmereUI theme](https://raw.githubusercontent.com/Co2Noss/Whisperwell/main/screenshots/theme-ellesmere.png)
 
@@ -143,6 +109,8 @@ When two Whisperwell users whisper each other, the conversation links automatica
 - `/ww group <name>`: start a Whisperwell-only group chat
 - `/ww demo`: show a few fake whispers so you can see the strip and window
 - `/ww demo clear`: remove the fake whispers
+- `/ww tutorial`: replay the welcome tour
+- `/ww tutorial reset`: clear tutorial progress so it can offer again
 - `/ww away your message`: set an away reply and turn it on
 - `/ww away`: turn the away reply on or off
 - `/ww debug`: open a copyable diagnostic summary for bug reports

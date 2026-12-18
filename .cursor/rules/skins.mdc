@@ -6,6 +6,7 @@ alwaysApply: false
 
 # Skins / theme packs
 
-- Keep host-matching window themes (Ellesmere, Blizzard, ElvUI, GW2, W2UI, RealUI, Minimal) and peer room accent washes.
-- Do not invest in art theme packs or expansion chrome packs unless players ask for them.
-- Small look tweaks only (message colors, optional rounding) — not bundled skins.
+- Keep host-matching window themes (Ellesmere, Blizzard, ElvUI, GW2, W2UI, RealUI, Minimal), nine extra Looks on Appearance (Brass Night … Violet Mist), and peer room accent washes.
+- Appearance uses collapsible theme folders (collapsed by default) with a compact card grid (icon + name + pip). Host/look icons live under `Media/Themes/`. Folder toggles call `layoutThemeGroups` and slide an `after` frame (blurb/Style/…) — do not rebuild via `OpenSettings`. Preview stays inline (no pin/sticky). Preview boxes are keyed by page id (`Appearance` / `Windows`); `HideSettingsPreviewExcept(page)` on preview-tab builds. `ns.ExpandThemeGroup(id)` opens a folder (tutorial). Do not invent class/Hearth packs unless Charles asks by name.
+- Extra look palettes are Whisperwell-owned window colors (token heritage only — no third-party credit in UI copy).
+- Small look tweaks only (message colors, optional rounding) beyond the theme cards.

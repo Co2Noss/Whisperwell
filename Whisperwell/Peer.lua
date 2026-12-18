@@ -1814,7 +1814,11 @@ function ns.Peer.OnMessage(channel, sender, payload, bnGameId)
         return false
     end
     local p = ensurePeer(c.key)
+    local wasLinked = p.linked == true
     p.linked = true
+    if not wasLinked and ns.MaybePeerUnlockToast then
+        ns.MaybePeerUnlockToast()
+    end
 
     if kind == "HELLO" or kind == "HELLO_ACK" then
         p.ver = parts[3] or PROTO

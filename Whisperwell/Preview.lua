@@ -4,8 +4,9 @@ local LOGO = "Interface\\AddOns\\Whisperwell\\Media\\logo-ui.png"
 local PREVIEW_H = 232
 
 local previews = {}
-local owned = {}
-setmetatable(owned, { __mode = "k" })
+-- Strong keys: "Appearance" / "Windows". Page headers are recreated each tab
+-- build; weak header keys orphaned the mock and left an empty spacer.
+local byPage = {}
 
 local function paint(tex, color)
     if not tex or not color then
@@ -355,36 +356,113 @@ function ns.RefreshSettingsPreview(box, width)
     box.reply:SetPoint("BOTTOMRIGHT", box.chat, "BOTTOMRIGHT", 0, 0)
 end
 
-function ns.HideSettingsPreview(header)
-    local box = header and owned[header]
-    if box then
+local function frameAlive(frame)
+    if type(frame) ~= "table" or type(frame.GetObjectType) ~= "function" then
+        return false
+    end
+    local ok, typ = pcall(frame.GetObjectType, frame)
+    return ok and typ ~= nil
+end
+
+local function hideOnePreview(box)
+    if not box then
+        return
+    end
+    if frameAlive(box) then
         box:Hide()
     end
 end
 
-function ns.SettingsPreviewHeader(header, width, yOffset)
-    local box = owned[header]
+local function pruneByPage()
+    for page, box in pairs(byPage) do
+        if not box or not frameAlive(box) then
+            byPage[page] = nil
+        end
+    end
+end
+
+function ns.HideSettingsPreview(header)
+    pruneByPage()
+    if header then
+        for _, box in pairs(byPage) do
+            if box and rawget(box, "_previewHeader") == header then
+                hideOnePreview(box)
+            end
+        end
+        return
+    end
+    for _, box in pairs(byPage) do
+        hideOnePreview(box)
+    end
+end
+
+function ns.HideSettingsPreviewExcept(keepPage)
+    pruneByPage()
+    for page, box in pairs(byPage) do
+        if page ~= keepPage then
+            hideOnePreview(box)
+        end
+    end
+end
+
+local function ensureHeaderHideHook(header)
+    if not header or header.wwPreviewHideHooked then
+        return
+    end
+    header.wwPreviewHideHooked = true
+    if header.HookScript then
+        header:HookScript("OnHide", function()
+            ns.HideSettingsPreview(header)
+        end)
+    end
+end
+
+-- header is the scroll child. pageKey is "Appearance" / "Windows" so tab
+-- rebuilds reuse the same mock instead of orphaning it on a dead header.
+function ns.SettingsPreviewHeader(header, width, yOffset, pageKey)
+    local slot = pageKey
+    if type(slot) ~= "string" or slot == "" then
+        slot = "Appearance"
+    end
+    local box = byPage[slot]
+    local existingMock = box and rawget(box, "mock")
+    if box and not (frameAlive(box) and type(existingMock) == "table" and frameAlive(existingMock)) then
+        byPage[slot] = nil
+        box = nil
+    end
     if not box then
         box = buildPreview(header)
-        owned[header] = box
+        byPage[slot] = box
         previews[#previews + 1] = box
-    else
-        box:SetParent(header)
     end
+    rawset(box, "_previewPageKey", slot)
+    rawset(box, "_previewHeader", header)
+    ensureHeaderHideHook(header)
+
     local top = (type(yOffset) == "number" and yOffset or 0) - 4
+    box:SetParent(header)
     box:ClearAllPoints()
     box:SetPoint("TOPLEFT", header, "TOPLEFT", 8, top)
     box:SetPoint("TOPRIGHT", header, "TOPRIGHT", -8, top)
     box:SetHeight(PREVIEW_H)
     box:Show()
+
     ns.RefreshSettingsPreview(box, width)
     return PREVIEW_H + 8
 end
 
 function ns.RefreshSettingsPreviews()
+    local live = {}
     for i = 1, #previews do
-        ns.RefreshSettingsPreview(previews[i])
+        local box = previews[i]
+        if box and frameAlive(box) and box.mock and frameAlive(box.mock) then
+            live[#live + 1] = box
+            if box:IsShown() then
+                ns.RefreshSettingsPreview(box)
+            end
+        end
     end
+    previews = live
 end
 
 ns.OnChange(function(_, what)
@@ -392,3 +470,11 @@ ns.OnChange(function(_, what)
         ns.RefreshSettingsPreviews()
     end
 end)
+
+-- Test harness: fetch the live mock for a settings preview tab.
+function ns.SettingsPreviewBox(pageKey)
+    if type(pageKey) ~= "string" or pageKey == "" then
+        return nil
+    end
+    return byPage[pageKey]
+end

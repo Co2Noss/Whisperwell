@@ -1,0 +1,30 @@
+---
+description: Player-facing Whisperwell copy voice and ban list
+globs: Whisperwell/Changes.lua,Whisperwell/Options.lua,Whisperwell/**/*.lua,README.md,CURSEFORGE.md,site/index.html
+alwaysApply: false
+---
+
+# Player-copy voice
+
+- Talk like a patient friend who plays the game, not a release checklist.
+- Lead with what the player gets or does. Put defaults and edge cases second, in plain words.
+- Prefer short sentences. One idea per sentence. Contractions are fine (`you'll`, `doesn't`).
+- Keep Sunwell / well metaphors light and rare — empty states and Peer Link moments only, not every tooltip.
+- English sentences in code are `ns.L()` / `ns.Lf()` keys (no `enUS.lua`). Changing English means new keys in all ten `Locales/*.lua` catalogs.
+- `ns.CHANGES` feature `desc` is shown raw today — humanize without wrapping unless already using `L()`.
+
+## Ban list (rewrite when you see them)
+
+- Spec cadence: `X stays the default`, `Y never …`, `only when …`, `leave beta`, `can cursor`
+- Stacked guarantees: `The preview, list, tooltip, and notice follow the choice.`
+- Internal nouns in player text: `ToonKey`, `GetLocale`, `HELLO/STYLE`, protocol numbers
+- Brochure openers: `Appearance can place…`, `User Discovery announces…`
+
+## Rewrite shape
+
+| Before | After |
+|---|---|
+| Space stays the default. | Space is the default. |
+| The toggle starts off. | Off until you turn it on. |
+| Peer Link … leave beta. | Peer Link and group chats are ready for everyday use. |
+| Quotes stay out of the whisper body… | Your whisper stays a normal reply. Whisperwell shows the quote as a teal block in the thread. |

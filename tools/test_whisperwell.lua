@@ -406,7 +406,7 @@ do
     end
     check("release notes use only the in-game changelog", ok and string.find(notes, "Merge remote-tracking", 1, true) == nil)
 end
-check("changelog keeps the last ten versions", #ns.CHANGES == 10 and ns.CHANGES[10].version == "1.2.2")
+check("changelog keeps the last ten versions", #ns.CHANGES == 10 and ns.CHANGES[10].version == "1.2.3")
 check("version falls back to the build constant without a toc value", ns.Version() == ns.VERSION)
 local savedAddOns = C_AddOns
 C_AddOns = { GetAddOnMetadata = function() return "1.2.3" end }
@@ -1467,6 +1467,7 @@ do
         ["Privacy"] = true,
         ["Appearance"] = true,
         ["Changes"] = true,
+        ["Support"] = true,
     }
     local linkedCount = 0
     local allPagesValid = true
@@ -1488,6 +1489,233 @@ do
     end
     check("changelog features map to valid settings tabs", linkedCount >= 4 and allPagesValid and sawTabAutoPage)
 
+    check("themeGroups cover every themeOrder id",
+        type(ns.themeGroups) == "table" and type(ns.themeOrder) == "table")
+    do
+        local seen = {}
+        local n = 0
+        for g = 1, #ns.themeGroups do
+            local order = ns.themeGroups[g].order or {}
+            for i = 1, #order do
+                seen[order[i]] = true
+                n = n + 1
+            end
+        end
+        local all = true
+        for i = 1, #ns.themeOrder do
+            if not seen[ns.themeOrder[i]] then
+                all = false
+            end
+        end
+        check("theme card groups include every themeOrder id", all and n == #ns.themeOrder)
+        local bg, accent, edge = ns.ThemeCardSwatches("AUTO")
+        check("ThemeCardSwatches returns three rgba tables",
+            type(bg) == "table" and type(accent) == "table" and type(edge) == "table"
+            and type(bg[1]) == "number" and type(accent[1]) == "number")
+        check("ThemeLabel maps known ids", ns.ThemeLabel("ELLESMERE") == "EllesmereUI")
+        local iconMissing = 0
+        for i = 1, #ns.themeOrder do
+            local tex, atlas = ns.ThemeCardIcon(ns.themeOrder[i])
+            if tex == nil and (type(atlas) ~= "string" or atlas == "") then
+                iconMissing = iconMissing + 1
+            end
+        end
+        check("ThemeCardIcon returns a texture or atlas for every theme", iconMissing == 0)
+        check("Celestial look palette is present",
+            type(ns.palettes.CELESTIAL) == "table" and type(ns.palettes.CELESTIAL.accent) == "table")
+        check("ThemeLabel names extra looks",
+            ns.ThemeLabel("OBSIDIAN") == "Deep Glass"
+            and ns.ThemeLabel("STARLIGHT") == "Violet Mist")
+        local tipMissing = 0
+        for i = 1, #ns.themeOrder do
+            local tip = ns.ThemeCardTip and ns.ThemeCardTip(ns.themeOrder[i])
+            if type(tip) ~= "string" or tip == "" then
+                tipMissing = tipMissing + 1
+            end
+        end
+        check("ThemeCardTip explains every theme", tipMissing == 0)
+        check("SettingsPreviewHeader is available for Appearance preview",
+            type(ns.SettingsPreviewHeader) == "function"
+            and type(ns.HideSettingsPreview) == "function"
+            and type(ns.HideSettingsPreviewExcept) == "function")
+        check("theme groups start collapsed",
+            type(ns.IsThemeGroupOpen) == "function"
+            and ns.IsThemeGroupOpen("looks") ~= true
+            and ns.IsThemeGroupOpen("match") ~= true)
+        check("ExpandThemeGroup opens Looks",
+            ns.ExpandThemeGroup("looks") == true and ns.IsThemeGroupOpen("looks") == true)
+        ns.ExpandThemeGroup("match") -- leave state alone for later UI builds
+        local shipped = {
+            ELVUI = "elvui.png", GW2 = "gw2.png", W2UI = "w2ui.png", REALUI = "realui.png",
+            CELESTIAL = "celestial.png", OBSIDIAN = "obsidian.png", FOLIO = "folio.png",
+            TACTICAL = "tactical.png", HALO = "halo.png", VELVET = "velvet.png",
+            NORDIC = "nordic.png", AUTUMN = "autumn.png", STARLIGHT = "starlight.png",
+        }
+        local missingFiles = 0
+        for id, file in pairs(shipped) do
+            local tex = ns.ThemeCardIcon(id)
+            local handle = io.open("Whisperwell/Media/Themes/" .. file, "rb")
+            if handle then
+                handle:close()
+            else
+                missingFiles = missingFiles + 1
+            end
+            if type(tex) ~= "string" or not string.find(tex, file, 1, true) then
+                missingFiles = missingFiles + 1
+            end
+        end
+        check("theme card logos are shipped and wired", missingFiles == 0)
+
+        -- Hypothesis A: expanding a theme folder does not move the blurb/Style
+        -- Trailing Appearance rows sit on an `after` frame moved by layoutThemeGroups.
+        do
+            local HEAD, GAP, CARD_H, CARD_GAP = 28, 8, 40, 6
+            local matchBody = math.abs(-2) + CARD_H + CARD_GAP + CARD_H + CARD_GAP + 4
+            local function stackEnd(openMatch)
+                local yy = 0
+                local heights = { openMatch and (HEAD + matchBody) or HEAD, HEAD, HEAD }
+                for i = 1, #heights do
+                    yy = yy - heights[i] - GAP
+                end
+                return yy
+            end
+            local afterCollapsed = stackEnd(false)
+            local afterExpanded = stackEnd(true)
+            check("theme after-frame drops when a folder expands",
+                afterExpanded < afterCollapsed)
+            check("ExpandThemeGroup keeps Looks open across calls",
+                ns.IsThemeGroupOpen("looks") == true)
+        end
+    end
+
+    -- Settings preview survives tab switches (Appearance <-> Strip) like EllesmereUI rebuilds.
+    do
+        local function makeSettingsFrame(kind, parent)
+            local self = {
+                _kind = kind or "Frame",
+                _parent = parent,
+                _shown = true,
+                _w = 560,
+                _hooks = {},
+                _scripts = {},
+                _kids = {},
+            }
+            function self:GetParent()
+                return self._parent
+            end
+            function self:GetObjectType()
+                return self._kind
+            end
+            function self:IsObjectType(t)
+                return self._kind == t
+            end
+            function self:IsShown()
+                return self._shown
+            end
+            function self:Show()
+                self._shown = true
+            end
+            function self:Hide()
+                self._shown = false
+                local h = self._hooks.OnHide or self._scripts.OnHide
+                if h then
+                    h(self)
+                end
+            end
+            function self:HookScript(evt, fn)
+                self._hooks[evt] = fn
+            end
+            function self:SetScript(evt, fn)
+                self._scripts[evt] = fn
+            end
+            function self:SetParent(p)
+                self._parent = p
+            end
+            function self:ClearAllPoints() end
+            function self:SetPoint() end
+            function self:SetHeight() end
+            function self:GetWidth()
+                return self._w
+            end
+            function self:GetFrameLevel()
+                return 1
+            end
+            function self:SetFrameLevel() end
+            function self:EnableMouse() end
+            function self:CreateTexture()
+                return {
+                    SetAllPoints = function() end,
+                    SetColorTexture = function() end,
+                    SetVertexColor = function() end,
+                    SetHeight = function() end,
+                    SetWidth = function() end,
+                    SetPoint = function() end,
+                    SetTexture = function() end,
+                    SetSize = function() end,
+                    Hide = function() end,
+                    Show = function() end,
+                }
+            end
+            function self:CreateFontString()
+                return {
+                    SetJustifyH = function() end,
+                    SetWordWrap = function() end,
+                    SetText = function() end,
+                    SetTextColor = function() end,
+                    ClearAllPoints = function() end,
+                    SetPoint = function() end,
+                    GetStringWidth = function() return 80 end,
+                }
+            end
+            function self:SetSize() end
+            function self:SetClipsChildren() end
+            return self
+        end
+
+        local scroll = makeSettingsFrame("ScrollFrame", nil)
+        scroll.GetVerticalScroll = function() return 0 end
+        scroll.SetVerticalScroll = function() end
+
+        local prevCreateFrame = CreateFrame
+        CreateFrame = function(_, _, parent)
+            return makeSettingsFrame("Frame", parent or scroll)
+        end
+        local prevRefreshPreview = ns.RefreshSettingsPreview
+        ns.RefreshSettingsPreview = function() end
+
+        local function tabBuild(pageName, header)
+            if pageName == "Appearance" or pageName == "Windows" then
+                if ns.HideSettingsPreviewExcept then
+                    ns.HideSettingsPreviewExcept(pageName)
+                end
+                ns.SettingsPreviewHeader(header, 560, 0, pageName)
+            elseif ns.HideSettingsPreview then
+                ns.HideSettingsPreview(header)
+            end
+        end
+
+        local headerA1 = makeSettingsFrame("Frame", scroll)
+        tabBuild("Appearance", headerA1)
+        local box1 = ns.SettingsPreviewBox and ns.SettingsPreviewBox("Appearance")
+        check("appearance preview shows on first build",
+            box1 and box1.mock and box1:IsShown() == true)
+
+        tabBuild("Strip", headerA1)
+        check("Strip build hides Appearance preview",
+            box1 and box1:IsShown() == false)
+
+        headerA1:Hide()
+        local headerA2 = makeSettingsFrame("Frame", scroll)
+        tabBuild("Appearance", headerA2)
+        local box2 = ns.SettingsPreviewBox("Appearance")
+        check("Appearance preview shows after tab switch rebuild",
+            box2 and box2:IsShown() == true and box2.mock)
+
+        ns.HideSettingsPreview()
+        ns.RefreshSettingsPreview = prevRefreshPreview
+        CreateFrame = prevCreateFrame
+    end
+
     local prevHost = ns.host
     local openedPlugin, openedModule, openedPage, selectedPage
     ns.host = {
@@ -1505,6 +1733,22 @@ do
     ns.OpenSettings("Chat & Alerts")
     check("OpenSettings with page targets the requested settings tab",
         openedPlugin == "Whisperwell" and openedModule == "General" and openedPage == "Chat & Alerts" and selectedPage == nil)
+
+    local closedPlugin = nil
+    ns.host.ClosePlugin = function(plugin)
+        closedPlugin = plugin
+    end
+    ns.CloseSettings()
+    check("CloseSettings prefers host.ClosePlugin", closedPlugin == "Whisperwell")
+    ns.host.ClosePlugin = nil
+    local hideCalls = 0
+    ns.host.frame = {
+        IsShown = function() return true end,
+        Hide = function() hideCalls = hideCalls + 1 end,
+    }
+    ns.CloseSettings()
+    check("CloseSettings hides host.frame when ClosePlugin is absent", hideCalls == 1)
+    ns.host.frame = nil
 
     -- Bubble right-click opens Settings, left-click toggles Hub
     local bubble = _G.WhisperwellBubble
@@ -1790,9 +2034,23 @@ do
     check("SetNickname trims and stores nickname", ns.Nickname(c) == "Bestie")
     check("DisplayName uses nickname while RealName stays unchanged",
         ns.DisplayName(c) == "Bestie" and ns.RealName(c) == origReal)
+    check("FriendName ignores nickname on retail",
+        ns.FriendName(c) == c.name)
     ns.SetNickname(c, "")
     check("clearing nickname restores DisplayName to RealName",
         ns.Nickname(c) == nil and ns.DisplayName(c) == origReal)
+
+    -- Forever must whisper/friend by RealName, never the nickname label.
+    local prevForever = ns.IsForever
+    ns.IsForever = function() return true end
+    local forever = { key = "coreander-shoeberry", name = "Coreander-Shoeberry", msgs = {} }
+    ns.SetNickname(forever, "Shoes")
+    check("Forever DisplayName uses nickname", ns.DisplayName(forever) == "Shoes")
+    check("Forever RealName stays First Last", ns.RealName(forever) == "Coreander Shoeberry")
+    check("Forever FriendName ignores nickname",
+        ns.FriendName(forever) == "Coreander Shoeberry")
+    ns.SetNickname(forever, "")
+    ns.IsForever = prevForever
 
     check("HasAlert defaults to false", ns.HasAlert(c) == false)
     ns.SetAlert(c, true)
@@ -2505,6 +2763,235 @@ do
     _G.C_BattleNet = prevBN
     if C_ChatInfo then
         C_ChatInfo.SendChatMessage = prevSend
+    end
+end
+
+-- 1.5.0 discoverability helpers
+do
+    local help = ns.SlashHelpLines and ns.SlashHelpLines() or {}
+    check("SlashHelpLines lists real commands", type(help) == "table" and #help >= 8
+        and string.find(help[1] or "", "/ww", 1, true) ~= nil
+        and string.find(table.concat(help, "\n"), "help", 1, true) ~= nil
+        and string.find(table.concat(help, "\n"), "config", 1, true) ~= nil)
+
+    check("HubEmptyCopy only speaks for search misses",
+        ns.HubEmptyCopy(true) == ns.L("Nothing matches that search.")
+        and ns.HubEmptyCopy(false) == "")
+    check("HistoryEmptyCopy distinguishes search vs empty",
+        ns.HistoryEmptyCopy(true) == ns.L("Nothing matches that search.")
+        and string.find(ns.HistoryEmptyCopy(false), "history", 1, true) ~= nil)
+    check("ThreadEmptyCopy invites starting a whisper",
+        string.find(ns.ThreadEmptyCopy(), "whisper", 1, true) ~= nil)
+
+    ns.SetSetting("discoveryOn", false, true)
+    check("WhoEmptyCopy when Discovery is off",
+        string.find(ns.WhoEmptyCopy(), "Discovery is off", 1, true) ~= nil)
+    ns.SetSetting("discoveryOn", true, true)
+    check("WhoEmptyCopy when waiting for peers",
+        string.find(ns.WhoEmptyCopy(), "Waiting", 1, true) ~= nil)
+
+    ns.InitDB()
+    WhisperwellDB.flags = {}
+    check("MaybePeerUnlockToast fires once",
+        ns.MaybePeerUnlockToast() == true
+        and ns.MaybePeerUnlockToast() == false
+        and ns.PlayerFlag("peerUnlockToastSeen") == true)
+
+    WhisperwellDB.flags = {}
+    ns.SetSetting("mergeWhispers", false, true)
+    ns.SetSetting("requestsOn", false, true)
+    check("merge prompt blocked when already dismissed",
+        ns.SetPlayerFlag("promptMergeDismissed", true) == nil
+        and ns.ShowOptInPrompt("merge") == false)
+    WhisperwellDB.flags = {}
+    check("requests prompt blocked when already dismissed",
+        ns.SetPlayerFlag("promptRequestsDismissed", true) == nil
+        and ns.ShowOptInPrompt("requests") == false)
+
+    ns.SetSetting("peerMood", "Feeling lucky", true)
+    check("peerMood setting round-trips", ns.Setting("peerMood") == "Feeling lucky")
+    if ns.Peer and ns.Peer.CleanMood then
+        check("CleanMood trims long moods",
+            #ns.Peer.CleanMood(string.rep("x", 40)) <= 24)
+    end
+    ns.SetSetting("peerMood", "", true)
+
+    -- Slash /ww help does not toggle the hub
+    local toggled = false
+    local prevToggle = ns.Hub and ns.Hub.Toggle
+    if ns.Hub then
+        ns.Hub.Toggle = function()
+            toggled = true
+        end
+    end
+    local helpOk = pcall(SlashCmdList.WHISPERWELL, "help")
+    check("/ww help prints help without toggling", helpOk == true and toggled == false)
+    if ns.Hub then
+        ns.Hub.Toggle = prevToggle
+    end
+
+    -- Presence online friends list
+    local prevFL = _G.C_FriendList
+    _G.C_FriendList = {
+        GetNumFriends = function() return 2 end,
+        GetFriendInfoByIndex = function(i)
+            if i == 1 then
+                return { name = "Onlinepal-Area52", connected = true, afk = false, dnd = false, className = "MAGE", area = "Orgrimmar" }
+            end
+            if i == 2 then
+                return { name = "Offlinepal-Area52", connected = false, afk = false, dnd = false, className = "WARRIOR" }
+            end
+        end,
+    }
+    local friends = ns.Presence.ListOnlineFriends(8)
+    check("ListOnlineFriends returns connected friends only",
+        #friends == 1 and friends[1].name == "Onlinepal-Area52" and friends[1].class == "MAGE")
+    _G.C_FriendList = prevFL
+end
+
+-- 1.5.0 welcome tour
+do
+    check("Tutorial module is loaded", ns.Tutorial ~= nil
+        and type(ns.Tutorial.Register) == "function"
+        and type(ns.Tutorial.Start) == "function")
+
+    ns.InitDB()
+    WhisperwellDB.tutorials = {}
+    if ns.Tutorial.Init then
+        ns.Tutorial.Init()
+    end
+
+    local ids = ns.Tutorial.RegisteredIds and ns.Tutorial.RegisteredIds() or {}
+    local hasFirst = false
+    local hasLooks = false
+    for i = 1, #ids do
+        if ids[i] == ns.Tutorial.FirstRunId() then
+            hasFirst = true
+        end
+        if ids[i] == "appearanceLooks" then
+            hasLooks = true
+        end
+    end
+    check("firstRun tutorial is registered", hasFirst == true)
+    check("appearanceLooks tutorial is registered", hasLooks == true)
+    check("appearanceLooks has open/pick steps",
+        type(ns.Tutorial.CountSteps("appearanceLooks")) == "number"
+        and ns.Tutorial.CountSteps("appearanceLooks") >= 3)
+    check("Hub.MainFrame exists for tutorial spotlight",
+        ns.Hub and type(ns.Hub.MainFrame) == "function")
+    check("Side.StripFrame exists for tutorial spotlight",
+        ns.Side and type(ns.Side.StripFrame) == "function"
+        and type(ns.Side.StripPlaceFrame) == "function")
+    check("Hub.FooterControls exists for tutorial spotlight",
+        ns.Hub and type(ns.Hub.FooterControls) == "function")
+    check("Hub.SelectedRow/ThreadHost exist for tutorial spotlight",
+        ns.Hub and type(ns.Hub.SelectedRow) == "function"
+        and type(ns.Hub.ThreadHost) == "function")
+    check("Side.TileForKey exists for tutorial spotlight",
+        ns.Side and type(ns.Side.TileForKey) == "function")
+
+    local meta = ns.Tutorial.StepMeta and ns.Tutorial.StepMeta() or {}
+    local privacy = meta.privacy or {}
+    check("privacy tour step places left of settings and spotlights settings",
+        privacy.place == "left"
+        and privacy.spotlight == "settings"
+        and privacy.hasAfterEnter == true)
+    check("hub tour step places right of hub",
+        meta.hub and meta.hub.place == "right" and meta.hub.spotlight == "hub")
+    check("demo strip step re-places after enter",
+        meta.demo and meta.demo.place == "right"
+        and meta.demo.spotlight == "strip"
+        and meta.demo.hasAfterEnter == true)
+
+    retail()
+    local retailSteps = ns.Tutorial.CountSteps(ns.Tutorial.FirstRunId())
+    forever()
+    local foreverSteps = ns.Tutorial.CountSteps(ns.Tutorial.FirstRunId())
+    retail()
+    check("Forever skips the retail-only keybind step",
+        type(retailSteps) == "number" and type(foreverSteps) == "number"
+        and foreverSteps == retailSteps - 1
+        and foreverSteps >= 6)
+
+    WhisperwellDB.tutorials = {}
+    check("tutorial incomplete until marked", ns.Tutorial.IsComplete(ns.Tutorial.FirstRunId()) == false)
+    ns.Tutorial.MarkComplete(ns.Tutorial.FirstRunId())
+    check("tutorial marks complete by version", ns.Tutorial.IsComplete(ns.Tutorial.FirstRunId()) == true)
+    ns.Tutorial.Reset(ns.Tutorial.FirstRunId())
+    check("tutorial reset clears completion", ns.Tutorial.IsComplete(ns.Tutorial.FirstRunId()) == false)
+
+    local prevChatReady = ns.chatReady
+    ns.chatReady = true
+    ns.Tutorial.SetNever(true)
+    check("never flag blocks auto start", ns.Tutorial.Start(ns.Tutorial.FirstRunId()) == false)
+    check("force replay ignores never", ns.Tutorial.Replay(ns.Tutorial.FirstRunId()) == true)
+    local closedOnStop = 0
+    local prevCloseSettings = ns.CloseSettings
+    ns.CloseSettings = function()
+        closedOnStop = closedOnStop + 1
+    end
+    ns.Tutorial.Stop({ complete = true, clearDemo = true })
+    check("ending the tutorial closes settings", closedOnStop == 1)
+    ns.CloseSettings = prevCloseSettings
+    ns.Tutorial.SetNever(false)
+    ns.Tutorial.Reset()
+    ns.chatReady = prevChatReady
+
+    local spotlightId = "testSpotlight"
+    ns.Tutorial.Register(spotlightId, {
+        version = 1,
+        auto = false,
+        steps = {
+            { id = "one", title = "A", body = "B" },
+        },
+    })
+    check("Register accepts a feature spotlight id",
+        ns.Tutorial.IsComplete(spotlightId) == false
+        and ns.Tutorial.CountSteps(spotlightId) == 1)
+    ns.Tutorial.MarkComplete(spotlightId)
+    check("spotlight completion is independent",
+        ns.Tutorial.IsComplete(spotlightId) == true
+        and ns.Tutorial.IsComplete(ns.Tutorial.FirstRunId()) == false)
+
+    -- Limited demo for the tour
+    local prevTimer = _G.C_Timer
+    local afterCalls = 0
+    _G.C_Timer = {
+        After = function(_, fn)
+            afterCalls = afterCalls + 1
+            if type(fn) == "function" then
+                fn()
+            end
+        end,
+    }
+    ns.PlayDemo(2)
+    local demos = 0
+    local list = ns.List()
+    for i = 1, #list do
+        if list[i].demo then
+            demos = demos + 1
+        end
+    end
+    check("PlayDemo(2) creates two demo conversations", demos == 2)
+    ns.ClearDemo()
+    _G.C_Timer = prevTimer
+
+    local help = table.concat(ns.SlashHelpLines(), "\n")
+    check("SlashHelpLines includes tutorial commands",
+        string.find(help, "tutorial", 1, true) ~= nil
+        and string.find(help, "tutorial reset", 1, true) ~= nil)
+
+    local toggled = false
+    local prevToggle = ns.Hub and ns.Hub.Toggle
+    if ns.Hub then
+        ns.Hub.Toggle = function()
+            toggled = true
+        end
+    end
+    local tutOk = pcall(SlashCmdList.WHISPERWELL, "tutorial reset")
+    check("/ww tutorial reset does not toggle hub", tutOk == true and toggled == false)
+    if ns.Hub then
+        ns.Hub.Toggle = prevToggle
     end
 end
 

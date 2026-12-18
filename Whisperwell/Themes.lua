@@ -2,7 +2,196 @@ local _, ns = ...
 
 -- Same palette shape Lodestar uses. Colors are applied on the window itself.
 -- A Blizzard panel, when one is used, is decoration behind the controls.
-ns.themeOrder = { "AUTO", "BLIZZARD", "ELVUI", "ELLESMERE", "GW2", "W2UI", "REALUI", "MINIMAL" }
+ns.themeOrder = {
+    "AUTO", "BLIZZARD", "ELVUI", "ELLESMERE", "GW2", "W2UI", "REALUI", "MINIMAL",
+    "CELESTIAL", "OBSIDIAN", "FOLIO", "TACTICAL", "HALO", "VELVET", "NORDIC", "AUTUMN", "STARLIGHT",
+}
+
+-- Appearance skin cards: host match, other addons, then extra looks.
+ns.themeGroups = {
+    {
+        id = "match",
+        title = "Match your UI",
+        order = { "AUTO", "ELLESMERE", "BLIZZARD", "MINIMAL" },
+    },
+    {
+        id = "addons",
+        title = "Other addons",
+        order = { "ELVUI", "GW2", "W2UI", "REALUI" },
+    },
+    {
+        id = "looks",
+        title = "Looks",
+        order = {
+            "CELESTIAL", "OBSIDIAN", "FOLIO", "TACTICAL", "HALO",
+            "VELVET", "NORDIC", "AUTUMN", "STARLIGHT",
+        },
+    },
+}
+
+local THEME_LABELS = {
+    AUTO = "Auto",
+    BLIZZARD = "Blizzard",
+    ELVUI = "ElvUI",
+    ELLESMERE = "EllesmereUI",
+    GW2 = "GW2 UI",
+    W2UI = "W2UI",
+    REALUI = "RealUI",
+    MINIMAL = "Minimal",
+    CELESTIAL = "Brass Night",
+    OBSIDIAN = "Deep Glass",
+    FOLIO = "Field Journal",
+    TACTICAL = "Scout's Kit",
+    HALO = "Radiant",
+    VELVET = "Soft Blush",
+    NORDIC = "Frostline",
+    AUTUMN = "Harvest Ember",
+    STARLIGHT = "Violet Mist",
+}
+
+local LOOK_THEMES = {
+    CELESTIAL = true, OBSIDIAN = true, FOLIO = true, TACTICAL = true, HALO = true,
+    VELVET = true, NORDIC = true, AUTUMN = true, STARLIGHT = true,
+}
+
+function ns.IsLookTheme(id)
+    return LOOK_THEMES[id] == true
+end
+
+function ns.ThemeLabel(id)
+    return THEME_LABELS[id] or tostring(id or "")
+end
+
+-- Short hover copy for Appearance theme cards (what the player gets).
+local THEME_TIPS = {
+    AUTO = "Follows your chat UI — Ellesmere when that look is on, Blizzard's panel for Blizzard or Classic style, or another UI addon you're running.",
+    BLIZZARD = "Blizzard's panel chrome and gold accent. Corners stay square.",
+    ELVUI = "Matches ElvUI's backdrop and value color when ElvUI is installed.",
+    ELLESMERE = "EllesmereUI colors with Whisperwell's small rounded corners.",
+    GW2 = "GW2 UI golds and earth tones when that addon is installed.",
+    W2UI = "W2UI panel and accent colors when that addon is installed.",
+    REALUI = "RealUI / Aurora panel colors when that stack is installed.",
+    MINIMAL = "Near-black quiet chrome with a faint edge. No host addon look.",
+    CELESTIAL = "Midnight slate with a brushed-brass accent.",
+    OBSIDIAN = "Deep glass navy with warm gold.",
+    FOLIO = "Warm journal browns and map gold.",
+    TACTICAL = "Cool slate with expedition gold.",
+    HALO = "Ember grounds with radiant gold.",
+    VELVET = "Soft rose grounds with a blush accent.",
+    NORDIC = "Frost navy with icy cyan.",
+    AUTUMN = "Warm ember browns and harvest orange.",
+    STARLIGHT = "Misty violet with soft lavender.",
+}
+
+function ns.ThemeCardTip(id)
+    return THEME_TIPS[id]
+end
+
+-- Theme card logos under Media/Themes/: host marks Charles imported, plus
+-- look icons. Ellesmere still prefers that host's ## IconTexture when present.
+local MEDIA_THEMES = "Interface\\AddOns\\Whisperwell\\Media\\Themes\\"
+
+local THEME_ICONS = {
+    AUTO = "Interface\\AddOns\\Whisperwell\\Media\\logo-ui.tga",
+    BLIZZARD = "Interface\\Glues\\COMMON\\Glues-WoW-Logo",
+    MINIMAL = "Interface\\AddOns\\Whisperwell\\Media\\logo-ui.tga",
+    ELVUI = MEDIA_THEMES .. "elvui.png",
+    GW2 = MEDIA_THEMES .. "gw2.png",
+    W2UI = MEDIA_THEMES .. "w2ui.png",
+    REALUI = MEDIA_THEMES .. "realui.png",
+    CELESTIAL = MEDIA_THEMES .. "celestial.png",
+    OBSIDIAN = MEDIA_THEMES .. "obsidian.png",
+    FOLIO = MEDIA_THEMES .. "folio.png",
+    TACTICAL = MEDIA_THEMES .. "tactical.png",
+    HALO = MEDIA_THEMES .. "halo.png",
+    VELVET = MEDIA_THEMES .. "velvet.png",
+    NORDIC = MEDIA_THEMES .. "nordic.png",
+    AUTUMN = MEDIA_THEMES .. "autumn.png",
+    STARLIGHT = MEDIA_THEMES .. "starlight.png",
+}
+
+local function metadataIcon(addon)
+    if type(addon) ~= "string" or addon == "" then
+        return nil, nil
+    end
+    if not (C_AddOns and C_AddOns.GetAddOnMetadata) then
+        return nil, nil
+    end
+    local tex = C_AddOns.GetAddOnMetadata(addon, "IconTexture")
+    if type(tex) == "string" and tex ~= "" then
+        local asNum = tonumber(tex)
+        if asNum then
+            return asNum, nil
+        end
+        return tex, nil
+    end
+    if type(tex) == "number" then
+        return tex, nil
+    end
+    local atlas = C_AddOns.GetAddOnMetadata(addon, "IconAtlas")
+    if type(atlas) == "string" and atlas ~= "" then
+        return nil, atlas
+    end
+    return nil, nil
+end
+
+-- Returns texture (path or file id) and optional atlas name.
+function ns.ThemeCardIcon(id)
+    if id == "ELLESMERE" then
+        local tex, atlas = metadataIcon("EllesmereUI")
+        if tex ~= nil or atlas ~= nil then
+            return tex, atlas
+        end
+        return THEME_ICONS.AUTO, nil
+    end
+    return THEME_ICONS[id] or THEME_ICONS.AUTO, nil
+end
+
+-- Static swatches for the picker (live ResolvePalette may differ when the host
+-- addon is installed). AUTO previews as Ellesmere.
+function ns.ThemeCardSwatches(id)
+    local key = id
+    if id == "AUTO" then
+        key = "ELLESMERE"
+    end
+    local p = ns.palettes and (ns.palettes[key] or ns.palettes.ELLESMERE)
+    if type(p) ~= "table" then
+        return { 0.05, 0.05, 0.05, 1 }, { 0.3, 0.8, 0.7, 1 }, { 0.4, 0.4, 0.4, 1 }
+    end
+    local bg = p.bg or { 0.05, 0.05, 0.05, 1 }
+    local accent = p.accent or { 0.3, 0.8, 0.7, 1 }
+    local edge = p.border or p.panel or accent
+    return bg, accent, edge
+end
+
+-- Extra look palette helper. Hex may include AA.
+local function rgba(hex)
+    local body = string.match(hex or "", "^#?(%x+)$")
+    if not body or #body < 6 then
+        return { 0, 0, 0, 1 }
+    end
+    local r = tonumber(string.sub(body, 1, 2), 16) / 255
+    local g = tonumber(string.sub(body, 3, 4), 16) / 255
+    local b = tonumber(string.sub(body, 5, 6), 16) / 255
+    local a = 1
+    if #body >= 8 then
+        a = tonumber(string.sub(body, 7, 8), 16) / 255
+    end
+    return { r, g, b, a }
+end
+
+local function lookPalette(bg, panel, card, border, accent, text, warn, muted)
+    return {
+        bg = rgba(bg),
+        panel = rgba(panel),
+        card = rgba(card),
+        border = rgba(border),
+        accent = rgba(accent),
+        text = rgba(text),
+        warn = rgba(warn),
+        muted = rgba(muted),
+    }
+end
 
 ns.palettes = {
     BLIZZARD = {
@@ -40,6 +229,16 @@ ns.palettes = {
         border = { 0.12, 0.13, 0.15, 1 }, accent = { 0.55, 0.65, 0.75, 1 }, text = { 0.9, 0.9, 0.92, 1 },
         warn = { 0.88, 0.42, 0.42, 1 }, muted = { 0.55, 0.58, 0.62, 1 },
     },
+    -- Extra looks (border uses a subject tint for the card swatch).
+    CELESTIAL = lookPalette("#0d121ff8", "#111829fa", "#172034", "#8fc6ff", "#e5b858", "#f6f2e8", "#f56e6e", "#9498a8"),
+    OBSIDIAN = lookPalette("#090d16f2", "#0e1422f5", "#141c2e", "#94c9ff", "#e6c36c", "#f3f6fc", "#f26d75", "#8893a8"),
+    FOLIO = lookPalette("#19130ef8", "#211912fa", "#2a2017", "#94c9ff", "#e2b14e", "#f5efe4", "#f2726a", "#9c8f7f"),
+    TACTICAL = lookPalette("#0d1015f8", "#131720fa", "#1a202c", "#94c9ff", "#f0bc42", "#f4f6fa", "#f56c6c", "#8b94a4"),
+    HALO = lookPalette("#0c0907f2", "#14100cf5", "#1c1611", "#95c8ff", "#f0c869", "#f4efe6", "#f26e6e", "#90877a"),
+    VELVET = lookPalette("#171520f8", "#1f1c2bfa", "#2a263a", "#f5ad85", "#e2a8a4", "#f2ecee", "#ec6c68", "#908491"),
+    NORDIC = lookPalette("#141922f8", "#1b212dfa", "#252e3d", "#5e81ac", "#88c0d0", "#eceff4", "#ec6c68", "#8392a6"),
+    AUTUMN = lookPalette("#191614f8", "#211d1afa", "#2d2722", "#98971a", "#d9904c", "#ebdbb2", "#ec6c68", "#92836a"),
+    STARLIGHT = lookPalette("#151521f8", "#1c1c2cfa", "#26263b", "#f5c2e7", "#b4befe", "#cdd6f4", "#ec6c68", "#7f849c"),
 }
 
 local function loaded(name)

@@ -2,7 +2,7 @@ local addonName, ns = ...
 
 -- The version this build reports. A packaged build replaces the placeholder in
 -- the .toc. That stamp wins only when it is the same version or newer.
-ns.VERSION = "1.4.5"
+ns.VERSION = "1.5.0"
 
 local function versionParts(v)
     local major, minor, patch = string.match(tostring(v or ""), "(%d+)%.(%d+)%.(%d+)")
@@ -38,24 +38,66 @@ end
 -- versions are kept. The first entry is the version this build reports.
 ns.CHANGES = {
     {
-        version = "1.4.5",
+        version = "1.5.0",
         current = true,
         tag = "Update",
         features = {
             {
+                title = "Empty Screens That Help",
+                desc = "Blank Hub, thread, History, and Who views now suggest a next step — play a demo, open Who, clear search, or start a whisper by name.",
+            },
+            {
+                title = "Start From the Hub",
+                desc = "Type a name on the empty hub to open a whisper. Online friends show as class tiles with presence dots; click one to talk. The + beside the gear starts a new whisper by name.",
+            },
+            {
+                title = "Mood & Away Message",
+                desc = "Set a short mood next to style sharing on Privacy — linked peers see it on your Peer Link badge. Edit your Away reply under the Away toggle ( /ww away still works ).",
+                page = "Privacy",
+            },
+            {
+                title = "Soft Discoverability",
+                desc = "A quiet Peer Link unlocked line the first time a chat links. One-time prompts for combined friend whispers and Stranger Requests. /ww help lists every command in plain language.",
+            },
+            {
+                title = "Support",
+                desc = "A Support tab with Discord and GitHub link buttons, quick checks, a one-click /ww debug opener, and the full /ww command list.",
+                page = "Support",
+            },
+            {
+                title = "Welcome Tour",
+                desc = "A skippable first-run walkthrough opens the Hub, plays a couple of demo whispers, and points at + / settings / Privacy. Replay with /ww tutorial or from Support. Forever skips the optional keybind tip.",
+                page = "Support",
+            },
+            {
+                title = "Theme Cards",
+                desc = "Appearance picks your window theme from collapsible folders — Match your UI, Other addons, and nine Looks (Brass Night through Violet Mist). Each card shows an icon and name; the preview at the top follows your pick.",
+                page = "Appearance",
+            },
+        },
+        fixes = {
+            "Friend presence updates no longer spike memory when you hover the Game Menu.",
+            "Nicknames stay labels only — whispers and lookups still use the real character name, shown in small text under the nick.",
+        },
+    },
+    {
+        version = "1.4.5",
+        tag = "Update",
+        features = {
+            {
                 title = "Who Client Language",
-                desc = "User Discovery announces your WoW client language (GetLocale). The Who window shows a Language column and tooltip so you can see which language each peer is running.",
+                desc = "Who shows each peer's WoW client language so you can see which language they are running.",
                 page = "Privacy",
                 focus = "Enable User Discovery",
             },
             {
                 title = "Peer Link & Group Chats",
-                desc = "Peer Link and Whisperwell-only group chats leave beta. Forever membership keys and whisper targets use First Last / First-Last consistently, accepted invites reopen closed rooms, and friends-only invites match trusted contacts by ToonKey.",
+                desc = "Peer Link and Whisperwell-only group chats are ready for everyday use. Forever names match whether the game shows a space or a hyphen. Accepted invites reopen closed rooms, and friends-only invites match trusted contacts.",
                 page = "Privacy",
             },
             {
                 title = "ConsolePort Cursor Frames",
-                desc = "When ConsolePort is installed, the whisper window, separate windows, Who, and History register for its UI cursor.",
+                desc = "With ConsolePort installed, the whisper window, separate windows, Who, and History work with its UI cursor.",
             },
         },
         fixes = {},
@@ -66,13 +108,13 @@ ns.CHANGES = {
         features = {
             {
                 title = "Name Separator",
-                desc = "Appearance can place a space, colon, pipe, dash, middle dot, angle bracket, double chevron, tilde, or double colon between the name and the message. Space stays the default. The settings preview, conversation list, tooltip, and new-whisper notice follow the choice.",
+                desc = "Appearance can place a space, colon, pipe, dash, middle dot, angle bracket, double chevron, tilde, or double colon between the name and the message. Space is the default.",
                 page = "Appearance",
                 focus = "Name separator",
             },
             {
                 title = "Combined Friend Whispers",
-                desc = "Chat & Alerts can show Battle.net whispers and character whispers from the same friend in one thread. The toggle starts off. Replies use the channel of the last message.",
+                desc = "Chat & Alerts can show Battle.net whispers and character whispers from the same friend in one thread. Off until you turn it on. Replies use the channel of the last message.",
                 page = "Chat & Alerts",
                 focus = "Combine Battle.net and character whispers",
             },
@@ -262,33 +304,6 @@ ns.CHANGES = {
         fixes = {
             "One Window: closing the last conversation now clears the right pane to the empty state instead of leaving the closed chat visible.",
             "Cleanup: removed unused locale strings and deduplicated shared menu and prompt builders.",
-        },
-    },
-    {
-        version = "1.2.2",
-        tag = "Feature Patch",
-        features = {
-            {
-                title = "Account-Wide Groups & Battle.net Alt-Swap",
-                desc = "Group chats now persist across reloads and alts, and reach Battle.net friends on whichever alt they swap to.",
-            },
-            {
-                title = "Group Rename & Icon Picker",
-                desc = "Any group member can rename a group or pick a raid marker, class icon, or profession icon, synced to all members.",
-            },
-            {
-                title = "Theme Notices, Per-Chat Fonts & Drag Anywhere",
-                desc = "Room theme switches post a notice in chat with checkmarks in the menu; per-chat fonts apply on both ends; Behavior adds Drag window from anywhere.",
-                page = "Windows",
-            },
-            {
-                title = "Close With History & Header History Button",
-                desc = "Closing a conversation removes it from the list while keeping its history intact, and the header Note icon is now a History shortcut.",
-            },
-        },
-        fixes = {
-            "Groups: accepting a group invite now opens and lists the group right away, with a themed invite popup and Leave group support.",
-            "Guild Invite: fires directly on Retail while keeping the /ginvite copy box on WoW Forever.",
         },
     },
 }

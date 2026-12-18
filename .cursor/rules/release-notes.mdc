@@ -10,3 +10,5 @@ alwaysApply: false
 - `tools/release_notes.lua` writes that entry. The release workflow runs it before the packager.
 - `.pkgmeta` points `manual-changelog` at `CHANGELOG.md` so the packager does not publish commit messages.
 - Use the in-game title, description, tag, features, fixes, and notes. Leave out commit subjects, merges, and download-data commits.
+- The GitHub release body inherits Changes voice — humanize feature/fix lines in `Changes.lua` (see `player-copy.mdc`), not in the workflow.
+- `CURSEFORGE.md` is the CurseForge description paste: keep the current version quote only. Do not stack multi-version "What's new" changelogs there (history stays on GitHub / in-game Changes).

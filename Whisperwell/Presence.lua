@@ -80,6 +80,29 @@ local function entryChanged(a, b)
         or a.source ~= b.source
 end
 
+-- Reuse prior entry tables when fields match so unchanged scans allocate almost nothing.
+local function takeEntry(prev, online, status, zone, source)
+    if prev
+        and prev.online == online
+        and prev.status == status
+        and prev.zone == zone
+        and prev.source == source then
+        return prev
+    end
+    return {
+        online = online,
+        status = status,
+        zone = zone,
+        source = source,
+    }
+end
+
+local function clearMap(t)
+    for k in pairs(t) do
+        t[k] = nil
+    end
+end
+
 local function isWatched(key)
     if not key then return false end
     if type(WhisperwellDB) == "table" and type(WhisperwellDB.alerts) == "table" then
@@ -96,7 +119,7 @@ local function isWatched(key)
     return false
 end
 
-local function scanCharFriends(outName)
+local function scanCharFriends(outName, prevName)
     if type(C_FriendList) ~= "table"
         or type(C_FriendList.GetNumFriends) ~= "function"
         or type(C_FriendList.GetFriendInfoByIndex) ~= "function" then
@@ -121,12 +144,7 @@ local function scanCharFriends(outName)
                     end
                 end
                 local zone = online and (plainStr(info.area) or "") or ""
-                local entry = {
-                    online = online,
-                    status = status,
-                    zone = zone,
-                    source = "friend",
-                }
+                local entry = takeEntry(prevName and prevName[fullKey], online, status, zone, "friend")
                 outName[fullKey] = entry
                 if baseKey and not outName[baseKey] then
                     outName[baseKey] = entry
@@ -136,7 +154,7 @@ local function scanCharFriends(outName)
     end
 end
 
-local function scanBNetFriends(outBNet, outName)
+local function scanBNetFriends(outBNet, outName, prevBNet)
     if type(BNGetNumFriends) ~= "function"
         or type(C_BattleNet) ~= "table"
         or type(C_BattleNet.GetFriendAccountInfo) ~= "function" then
@@ -165,12 +183,7 @@ local function scanBNetFriends(outBNet, outName)
                 if online and game then
                     zone = plainStr(game.areaName) or ""
                 end
-                local entry = {
-                    online = online,
-                    status = status,
-                    zone = zone,
-                    source = "bnet",
-                }
+                local entry = takeEntry(prevBNet and prevBNet[bnetID], online, status, zone, "bnet")
                 outBNet[bnetID] = entry
                 if game then
                     local charName = plainStr(game.characterName)
@@ -191,7 +204,7 @@ local function scanBNetFriends(outBNet, outName)
     end
 end
 
-local function scanGuildRoster(outName)
+local function scanGuildRoster(outName, prevName)
     if type(GetNumGuildMembers) ~= "function"
         or type(GetGuildRosterInfo) ~= "function" then
         return
@@ -218,12 +231,13 @@ local function scanGuildRoster(outName)
                         status = "online"
                     end
                 end
-                local entry = {
-                    online = isOnline,
-                    status = status,
-                    zone = isOnline and (plainStr(zone) or "") or "",
-                    source = "guild",
-                }
+                local entry = takeEntry(
+                    prevName and prevName[fullKey],
+                    isOnline,
+                    status,
+                    isOnline and (plainStr(zone) or "") or "",
+                    "guild"
+                )
                 outName[fullKey] = entry
                 if baseKey and not outName[baseKey] then
                     outName[baseKey] = entry
@@ -265,18 +279,41 @@ local function notifyAlerts(prevBNet, nextBNet, prevName, nextName)
     end
 end
 
+-- Micro-menu hover spam fires BN_FRIEND_* dozens of times per second.
+-- Coalesce into one roster scan, reuse entry tables, keep maps when unchanged.
+local REFRESH_DEBOUNCE = 0.75
+local refreshPending = false
+local scratchName = {}
+local scratchBNet = {}
+
+local function scheduleRefresh()
+    if refreshPending then
+        return
+    end
+    refreshPending = true
+    local function run()
+        refreshPending = false
+        ns.Presence.Refresh()
+    end
+    if C_Timer and type(C_Timer.After) == "function" then
+        C_Timer.After(REFRESH_DEBOUNCE, run)
+    else
+        run()
+    end
+end
+
 function ns.Presence.Refresh()
     local prevName = byName
     local prevBNet = byBNet
-    local nextName = {}
-    local nextBNet = {}
+    clearMap(scratchName)
+    clearMap(scratchBNet)
 
-    scanCharFriends(nextName)
-    scanBNetFriends(nextBNet, nextName)
-    scanGuildRoster(nextName)
+    scanCharFriends(scratchName, prevName)
+    scanBNetFriends(scratchBNet, scratchName, prevBNet)
+    scanGuildRoster(scratchName, prevName)
 
     local changed = false
-    for k, v in pairs(nextBNet) do
+    for k, v in pairs(scratchBNet) do
         if entryChanged(prevBNet[k], v) then
             changed = true
             break
@@ -284,14 +321,14 @@ function ns.Presence.Refresh()
     end
     if not changed then
         for k in pairs(prevBNet) do
-            if nextBNet[k] == nil then
+            if scratchBNet[k] == nil then
                 changed = true
                 break
             end
         end
     end
     if not changed then
-        for k, v in pairs(nextName) do
+        for k, v in pairs(scratchName) do
             if entryChanged(prevName[k], v) then
                 changed = true
                 break
@@ -300,24 +337,29 @@ function ns.Presence.Refresh()
     end
     if not changed then
         for k in pairs(prevName) do
-            if nextName[k] == nil then
+            if scratchName[k] == nil then
                 changed = true
                 break
             end
         end
     end
 
-    byName = nextName
-    byBNet = nextBNet
-
-    if changed then
-        notifyAlerts(prevBNet, nextBNet, prevName, nextName)
-        if type(ns.Fire) == "function" then
-            ns.Fire(nil, "presence")
-        end
+    if not changed then
+        -- Live maps untouched; scratch cleared next pass. Reused entries stay alive via byName/byBNet.
+        return false
     end
 
-    return changed
+    byName = scratchName
+    byBNet = scratchBNet
+    scratchName = prevName
+    scratchBNet = prevBNet
+
+    notifyAlerts(prevBNet, byBNet, prevName, byName)
+    if type(ns.Fire) == "function" then
+        ns.Fire(nil, "presence")
+    end
+
+    return true
 end
 
 function ns.Presence.Get(c)
@@ -358,6 +400,51 @@ function ns.Presence.StatusColor(status)
     return col[1], col[2], col[3]
 end
 
+-- Online character friends for the empty-hub strip (name, class, status).
+function ns.Presence.ListOnlineFriends(limit)
+    limit = tonumber(limit) or 8
+    if limit < 1 then
+        limit = 1
+    end
+    local out = {}
+    if type(C_FriendList) ~= "table"
+        or type(C_FriendList.GetNumFriends) ~= "function"
+        or type(C_FriendList.GetFriendInfoByIndex) ~= "function" then
+        return out
+    end
+    local okN, total = pcall(C_FriendList.GetNumFriends)
+    total = okN and plainNum(total) or 0
+    for i = 1, total do
+        if #out >= limit then
+            break
+        end
+        local ok, info = pcall(C_FriendList.GetFriendInfoByIndex, i)
+        if ok and isPlain(info) and type(info) == "table" and plainBool(info.connected) then
+            local name = plainStr(info.name)
+            if name and name ~= "" then
+                local status = "online"
+                if plainBool(info.dnd) then
+                    status = "dnd"
+                elseif plainBool(info.afk) then
+                    status = "afk"
+                end
+                local class = plainStr(info.className) or plainStr(info.classFileName) or plainStr(info.class)
+                if class then
+                    class = string.upper(class)
+                    class = string.gsub(class, "%s+", "")
+                end
+                out[#out + 1] = {
+                    name = name,
+                    class = class,
+                    status = status,
+                    zone = plainStr(info.area) or "",
+                }
+            end
+        end
+    end
+    return out
+end
+
 function ns.Presence.Init()
     if initialized then
         return
@@ -370,7 +457,7 @@ function ns.Presence.Init()
             pcall(eventFrame.RegisterEvent, eventFrame, EVENTS[i])
         end
         eventFrame:SetScript("OnEvent", function()
-            ns.Presence.Refresh()
+            scheduleRefresh()
         end)
     end
 

@@ -1,0 +1,11 @@
+---
+description: Presence roster scan debounce and allocation reuse
+globs: Whisperwell/{Presence,Side,Thread,Hub}.lua
+alwaysApply: false
+---
+
+# Presence roster
+
+- Game Menu / micro-bar hover spams `BN_FRIEND_*` / friend / guild events. Always go through `scheduleRefresh()` (≈0.75s debounce) — never call `Refresh()` directly from `OnEvent`.
+- Unchanged scans must not swap `byName`/`byBNet`. Use scratch maps + `takeEntry()` reuse so idle/hover does not allocate a new entry per friend per scan.
+- Real changes still `Fire("presence")` and refresh Side/Thread dots as before; only the spam path is coalesced.

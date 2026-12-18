@@ -233,7 +233,18 @@ local function refreshList()
         selected = items[1]
     end
 
-    frame.empty:SetShown(#items == 0)
+    local isEmpty = #items == 0
+    local hasSearch = q ~= ""
+    if frame.empty then
+        if ns.HistoryEmptyCopy then
+            frame.empty:SetText(ns.HistoryEmptyCopy(hasSearch))
+        end
+    end
+    if frame.emptyPanel then
+        frame.emptyPanel:SetShown(isEmpty)
+    elseif frame.empty then
+        frame.empty:SetShown(isEmpty)
+    end
     local rowH = 34
     for i = 1, #items do
         local entry = items[i]
@@ -362,12 +373,22 @@ local function ensureFrame()
     listScroll:SetScrollChild(listChild)
     win.list = listChild
 
-    local empty = left:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    empty:SetPoint("CENTER", listScroll, "CENTER", 0, 0)
+    local emptyPanel = CreateFrame("Frame", nil, left)
+    emptyPanel:SetPoint("CENTER", listScroll, "CENTER", 0, 0)
+    emptyPanel:SetSize(168, 100)
+    local emptyMark = emptyPanel:CreateTexture(nil, "ARTWORK")
+    emptyMark:SetSize(28, 28)
+    emptyMark:SetPoint("TOP", emptyPanel, "TOP", 0, 0)
+    emptyMark:SetTexture("Interface\\AddOns\\Whisperwell\\Media\\logo-ui.png")
+    local empty = emptyPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    empty:SetPoint("TOP", emptyMark, "BOTTOM", 0, -6)
     empty:SetWidth(160)
-    empty:SetText(ns.L("No saved history yet."))
+    empty:SetJustifyH("CENTER")
+    empty:SetWordWrap(true)
+    empty:SetText(ns.L("No saved history yet. Whispers you keep will show up here."))
     if ns.TrackFont then ns.TrackFont(empty, "message") end
     win.empty = empty
+    win.emptyPanel = emptyPanel
 
     local right = CreateFrame("Frame", nil, win)
     right:SetPoint("TOPLEFT", left, "TOPRIGHT", 10, 0)

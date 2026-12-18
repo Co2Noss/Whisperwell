@@ -288,10 +288,19 @@ local function clock(stamp)
     return date("%H:%M", stamp)
 end
 
+-- Reuse ColorMixin objects — CreateColor every paint was a steady Lua alloc.
+local gradBot, gradTop
 local function paintGradient(tex, r, g, b, topA, botA)
     if type(CreateColor) == "function" and type(tex.SetGradient) == "function" then
         tex:SetColorTexture(1, 1, 1, 1)
-        tex:SetGradient("VERTICAL", CreateColor(r, g, b, botA), CreateColor(r, g, b, topA))
+        if not gradBot then
+            gradBot = CreateColor(r, g, b, botA)
+            gradTop = CreateColor(r, g, b, topA)
+        else
+            gradBot:SetRGBA(r, g, b, botA)
+            gradTop:SetRGBA(r, g, b, topA)
+        end
+        tex:SetGradient("VERTICAL", gradBot, gradTop)
     else
         tex:SetColorTexture(r, g, b, (topA + botA) * 0.5)
     end
@@ -591,6 +600,14 @@ function ns.Thread.New(parent, underBar, bare)
     name:SetJustifyH("LEFT")
     name:SetWordWrap(false)
     ns.TrackFont(name, "name")
+    -- Real character name under a nickname (identity stays on c.name / FriendName).
+    local nameSub = header:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    nameSub:SetJustifyH("LEFT")
+    nameSub:SetWordWrap(false)
+    nameSub:SetTextColor(0.62, 0.62, 0.66)
+    nameSub:Hide()
+    ns.TrackFont(nameSub, "message")
+    thread.nameSub = nameSub
 
     -- Header action icons. They dim when they do not apply to this conversation.
     local function keyed(fn)
@@ -620,7 +637,7 @@ function ns.Thread.New(parent, underBar, bare)
     end))
     pinBtn:SetPoint("RIGHT", historyBtn, "LEFT", -4, 0)
 
-    local whoBtn = ns.ActionIcon(header, "who.tga", "Who", keyed(function(c, button)
+    local whoBtn = ns.ActionIcon(header, "who.tga", "Blizzard /who for this player (not Whisperwell Discovery Who)", keyed(function(c, button)
         ns.Who(button, c)
     end))
     whoBtn:SetPoint("RIGHT", pinBtn, "LEFT", -8, 0)
@@ -1114,10 +1131,177 @@ function ns.Thread.New(parent, underBar, bare)
     thread.emojiBtn = emojiBtn
     thread.emojiCatch = emojiCatch
 
-    local empty = host:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    empty:SetPoint("CENTER", host, "CENTER", 0, 8)
+    local emptyPanel = CreateFrame("Frame", nil, host)
+    emptyPanel:SetPoint("TOPLEFT", host, "TOPLEFT", 12, -40)
+    emptyPanel:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", -12, 40)
+    emptyPanel:Hide()
+
+    local emptyMark = emptyPanel:CreateTexture(nil, "ARTWORK")
+    emptyMark:SetSize(48, 48)
+    emptyMark:SetPoint("TOP", emptyPanel, "TOP", 0, -4)
+    emptyMark:SetTexture("Interface\\AddOns\\Whisperwell\\Media\\logo-ui.png")
+
+    local empty = emptyPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    empty:SetPoint("TOP", emptyMark, "BOTTOM", 0, -8)
+    empty:SetWidth(280)
+    empty:SetJustifyH("CENTER")
+    empty:SetWordWrap(true)
     ns.TrackFont(empty, "message")
-    empty:SetText(ns.L("No conversation yet."))
+    empty:SetText(ns.L("Pick a conversation, or start a new whisper below."))
+
+    local emptyDemoBtn = CreateFrame("Button", nil, emptyPanel)
+    emptyDemoBtn:SetSize(100, 22)
+    emptyDemoBtn:SetPoint("TOP", empty, "BOTTOM", -56, -10)
+    local emptyDemoBg = emptyDemoBtn:CreateTexture(nil, "BACKGROUND")
+    emptyDemoBg:SetAllPoints()
+    emptyDemoBg:SetColorTexture(0.14, 0.16, 0.18, 0.95)
+    local emptyDemoLbl = emptyDemoBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    emptyDemoLbl:SetPoint("CENTER")
+    emptyDemoLbl:SetText(ns.L("Play demo"))
+    if ns.TrackFont then ns.TrackFont(emptyDemoLbl, "message") end
+    if ns.TrackButton then ns.TrackButton(emptyDemoBtn) end
+    emptyDemoBtn:SetScript("OnClick", function()
+        if ns.PlayDemo then ns.PlayDemo() end
+    end)
+
+    local emptyWhoBtn = CreateFrame("Button", nil, emptyPanel)
+    emptyWhoBtn:SetSize(100, 22)
+    emptyWhoBtn:SetPoint("LEFT", emptyDemoBtn, "RIGHT", 12, 0)
+    local emptyWhoBg = emptyWhoBtn:CreateTexture(nil, "BACKGROUND")
+    emptyWhoBg:SetAllPoints()
+    emptyWhoBg:SetColorTexture(0.14, 0.16, 0.18, 0.95)
+    local emptyWhoLbl = emptyWhoBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    emptyWhoLbl:SetPoint("CENTER")
+    emptyWhoLbl:SetText(ns.L("Open Who"))
+    if ns.TrackFont then ns.TrackFont(emptyWhoLbl, "message") end
+    if ns.TrackButton then ns.TrackButton(emptyWhoBtn) end
+    emptyWhoBtn:SetScript("OnClick", function()
+        if ns.Hub and ns.Hub.OpenWho then ns.Hub.OpenWho() end
+    end)
+
+    local startLbl = emptyPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    startLbl:SetPoint("TOP", emptyDemoBtn, "BOTTOM", 56, -16)
+    startLbl:SetText(ns.L("Start a whisper"))
+    startLbl:SetTextColor(0.75, 0.78, 0.80)
+    if ns.TrackFont then ns.TrackFont(startLbl, "message") end
+
+    local startEdit = CreateFrame("EditBox", nil, emptyPanel)
+    startEdit:SetFontObject("GameFontHighlight")
+    startEdit:SetAutoFocus(false)
+    startEdit:SetHeight(22)
+    startEdit:SetWidth(200)
+    startEdit:SetPoint("TOP", startLbl, "BOTTOM", -30, -6)
+    startEdit:SetMaxLetters(64)
+    if startEdit.SetTextInsets then startEdit:SetTextInsets(6, 6, 0, 0) end
+    if ns.TrackEdit then ns.TrackEdit(startEdit) end
+
+    local startGo = CreateFrame("Button", nil, emptyPanel)
+    startGo:SetSize(52, 22)
+    startGo:SetPoint("LEFT", startEdit, "RIGHT", 6, 0)
+    local startGoBg = startGo:CreateTexture(nil, "BACKGROUND")
+    startGoBg:SetAllPoints()
+    startGoBg:SetColorTexture(0.14, 0.16, 0.18, 0.95)
+    local startGoLbl = startGo:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    startGoLbl:SetPoint("CENTER")
+    startGoLbl:SetText(ns.L("Open"))
+    if ns.TrackFont then ns.TrackFont(startGoLbl, "message") end
+    if ns.TrackButton then ns.TrackButton(startGo) end
+    local function startWhisperFromEmpty()
+        local name = startEdit:GetText() or ""
+        name = string.match(name, "^%s*(.-)%s*$") or ""
+        if name == "" then return end
+        if ns.Hub and ns.Hub.StartWhisper then
+            ns.Hub.StartWhisper(name)
+            startEdit:SetText("")
+        end
+    end
+    startGo:SetScript("OnClick", startWhisperFromEmpty)
+    startEdit:SetScript("OnEnterPressed", function(self)
+        startWhisperFromEmpty()
+        self:ClearFocus()
+    end)
+    startEdit:SetScript("OnEscapePressed", function(self)
+        self:ClearFocus()
+    end)
+
+    local friendsLbl = emptyPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    friendsLbl:SetPoint("TOP", startEdit, "BOTTOM", 30, -14)
+    friendsLbl:SetText(ns.L("Online friends"))
+    friendsLbl:SetTextColor(0.75, 0.78, 0.80)
+    if ns.TrackFont then ns.TrackFont(friendsLbl, "message") end
+
+    local friendsRow = CreateFrame("Frame", nil, emptyPanel)
+    friendsRow:SetPoint("TOP", friendsLbl, "BOTTOM", 0, -6)
+    friendsRow:SetSize(280, 36)
+    local friendTiles = {}
+    for i = 1, 8 do
+        local tile = CreateFrame("Button", nil, friendsRow)
+        tile:SetSize(32, 32)
+        tile:SetPoint("LEFT", friendsRow, "LEFT", (i - 1) * 36, 0)
+        local icon = tile:CreateTexture(nil, "ARTWORK")
+        icon:SetPoint("TOPLEFT", 2, -2)
+        icon:SetPoint("BOTTOMRIGHT", -2, 2)
+        tile.icon = icon
+        local initials = tile:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        initials:SetPoint("CENTER")
+        tile.initials = initials
+        if ns.TrackFont then ns.TrackFont(initials, "message") end
+        local dot = tile:CreateTexture(nil, "OVERLAY")
+        dot:SetSize(7, 7)
+        dot:SetPoint("BOTTOMRIGHT", -1, 1)
+        tile.dot = dot
+        tile:Hide()
+        tile:SetScript("OnClick", function(self)
+            if self.friendName and ns.Hub and ns.Hub.StartWhisper then
+                ns.Hub.StartWhisper(self.friendName, self.friendClass)
+            end
+        end)
+        tile:SetScript("OnEnter", function(self)
+            if not self.friendName then return end
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText(self.friendName, 1, 1, 1, 1, true)
+            GameTooltip:SetFrameStrata("TOOLTIP")
+            GameTooltip:Show()
+        end)
+        tile:SetScript("OnLeave", function()
+            GameTooltip:Hide()
+        end)
+        friendTiles[i] = tile
+    end
+
+    local function refreshEmptyFriends()
+        local list = (ns.Presence and ns.Presence.ListOnlineFriends and ns.Presence.ListOnlineFriends(8)) or {}
+        friendsLbl:SetShown(#list > 0)
+        friendsRow:SetShown(#list > 0)
+        for i = 1, #friendTiles do
+            local tile = friendTiles[i]
+            local f = list[i]
+            if not f then
+                tile:Hide()
+            else
+                tile.friendName = f.name
+                tile.friendClass = f.class
+                local shown = ns.ApplyClassIcon and ns.ApplyClassIcon(tile.icon, f.class)
+                if shown then
+                    tile.initials:Hide()
+                else
+                    tile.icon:Hide()
+                    local base = string.match(f.name, "^([^-]+)") or f.name
+                    tile.initials:SetText(string.upper(string.sub(base, 1, 2)))
+                    tile.initials:Show()
+                end
+                if ns.Presence and ns.Presence.StatusColor then
+                    local r, g, b = ns.Presence.StatusColor(f.status)
+                    tile.dot:SetColorTexture(r, g, b, 1)
+                    tile.dot:Show()
+                else
+                    tile.dot:Hide()
+                end
+                tile:Show()
+            end
+        end
+    end
+    emptyPanel.refreshFriends = refreshEmptyFriends
 
     local log = CreateFrame("ScrollingMessageFrame", nil, host)
     log:SetFontObject("GameFontHighlight")
@@ -1298,6 +1482,7 @@ function ns.Thread.New(parent, underBar, bare)
     thread.input = input
     thread.log = log
     thread.empty = empty
+    thread.emptyPanel = emptyPanel
 
     function thread:SetKey(key)
         if self.key ~= key then
@@ -1390,7 +1575,16 @@ function ns.Thread.New(parent, underBar, bare)
         local top = (underBar and ns.SkinEnabled()) and 25 or 0
         self.host:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -top)
         self.header:SetShown(not self.bare)
-        self.header:SetHeight(self.bare and 1 or (ns.Setting("look") == "compact" and 22 or 28))
+        local nickOn = c and not c.group and not c.demo and ns.Nickname and ns.Nickname(c) and true or false
+        local headH = 28
+        if self.bare then
+            headH = 1
+        elseif ns.Setting("look") == "compact" then
+            headH = nickOn and 30 or 22
+        elseif nickOn then
+            headH = 36
+        end
+        self.header:SetHeight(headH)
         self.input:SetPoint("BOTTOMLEFT", self.host, "BOTTOMLEFT", pad, pad)
         self.input:SetPoint("BOTTOMRIGHT", self.host, "BOTTOMRIGHT", -(pad + 52), pad)
         if self.quickBtn then
@@ -1446,6 +1640,9 @@ function ns.Thread.New(parent, underBar, bare)
             self.name:SetPoint("RIGHT", self.icons.copy, "LEFT", -8, 0)
             self.name:SetText(ns.L("Whispers"))
             self.name:SetTextColor(ns.NameColor(nil, false))
+            if self.nameSub then
+                self.nameSub:Hide()
+            end
             ns.SetActionIcons(self.icons, nil)
             self.renderedKey = nil
             self.renderedRev = nil
@@ -1456,7 +1653,17 @@ function ns.Thread.New(parent, underBar, bare)
             end
             self.log:Clear()
             self:RefreshStatus(nil, false, nil)
-            self.empty:Show()
+            if self.emptyPanel then
+                if ns.ThreadEmptyCopy then
+                    self.empty:SetText(ns.ThreadEmptyCopy())
+                end
+                self.emptyPanel:Show()
+                if self.emptyPanel.refreshFriends then
+                    self.emptyPanel.refreshFriends()
+                end
+            else
+                self.empty:Show()
+            end
             self.input:Hide()
             if self.quickBtn then self.quickBtn:Hide() end
             self.emojiBtn:Hide()
@@ -1470,10 +1677,92 @@ function ns.Thread.New(parent, underBar, bare)
         self.input:Show()
         if self.quickBtn then self.quickBtn:SetShown(ns.Setting("quickRepliesOn") ~= false) end
         self.emojiBtn:Show()
-        self.empty:Hide()
+        if self.emptyPanel then
+            self.emptyPanel:Hide()
+        else
+            self.empty:Hide()
+        end
         local peer = ns.PeerTarget and ns.PeerTarget(c) or c
         local linked = ns.Peer and ns.Peer.IsLinked(peer) and true or false
         local peerInfo = linked and ns.Peer.Info(peer) or nil
+
+        local activeFont = c.myFont
+        if (not activeFont or activeFont == "") and ns.Setting("peerApplyFont") ~= false then
+            if peerInfo and peerInfo.font and peerInfo.font ~= "" then
+                activeFont = peerInfo.font
+            elseif c.group and c.groupFont and c.groupFont ~= "" then
+                activeFont = c.groupFont
+            end
+        end
+        if not activeFont or activeFont == "" then
+            activeFont = ns.Setting("peerFont") or ""
+        end
+        local cap = ns.Setting("maxLines") or 80
+        local msgRev = ns.ShownRev and ns.ShownRev(c) or (c.msgRev or 0)
+        local shown = ns.ShownLines and ns.ShownLines(c) or nil
+        local msgCount = shown and #shown or (type(c.msgs) == "table" and #c.msgs or 0)
+        local fontSetting = ns.Setting("font") or ""
+        local themeSetting = (ns.CurrentTheme and ns.CurrentTheme()) or ns.Setting("theme") or ""
+        local lookSetting = ns.Setting("look") or ""
+        local clockSetting = ns.Setting("clock") or "24"
+        local sizeSetting = ns.Setting("messageSize") or 12
+        local emojiSizeSetting = ns.SingleEmojiSize and ns.SingleEmojiSize() or 28
+        local outlineSetting = ns.Setting("outline") or ""
+        local myHex = ns.Peer and ns.Peer.CleanHex(ns.Setting("peerColor") or "") or ""
+        local peerHex = peerInfo and peerInfo.color or ""
+        local trusted = ns.IsTrustedPeer(c) and true or false
+        local peerTheme = c.peerTheme or "default"
+        local zoneSuffix = ""
+        if not c.group and not c.demo and ns.Presence and ns.Presence.Get then
+            local pinfo = ns.Presence.Get(c)
+            if pinfo and type(pinfo.zone) == "string" and pinfo.zone ~= "" then
+                zoneSuffix = pinfo.zone
+            end
+        end
+
+        -- Cheap presence/title updates: skip log rebuild when messages unchanged.
+        if not force
+            and self.renderedKey == c.key
+            and self.renderedRev == msgRev
+            and self.renderedCount == msgCount
+            and self.renderedFont == activeFont
+            and self.renderedFontSetting == fontSetting
+            and self.renderedTheme == themeSetting
+            and self.renderedLook == lookSetting
+            and self.renderedClock == clockSetting
+            and self.renderedSize == sizeSetting
+            and self.renderedEmojiSize == emojiSizeSetting
+            and self.renderedOutline == outlineSetting
+            and self.renderedMaxLines == cap
+            and self.renderedMyHex == myHex
+            and self.renderedPeerHex == peerHex
+            and self.renderedTrusted == trusted
+            and self.renderedLinked == linked
+            and self.renderedPeerTheme == peerTheme
+            and self.renderedNick == nickOn then
+            if zoneSuffix ~= (self.renderedZone or "") then
+                self.renderedZone = zoneSuffix
+                if nickOn and self.nameSub then
+                    local under = ns.RealName(c) or ""
+                    if zoneSuffix ~= "" then
+                        under = under .. " - " .. zoneSuffix
+                    end
+                    self.nameSub:SetText(under)
+                else
+                    local titleText = ns.DisplayName(c)
+                    if zoneSuffix ~= "" then
+                        titleText = titleText .. " |cff8a8a8a- " .. zoneSuffix .. "|r"
+                    end
+                    self.name:SetText(titleText)
+                end
+            end
+            self:RefreshStatus(c, linked, peerInfo)
+            if scroll then
+                self.log:ScrollToBottom()
+            end
+            return
+        end
+
         local tr, tg, tb
         if ns.Peer and ns.Peer.ThemeColor then
             tr, tg, tb = ns.Peer.ThemeColor(c)
@@ -1515,85 +1804,54 @@ function ns.Thread.New(parent, underBar, bare)
             end
         end
         self.name:ClearAllPoints()
+        local nameRight
         if linked and self.peerBadge then
             self.peerBadge:ClearAllPoints()
             self.peerBadge:SetPoint("RIGHT", self.icons.copy, "LEFT", -6, 0)
             self.peerBadge:Show()
-            self.name:SetPoint("RIGHT", self.peerBadge, "LEFT", -4, 0)
+            nameRight = self.peerBadge
         else
             if self.peerBadge then self.peerBadge:Hide() end
-            self.name:SetPoint("RIGHT", self.icons.copy, "LEFT", -8, 0)
+            nameRight = self.icons.copy
         end
+        local nameLeft = self.header
+        local nameLeftX = 10
         if ns.ConvoIcon(self.icon, c) then
             self.icon:SetSize(18, 18)
-            self.name:SetPoint("LEFT", self.icon, "RIGHT", 6, 0)
-        else
-            self.name:SetPoint("LEFT", self.header, "LEFT", 10, -2)
+            nameLeft = self.icon
+            nameLeftX = 6
         end
-        local titleText = ns.DisplayName(c)
-        if not c.group and not c.demo and ns.Presence and ns.Presence.Get then
-            local pinfo = ns.Presence.Get(c)
-            if pinfo and type(pinfo.zone) == "string" and pinfo.zone ~= "" then
-                titleText = titleText .. " |cff8a8a8a- " .. pinfo.zone .. "|r"
+        if nickOn and self.nameSub then
+            local nameY = (ns.Setting("look") == "compact") and 4 or 6
+            self.name:SetPoint("TOPLEFT", nameLeft, nameLeft == self.header and "TOPLEFT" or "TOPRIGHT", nameLeftX, -nameY)
+            self.name:SetPoint("RIGHT", nameRight, "LEFT", nameRight == self.peerBadge and -4 or -8, 0)
+            self.nameSub:ClearAllPoints()
+            self.nameSub:SetPoint("TOPLEFT", self.name, "BOTTOMLEFT", 0, -1)
+            self.nameSub:SetPoint("RIGHT", nameRight, "LEFT", nameRight == self.peerBadge and -4 or -8, 0)
+            self.name:SetText(ns.DisplayName(c))
+            local under = ns.RealName(c) or ""
+            if zoneSuffix ~= "" then
+                under = under .. " - " .. zoneSuffix
+            end
+            self.nameSub:SetText(under)
+            self.nameSub:Show()
+        else
+            self.name:SetPoint("LEFT", nameLeft, nameLeft == self.header and "LEFT" or "RIGHT", nameLeftX, nameLeft == self.header and -2 or 0)
+            self.name:SetPoint("RIGHT", nameRight, "LEFT", nameRight == self.peerBadge and -4 or -8, 0)
+            local titleText = ns.DisplayName(c)
+            if zoneSuffix ~= "" then
+                titleText = titleText .. " |cff8a8a8a- " .. zoneSuffix .. "|r"
+            end
+            self.name:SetText(titleText)
+            if self.nameSub then
+                self.nameSub:Hide()
             end
         end
-        self.name:SetText(titleText)
         self.name:SetTextColor(ns.NameColor(c, false))
         ns.SetActionIcons(self.icons, c)
         self.historyBtn:SetShown(not c.demo)
 
         self:RefreshStatus(c, linked, peerInfo)
-
-        local activeFont = c.myFont
-        if (not activeFont or activeFont == "") and ns.Setting("peerApplyFont") ~= false then
-            if peerInfo and peerInfo.font and peerInfo.font ~= "" then
-                activeFont = peerInfo.font
-            elseif c.group and c.groupFont and c.groupFont ~= "" then
-                activeFont = c.groupFont
-            end
-        end
-        if not activeFont or activeFont == "" then
-            activeFont = ns.Setting("peerFont") or ""
-        end
-        local cap = ns.Setting("maxLines") or 80
-        local msgRev = ns.ShownRev and ns.ShownRev(c) or (c.msgRev or 0)
-        local shown = ns.ShownLines and ns.ShownLines(c) or nil
-        local msgCount = shown and #shown or (type(c.msgs) == "table" and #c.msgs or 0)
-        local fontSetting = ns.Setting("font") or ""
-        local themeSetting = (ns.CurrentTheme and ns.CurrentTheme()) or ns.Setting("theme") or ""
-        local lookSetting = ns.Setting("look") or ""
-        local clockSetting = ns.Setting("clock") or "24"
-        local sizeSetting = ns.Setting("messageSize") or 12
-        local emojiSizeSetting = ns.SingleEmojiSize and ns.SingleEmojiSize() or 28
-        local outlineSetting = ns.Setting("outline") or ""
-        local myHex = ns.Peer and ns.Peer.CleanHex(ns.Setting("peerColor") or "") or ""
-        local peerHex = peerInfo and peerInfo.color or ""
-        local trusted = ns.IsTrustedPeer(c) and true or false
-        local peerTheme = c.peerTheme or "default"
-
-        if not force
-            and self.renderedKey == c.key
-            and self.renderedRev == msgRev
-            and self.renderedCount == msgCount
-            and self.renderedFont == activeFont
-            and self.renderedFontSetting == fontSetting
-            and self.renderedTheme == themeSetting
-            and self.renderedLook == lookSetting
-            and self.renderedClock == clockSetting
-            and self.renderedSize == sizeSetting
-            and self.renderedEmojiSize == emojiSizeSetting
-            and self.renderedOutline == outlineSetting
-            and self.renderedMaxLines == cap
-            and self.renderedMyHex == myHex
-            and self.renderedPeerHex == peerHex
-            and self.renderedTrusted == trusted
-            and self.renderedLinked == linked
-            and self.renderedPeerTheme == peerTheme then
-            if scroll then
-                self.log:ScrollToBottom()
-            end
-            return
-        end
 
         self.renderedKey = c.key
         self.renderedRev = msgRev
@@ -1611,6 +1869,8 @@ function ns.Thread.New(parent, underBar, bare)
         self.renderedPeerHex = peerHex
         self.renderedTrusted = trusted
         self.renderedLinked = linked
+        self.renderedNick = nickOn
+        self.renderedZone = zoneSuffix
         self.renderedPeerTheme = peerTheme
 
         local br, bg, bb = ns.BodyColor()

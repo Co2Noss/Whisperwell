@@ -1,0 +1,53 @@
+---
+description: How to author Whisperwell welcome tours and feature spotlights
+globs: Whisperwell/Tutorial.lua,Whisperwell/Hub.lua,Whisperwell/Options.lua,Whisperwell/Core.lua,Whisperwell/Changes.lua,Whisperwell/Locales/*.lua
+alwaysApply: false
+---
+
+# Tutorial authoring
+
+Runtime lives in `Whisperwell/Tutorial.lua`. Prefer registering modules there (or calling `Register` from another file after Init). Do not invent a second coach/wizard.
+
+## Changes → spotlights
+
+When shipping a player-visible feature in `Whisperwell/Changes.lua` (`ns.CHANGES[1]` features), ask whether it needs a short spotlight (`Register` with `auto = true`, new id + version) so completers of `firstRun` still get coached. Fixes, internals, and tiny tweaks do not. Prefer one focused module over stuffing `firstRun`. Bump that module’s `version` if the feature changes again. Appearance Looks use `appearanceLooks` (opens Appearance + `ExpandThemeGroup("looks")`).
+
+## Register
+
+```lua
+ns.Tutorial.Register("featureId", {
+  version = 1,       -- bump when steps change enough that completers should re-see it
+  auto = true,       -- false = manual only (/ww tutorial, Support replay)
+  steps = function() return { ... } end,  -- or a table; function preferred so L() runs late
+})
+```
+
+Completion: `WhisperwellDB.tutorials[id] = version`. `tutorials.never` blocks auto-offers; `Start(id, { force = true })` / `Replay` still work.
+
+## Step shape
+
+| Field | Notes |
+|---|---|
+| `id` | Stable string for debugging |
+| `title` / `body` | Short player copy via `ns.L()` (see `player-copy.mdc`) |
+| `enter` / `leave` | Optional; wrap side effects in SafeCall paths already |
+| `place` | `"center"`, `"right"` / `"left"` (beside target), or `"controls"` (above + / gear) |
+| `spotlight` | `"hub"`, `"strip"`, `"controls"`, `"settings"`, or `"thread"` (selected chat row + thread + strip tile) |
+| settings find | Host fields + named Ellesmere frames only; **never** walk `UIParent:GetChildren()` (forbidden Blizzard frames). Probe with `pcall`. |
+| `retailOnly` | Skipped on Forever (keybinds, ConsolePort tips) |
+| `skipIf` | `function(step) return true end` to omit dynamically |
+
+Demos: `ns.PlayDemo(n)` / `ns.ClearDemo` only — never write fake rows into real history. Combat: coach hides on lockdown; resume paints the same step **without** re-running `enter` (no demo replay). Ending the tour (`finishTour`) calls `ns.CloseSettings` so the Privacy step’s settings shell does not linger. `paintCoach` re-anchors **before** Show so a step that hides the previous place target (Hub→strip) does not flash the coach off-screen.
+
+## Coach chrome (do not redesign casually)
+
+Ellesmere-like: dimmer, top-bar step dots, accent eyebrow `STEP %1$d OF %2$d`, footer rule, secondary Back + accent Next, footnote Skip / Never. Prefer `EllesmereUI.BuildPopupShell` + `MakeActionButton` when present; else local dimmer + `RegisterPlate` / `PaintPlate`. Escape = Skip. Stay skippable — never copy EUI’s unskippable SetupWizard gate.
+
+## Checklist for a new tour / step
+
+1. Cross-check `ns.CHANGES[1]` — new feature lines that players must discover get a spotlight (or a deliberate “no tour” call).
+2. One job per step; title ~few words; body 1–3 short sentences.
+3. Forever-safe: no keybind coaching without `retailOnly` or `skipIf`.
+4. New English → all ten `Locales/*.lua` (decimal UTF-8 escapes).
+5. Bump module `version` if existing completers should see the change.
+6. `powershell -File tools\run_tests.ps1` after Tutorial or locale edits.
