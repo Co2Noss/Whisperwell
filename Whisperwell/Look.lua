@@ -571,8 +571,8 @@ local function hideCloseCandidate(btn, keep)
     end
 end
 
--- Templates like DefaultPanelTemplate may inject UIPanelCloseButton under the
--- chrome tree. Keep Whisperwell's own wwClose only.
+-- EllesmereUI Shell and DefaultPanelTemplate can inject UIPanelCloseButton
+-- (red X). That survives theme switches. Keep Whisperwell's wwClose only.
 function ns.HideForeignCloseButtons(frame, keep)
     if not frame then
         return
@@ -580,6 +580,9 @@ function ns.HideForeignCloseButtons(frame, keep)
     keep = keep or frame.wwClose
     if keep and keep.Show then
         keep:Show()
+        if keep.EnableMouse then
+            keep:EnableMouse(true)
+        end
     end
     local named = {
         frame.CloseButton,
@@ -589,6 +592,34 @@ function ns.HideForeignCloseButtons(frame, keep)
     }
     for i = 1, #named do
         hideCloseCandidate(named[i], keep)
+    end
+    local function looksLikePanelClose(btn)
+        if not btn or btn == keep then
+            return false
+        end
+        local name = btn.GetName and btn:GetName() or ""
+        if type(name) == "string" and name ~= "" and string.find(string.lower(name), "close", 1, true) then
+            return true
+        end
+        -- Anonymous UIPanelCloseButton often has a NormalTexture atlas/path.
+        local tex = btn.GetNormalTexture and btn:GetNormalTexture()
+        if tex and tex.GetTexture then
+            local path = tex:GetTexture()
+            if type(path) == "string" and (
+                string.find(string.lower(path), "uipanel", 1, true)
+                or string.find(string.lower(path), "closebutton", 1, true)
+                or string.find(string.lower(path), "redx", 1, true)
+            ) then
+                return true
+            end
+        end
+        if btn.GetAtlas and btn.GetNormalAtlas then
+            local ok, atlas = pcall(btn.GetNormalAtlas, btn)
+            if ok and type(atlas) == "string" and string.find(string.lower(atlas), "close", 1, true) then
+                return true
+            end
+        end
+        return false
     end
     local function walk(root, depth)
         if type(root) ~= "table" or (depth or 0) > 5 then
@@ -607,14 +638,8 @@ function ns.HideForeignCloseButtons(frame, keep)
         for i = 1, #kids do
             local kid = kids[i]
             if kid and kid ~= keep then
-                local isBtn = kid.IsObjectType and kid:IsObjectType("Button")
-                if isBtn then
-                    local name = kid.GetName and kid:GetName() or ""
-                    local key = tostring(kid)
-                    if (type(name) == "string" and string.find(string.lower(name), "close", 1, true))
-                        or string.find(string.lower(key), "close", 1, true) then
-                        hideCloseCandidate(kid, keep)
-                    end
+                if kid.IsObjectType and kid:IsObjectType("Button") and looksLikePanelClose(kid) then
+                    hideCloseCandidate(kid, keep)
                 end
                 walk(kid, (depth or 0) + 1)
             end
@@ -725,6 +750,9 @@ function ns.PaintWindow(frame)
     local colors, name = ns.ResolvePalette()
     if name ~= "ELLESMERE" then
         paintPaletteWindow(frame, colors, name)
+        -- Shell / leftover chrome may still leave a panel CloseButton on
+        -- non-Blizzard themes after a theme switch.
+        ns.HideForeignCloseButtons(frame, frame.wwClose)
         return
     end
     if frame.wwChrome then
@@ -761,6 +789,8 @@ function ns.PaintWindow(frame)
     end
     local r, g, b = ns.Accent()
     frame.wwAccent:SetVertexColor(r, g, b)
+    -- EllesmereUI Shell often injects UIPanelCloseButton beside our own "x".
+    ns.HideForeignCloseButtons(frame, frame.wwClose)
 end
 
 function ns.PaintPlate(frame)
@@ -925,6 +955,13 @@ function ns.Restyle()
                 button.label:SetTextColor(1, 1, 1)
                 button.label:SetAlpha(ns.SkinEnabled() and 0 or 1)
             end
+        end
+    end
+    -- SkinClose / Shell can re-inject a panel CloseButton after PaintWindow.
+    for i = 1, #ns.windows do
+        local win = ns.windows[i]
+        if win then
+            ns.HideForeignCloseButtons(win, win.wwClose)
         end
     end
 end

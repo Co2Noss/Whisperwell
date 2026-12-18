@@ -44,7 +44,8 @@ ns.CHANGES = {
         features = {},
         fixes = {
             "Appearance preview is created fresh for each settings page again, so it shows on retail and Forever instead of a blank gap.",
-            "Blizzard window theme: only one close button, and the list no longer bleeds under the left gold border.",
+            "Window themes keep a single close button (EllesmereUI Shell / Blizzard chrome no longer leave a second X).",
+            "Blizzard window theme: the list no longer bleeds under the left gold border.",
         },
     },
     {
