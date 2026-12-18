@@ -562,39 +562,51 @@ end
 local CHROME_PAD = 8
 
 local function hideCloseCandidate(btn, keep)
-    if not btn or btn == keep or type(btn.Hide) ~= "function" then
+    -- Mock frames may __index stub missing fields as functions — require a table.
+    if type(btn) ~= "table" or btn == keep or type(rawget(btn, "Hide") or btn.Hide) ~= "function" then
         return
     end
     btn:Hide()
-    if btn.EnableMouse then
+    if type(btn.EnableMouse) == "function" then
         btn:EnableMouse(false)
     end
+end
+
+local function closeField(root, key)
+    if type(root) ~= "table" then
+        return nil
+    end
+    local v = rawget(root, key)
+    if type(v) == "table" then
+        return v
+    end
+    return nil
 end
 
 -- EllesmereUI Shell and DefaultPanelTemplate can inject UIPanelCloseButton
 -- (red X). That survives theme switches. Keep Whisperwell's wwClose only.
 function ns.HideForeignCloseButtons(frame, keep)
-    if not frame then
+    if type(frame) ~= "table" then
         return
     end
-    keep = keep or frame.wwClose
-    if keep and keep.Show then
+    keep = keep or rawget(frame, "wwClose")
+    if type(keep) == "table" and type(keep.Show) == "function" then
         keep:Show()
-        if keep.EnableMouse then
+        if type(keep.EnableMouse) == "function" then
             keep:EnableMouse(true)
         end
     end
     local named = {
-        frame.CloseButton,
-        frame.closeButton,
-        frame.TitleCloseButton,
-        frame.titleCloseButton,
+        closeField(frame, "CloseButton"),
+        closeField(frame, "closeButton"),
+        closeField(frame, "TitleCloseButton"),
+        closeField(frame, "titleCloseButton"),
     }
     for i = 1, #named do
         hideCloseCandidate(named[i], keep)
     end
     local function looksLikePanelClose(btn)
-        if not btn or btn == keep then
+        if type(btn) ~= "table" or btn == keep then
             return false
         end
         local name = btn.GetName and btn:GetName() or ""
@@ -602,18 +614,20 @@ function ns.HideForeignCloseButtons(frame, keep)
             return true
         end
         -- Anonymous UIPanelCloseButton often has a NormalTexture atlas/path.
-        local tex = btn.GetNormalTexture and btn:GetNormalTexture()
-        if tex and tex.GetTexture then
-            local path = tex:GetTexture()
-            if type(path) == "string" and (
-                string.find(string.lower(path), "uipanel", 1, true)
-                or string.find(string.lower(path), "closebutton", 1, true)
-                or string.find(string.lower(path), "redx", 1, true)
-            ) then
-                return true
+        if type(btn.GetNormalTexture) == "function" then
+            local ok, tex = pcall(btn.GetNormalTexture, btn)
+            if ok and type(tex) == "table" and type(tex.GetTexture) == "function" then
+                local okPath, path = pcall(tex.GetTexture, tex)
+                if okPath and type(path) == "string" and (
+                    string.find(string.lower(path), "uipanel", 1, true)
+                    or string.find(string.lower(path), "closebutton", 1, true)
+                    or string.find(string.lower(path), "redx", 1, true)
+                ) then
+                    return true
+                end
             end
         end
-        if btn.GetAtlas and btn.GetNormalAtlas then
+        if type(btn.GetNormalAtlas) == "function" then
             local ok, atlas = pcall(btn.GetNormalAtlas, btn)
             if ok and type(atlas) == "string" and string.find(string.lower(atlas), "close", 1, true) then
                 return true
@@ -625,20 +639,22 @@ function ns.HideForeignCloseButtons(frame, keep)
         if type(root) ~= "table" or (depth or 0) > 5 then
             return
         end
-        if root.CloseButton then
-            hideCloseCandidate(root.CloseButton, keep)
-        end
-        if root.closeButton then
-            hideCloseCandidate(root.closeButton, keep)
-        end
+        hideCloseCandidate(closeField(root, "CloseButton"), keep)
+        hideCloseCandidate(closeField(root, "closeButton"), keep)
         if type(root.GetChildren) ~= "function" then
             return
         end
-        local kids = { root:GetChildren() }
+        local okKids, kids = pcall(function()
+            return { root:GetChildren() }
+        end)
+        if not okKids or type(kids) ~= "table" then
+            return
+        end
         for i = 1, #kids do
             local kid = kids[i]
-            if kid and kid ~= keep then
-                if kid.IsObjectType and kid:IsObjectType("Button") and looksLikePanelClose(kid) then
+            if type(kid) == "table" and kid ~= keep then
+                local isBtn = kid.IsObjectType and kid:IsObjectType("Button")
+                if isBtn and looksLikePanelClose(kid) then
                     hideCloseCandidate(kid, keep)
                 end
                 walk(kid, (depth or 0) + 1)
@@ -646,8 +662,9 @@ function ns.HideForeignCloseButtons(frame, keep)
         end
     end
     walk(frame, 0)
-    if frame.wwChrome then
-        walk(frame.wwChrome, 0)
+    local chrome = rawget(frame, "wwChrome")
+    if type(chrome) == "table" then
+        walk(chrome, 0)
     end
 end
 
