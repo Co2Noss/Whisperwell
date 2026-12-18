@@ -44,6 +44,7 @@ ns.CHANGES = {
         features = {},
         fixes = {
             "Appearance preview is created fresh for each settings page again, so it shows on retail and Forever instead of a blank gap.",
+            "Blizzard window theme: only one close button, and the list no longer bleeds under the left gold border.",
         },
     },
     {

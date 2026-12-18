@@ -666,6 +666,9 @@ function ns.StackChrome(frame)
             end
         end
     end
+    if frame.wwClose and frame.wwClose.SetFrameLevel then
+        frame.wwClose:SetFrameLevel(base + 20)
+    end
     if frame.wwGrip and frame.wwGrip.SetFrameLevel then
         frame.wwGrip:SetFrameLevel(base + 15)
     end

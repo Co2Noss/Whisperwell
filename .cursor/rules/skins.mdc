@@ -6,7 +6,7 @@ alwaysApply: false
 
 # Skins / theme packs
 
-- Keep host-matching window themes (Ellesmere, Blizzard, ElvUI, GW2, W2UI, RealUI, Minimal), nine extra Looks on Appearance (Brass Night … Violet Mist), and peer room accent washes.
+- Keep host-matching window themes (Ellesmere, Blizzard, ElvUI, GW2, W2UI, RealUI, Minimal), nine extra Looks on Appearance (Brass Night … Violet Mist), and peer room accent washes. Blizzard chrome (`EnsureChrome`): hide foreign CloseButtons (`ns.HideForeignCloseButtons`), hide our 1px edges, pad fill/content ~8px — do not leave the template’s red X beside Whisperwell’s close.
 - Appearance uses collapsible theme folders (collapsed by default) with a compact card grid (icon + name + pip). Host/look icons live under `Media/Themes/`. Folder toggles call `layoutThemeGroups` and slide an `after` frame (blurb/Style/…) — do not rebuild via `OpenSettings`. Preview stays inline (no pin/sticky). Preview boxes are weak-keyed by the page header (`owned[header]`) like 1.4.x — never strongly reuse a mock across tab rebuilds (that left blank gaps on retail and Forever). `ns.ExpandThemeGroup(id)` opens a folder (tutorial). Do not invent class/Hearth packs unless Charles asks by name.
 - Extra look palettes are Whisperwell-owned window colors (token heritage only — no third-party credit in UI copy).
 - Small look tweaks only (message colors, optional rounding) beyond the theme cards.

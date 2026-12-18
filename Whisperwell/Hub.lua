@@ -630,6 +630,7 @@ local function build()
     close.label = closeLabel
     ns.TrackFont(closeLabel, "name")
     closeLabel:SetText("x")
+    frame.wwClose = close
 
     local drag = CreateFrame("Button", nil, frame)
     drag:SetPoint("TOPLEFT", 0, 0)
@@ -884,6 +885,7 @@ local function build()
     local right = CreateFrame("Frame", nil, frame)
     right:SetPoint("TOPLEFT", left, "TOPRIGHT", 0, 0)
     right:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
+    frame.right = right
     thread = ns.Thread.New(right)
     wireBodyDrag(frame, { frame, left, right, thread.host, thread.log }, saveSpot)
 
@@ -956,6 +958,9 @@ local function build()
 
     place()
     ns.PaintWindow(frame)
+    if ns.HideForeignCloseButtons then
+        ns.HideForeignCloseButtons(frame, close)
+    end
     if ns.GamePad and ns.GamePad.RegisterConsolePort then
         ns.GamePad.RegisterConsolePort(frame)
     end
@@ -969,6 +974,9 @@ local function build()
     frame:HookScript("OnShow", function(self)
         self.wwClosing = nil
         raiseWindow(self)
+        if ns.HideForeignCloseButtons then
+            ns.HideForeignCloseButtons(self, self.wwClose)
+        end
         if hubDirty then
             ns.Hub.Render()
         end
@@ -1240,6 +1248,7 @@ local function ensureSolo(key)
     close.label = closeLabel
     ns.TrackFont(closeLabel, "name")
     closeLabel:SetText("x")
+    win.wwClose = close
     local function soloIcon(file, tip, fn)
         return ns.ActionIcon(win, file, tip, function(button)
             local c = ns.Get(key)
@@ -1311,6 +1320,7 @@ local function ensureSolo(key)
     local body = CreateFrame("Frame", nil, win)
     body:SetPoint("TOPLEFT", win, "TOPLEFT", 0, -28)
     body:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", 0, 0)
+    win.wwBody = body
     dressGrip(win, 240, 220, 700, 800, nil, function()
         local x, y = frameCenter(win)
         if x then
@@ -1349,6 +1359,9 @@ local function ensureSolo(key)
     }
     solos[key] = solo
     ns.PaintWindow(win)
+    if ns.HideForeignCloseButtons then
+        ns.HideForeignCloseButtons(win, close)
+    end
     if ns.GamePad and ns.GamePad.RegisterConsolePort then
         ns.GamePad.RegisterConsolePort(win)
     end
@@ -1364,6 +1377,9 @@ local function ensureSolo(key)
     win:HookScript("OnShow", function(self)
         self.wwClosing = nil
         raiseWindow(self)
+        if ns.HideForeignCloseButtons then
+            ns.HideForeignCloseButtons(self, self.wwClose)
+        end
         local item = solos[key]
         if item and item.thread and item.thread.key then
             item.thread:Refresh(true)
@@ -2247,41 +2263,6 @@ local function ensureWhoWindow()
         refresh:SetFrameLevel((win:GetFrameLevel() or 1) + 20)
     end
 
-    local function hideExtraCloseButtons()
-        local keep = win.wwClose
-        if keep and keep.Show then
-            keep:Show()
-        end
-        local candidates = {
-            win.CloseButton,
-            win.closeButton,
-            win.TitleCloseButton,
-            win.titleCloseButton,
-        }
-        for i = 1, #candidates do
-            local btn = candidates[i]
-            if btn and btn ~= keep and btn.Hide then
-                btn:Hide()
-                if btn.EnableMouse then
-                    btn:EnableMouse(false)
-                end
-            end
-        end
-        local kids = { win:GetChildren() }
-        for i = 1, #kids do
-            local kid = kids[i]
-            if kid and kid ~= keep and kid ~= win.wwRefresh and kid.IsObjectType and kid:IsObjectType("Button") then
-                local name = kid.GetName and kid:GetName() or ""
-                if type(name) == "string" and string.find(string.lower(name), "close", 1, true) then
-                    kid:Hide()
-                    if kid.EnableMouse then
-                        kid:EnableMouse(false)
-                    end
-                end
-            end
-        end
-    end
-
     local drag = CreateFrame("Button", nil, win)
     drag:SetPoint("TOPLEFT", 0, 0)
     drag:SetPoint("TOPRIGHT", refresh, "TOPLEFT", 0, 0)
@@ -2388,10 +2369,12 @@ local function ensureWhoWindow()
     win.emptyLbl = emptyLbl
 
     ns.PaintWindow(win)
+    if ns.HideForeignCloseButtons then
+        ns.HideForeignCloseButtons(win, close)
+    end
     if ns.GamePad and ns.GamePad.RegisterConsolePort then
         ns.GamePad.RegisterConsolePort(win)
     end
-    hideExtraCloseButtons()
     dressGrip(win, 440, 240, 960, 760, function()
         layoutWhoColumns(win)
     end, function()
@@ -2404,7 +2387,9 @@ local function ensureWhoWindow()
     -- Escape closes via Hub.SyncEscape / UISpecialFrames. Do not EnableKeyboard or
     -- SetPropagateKeyboardInput here: both are unsafe in combat and ate ability keys.
     win:HookScript("OnShow", function(self)
-        hideExtraCloseButtons()
+        if ns.HideForeignCloseButtons then
+            ns.HideForeignCloseButtons(self, self.wwClose)
+        end
         updateWhoRefreshButton()
         ns.Hub.SyncEscape()
     end)

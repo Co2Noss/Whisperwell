@@ -557,19 +557,128 @@ local function liftTitle(frame, up)
     end
 end
 
+-- Blizzard DefaultPanel / Dialog border sits on the outer edge; content and
+-- our 1px edges must stay inside or the left list bleeds under the gold trim.
+local CHROME_PAD = 8
+
+local function hideCloseCandidate(btn, keep)
+    if not btn or btn == keep or type(btn.Hide) ~= "function" then
+        return
+    end
+    btn:Hide()
+    if btn.EnableMouse then
+        btn:EnableMouse(false)
+    end
+end
+
+-- Templates like DefaultPanelTemplate may inject UIPanelCloseButton under the
+-- chrome tree. Keep Whisperwell's own wwClose only.
+function ns.HideForeignCloseButtons(frame, keep)
+    if not frame then
+        return
+    end
+    keep = keep or frame.wwClose
+    if keep and keep.Show then
+        keep:Show()
+    end
+    local named = {
+        frame.CloseButton,
+        frame.closeButton,
+        frame.TitleCloseButton,
+        frame.titleCloseButton,
+    }
+    for i = 1, #named do
+        hideCloseCandidate(named[i], keep)
+    end
+    local function walk(root, depth)
+        if type(root) ~= "table" or (depth or 0) > 5 then
+            return
+        end
+        if root.CloseButton then
+            hideCloseCandidate(root.CloseButton, keep)
+        end
+        if root.closeButton then
+            hideCloseCandidate(root.closeButton, keep)
+        end
+        if type(root.GetChildren) ~= "function" then
+            return
+        end
+        local kids = { root:GetChildren() }
+        for i = 1, #kids do
+            local kid = kids[i]
+            if kid and kid ~= keep then
+                local isBtn = kid.IsObjectType and kid:IsObjectType("Button")
+                if isBtn then
+                    local name = kid.GetName and kid:GetName() or ""
+                    local key = tostring(kid)
+                    if (type(name) == "string" and string.find(string.lower(name), "close", 1, true))
+                        or string.find(string.lower(key), "close", 1, true) then
+                        hideCloseCandidate(kid, keep)
+                    end
+                end
+                walk(kid, (depth or 0) + 1)
+            end
+        end
+    end
+    walk(frame, 0)
+    if frame.wwChrome then
+        walk(frame.wwChrome, 0)
+    end
+end
+
+local function applyChromePad(frame, pad)
+    if type(pad) ~= "number" then
+        pad = 0
+    end
+    local fill = frame.wwFill
+    if fill and fill.ClearAllPoints then
+        fill:ClearAllPoints()
+        if pad > 0 then
+            fill:SetPoint("TOPLEFT", frame, "TOPLEFT", pad, -pad)
+            fill:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -pad, pad)
+        else
+            fill:SetAllPoints()
+        end
+    end
+    if frame.left and frame.left.ClearAllPoints then
+        frame.left:ClearAllPoints()
+        frame.left:SetPoint("TOPLEFT", frame, "TOPLEFT", pad, -28)
+        frame.left:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", pad, pad)
+    end
+    if frame.right and frame.right.ClearAllPoints and frame.left then
+        frame.right:ClearAllPoints()
+        frame.right:SetPoint("TOPLEFT", frame.left, "TOPRIGHT", 0, 0)
+        frame.right:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -pad, pad)
+    end
+    if frame.wwBody and frame.wwBody.ClearAllPoints then
+        frame.wwBody:ClearAllPoints()
+        frame.wwBody:SetPoint("TOPLEFT", frame, "TOPLEFT", pad, -28)
+        frame.wwBody:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -pad, pad)
+    end
+end
+
 local function paintPaletteWindow(frame, colors, name)
     paintFill(frame, colors.bg)
-    paintEdges(frame, colors.border)
     if name == "BLIZZARD" then
         local chrome = ns.EnsureChrome(frame)
         if chrome then
             chrome:Show()
+            -- NineSlice supplies the border; our 1px edges fight it on the left.
+            hideEdges(frame)
+            applyChromePad(frame, CHROME_PAD)
+            liftTitle(frame, true)
+            ns.HideForeignCloseButtons(frame, frame.wwClose)
+        else
+            paintEdges(frame, colors.border)
+            applyChromePad(frame, 0)
+            liftTitle(frame, false)
         end
-        liftTitle(frame, chrome ~= nil)
     else
+        paintEdges(frame, colors.border)
         if frame.wwChrome then
             frame.wwChrome:Hide()
         end
+        applyChromePad(frame, 0)
         liftTitle(frame, false)
     end
     ns.StackChrome(frame)

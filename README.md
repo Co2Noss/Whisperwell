@@ -26,6 +26,7 @@
 
 ## What's new in 1.5.1
 - **Fix:** Appearance preview is created fresh for each settings page again, so it shows on retail and Forever.
+- **Fix:** Blizzard window theme keeps a single close button and stops the list bleeding under the left border.
 
 ## What's new in 1.5.0
 - **Empty screens that help:** Hub, thread, History, and Who suggest a next step — demo, Who, clear search, or start a whisper.
