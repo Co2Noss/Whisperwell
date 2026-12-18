@@ -1,4 +1,4 @@
-local _, ns = ...
+﻿local _, ns = ...
 if not ns.RegisterLocale then
     return
 end
@@ -137,8 +137,8 @@ ns.RegisterLocale("esMX", {
     ["Frostline"] = "Frostline",
     ["Harvest Ember"] = "Harvest Ember",
     ["Violet Mist"] = "Violet Mist",
-    ["Follows your chat UI \226\128\148 Ellesmere when that look is on, Blizzard's panel for Blizzard or Classic style, or another UI addon you're running."] = "Sigue tu interfaz de chat: Ellesmere si ese look est\195\161 activo, el panel de Blizzard para el estilo Blizzard o cl\195\161sico, u otro addon de interfaz que uses.",
-    ["Blizzard's panel chrome and gold accent. Corners stay square."] = "Marco de panel de Blizzard y acento dorado. Las esquinas se quedan cuadradas.",
+    ["Follows your chat UI \226\128\148 Ellesmere when that look is on, Blizzard colors for Blizzard or Classic style, or another UI addon you're running."] = "Sigue tu interfaz de chat: Ellesmere si ese look est\195\161 activo, el panel de Blizzard para el estilo Blizzard o cl\195\161sico, u otro addon de interfaz que uses.",
+    ["Warm stone grounds with Blizzard's gold accent. Whisperwell chrome — corners stay square."] = "Marco de panel de Blizzard y acento dorado. Las esquinas se quedan cuadradas.",
     ["Matches ElvUI's backdrop and value color when ElvUI is installed."] = "Coincide con el fondo y el color de valor de ElvUI cuando ElvUI est\195\161 instalado.",
     ["EllesmereUI colors with Whisperwell's small rounded corners."] = "Colores de EllesmereUI con las esquinas redondeadas peque\195\177as de Whisperwell.",
     ["GW2 UI golds and earth tones when that addon is installed."] = "Oro y tonos tierra de GW2 UI cuando ese addon est\195\161 instalado.",
@@ -164,7 +164,7 @@ ns.RegisterLocale("esMX", {
     ["W2UI"] = "W2UI",
     ["RealUI"] = "RealUI",
     ["Minimal"] = "M\195\173nimo",
-    ["Auto keeps the EllesmereUI skin. Blizzard Style and Classic WoW UI use Blizzard's panel instead. The WoW Forever chat look stays on the EllesmereUI skin. ElvUI, GW2 UI, and W2UI use that addon's own colors when it is installed. Extra looks use their own palettes. The preview above follows this."] = "Auto mantiene la apariencia de EllesmereUI. El estilo Blizzard y la interfaz cl\195\161sica de WoW usan el panel de Blizzard. La apariencia de chat de WoW Forever sigue en la de EllesmereUI. ElvUI, GW2 UI y W2UI usan los colores de ese addon cuando est\195\161 instalado. Los looks extra usan sus propias paletas. La vista previa de arriba sigue esto.",
+    ["Auto keeps the EllesmereUI skin. Blizzard Style and Classic WoW UI use Blizzard colors instead. The WoW Forever chat look stays on the EllesmereUI skin. ElvUI, GW2 UI, and W2UI use that addon's own colors when it is installed. Extra looks use their own palettes. The preview above follows this."] = "Auto mantiene la apariencia de EllesmereUI. El estilo Blizzard y la interfaz cl\195\161sica de WoW usan el panel de Blizzard. La apariencia de chat de WoW Forever sigue en la de EllesmereUI. ElvUI, GW2 UI y W2UI usan los colores de ese addon cuando est\195\161 instalado. Los looks extra usan sus propias paletas. La vista previa de arriba sigue esto.",
     ["Look"] = "Aspecto",
     ["Match EllesmereUI"] = "Igual que EllesmereUI",
     ["Soft"] = "Suave",

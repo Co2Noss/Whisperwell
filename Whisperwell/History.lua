@@ -335,6 +335,7 @@ local function ensureFrame()
     drag:SetScript("OnDragStop", function()
         win:StopMovingOrSizing()
     end)
+    win.wwDrag = drag
 
     local close = CreateFrame("Button", nil, win)
     close:SetSize(22, 22)
@@ -346,6 +347,7 @@ local function ensureFrame()
     if ns.TrackFont then ns.TrackFont(closeLabel, "name") end
     if ns.TrackClose then ns.TrackClose(close) end
     close:SetScript("OnClick", function() win:Hide() end)
+    win.wwClose = close
 
     local left = CreateFrame("Frame", nil, win)
     left:SetPoint("TOPLEFT", 10, -34)

@@ -2,7 +2,7 @@ local addonName, ns = ...
 
 -- The version this build reports. A packaged build replaces the placeholder in
 -- the .toc. That stamp wins only when it is the same version or newer.
-ns.VERSION = "1.5.1"
+ns.VERSION = "1.5.1a"
 
 local function versionParts(v)
     local major, minor, patch = string.match(tostring(v or ""), "(%d+)%.(%d+)%.(%d+)")
@@ -38,14 +38,16 @@ end
 -- versions are kept. The first entry is the version this build reports.
 ns.CHANGES = {
     {
-        version = "1.5.1",
+        version = "1.5.1a",
         current = true,
         tag = "Hotfix",
         features = {},
         fixes = {
             "Appearance preview is created fresh for each settings page again, so it shows on retail and Forever instead of a blank gap.",
-            "Window themes keep a single close button (EllesmereUI Shell / Blizzard chrome no longer leave a second X).",
-            "Blizzard window theme: the list no longer bleeds under the left gold border.",
+            "Blizzard theme uses Whisperwell chrome with Blizzard colors (no DefaultPanel gold frame).",
+            "Auto/Ellesmere no longer leaves a second close glyph after you switch to another theme.",
+            "Ellesmere theme: Shell backdrop textures are quieted once instead of re-hiding on every resize.",
+            "Window top bars stay draggable after theme restyles.",
         },
     },
     {

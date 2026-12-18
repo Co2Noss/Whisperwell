@@ -1346,7 +1346,7 @@ local function page(pageName, parent, y)
                 function() return ns.Setting("theme") or "AUTO" end,
                 function(v) set("theme", v) end,
                 ns.themeOrder,
-                L("Auto keeps the EllesmereUI skin. Blizzard Style and Classic WoW UI use Blizzard's panel instead. The WoW Forever chat look stays on the EllesmereUI skin. ElvUI, GW2 UI, and W2UI use that addon's own colors when it is installed. Extra looks use their own palettes. The preview above follows this."))
+                L("Auto keeps the EllesmereUI skin. Blizzard Style and Classic WoW UI use Blizzard colors instead. The WoW Forever chat look stays on the EllesmereUI skin. ElvUI, GW2 UI, and W2UI use that addon's own colors when it is installed. Extra looks use their own palettes. The preview above follows this."))
             bodyY = bodyY - h
         else
             afterFrame = CreateFrame("Frame", nil, parent)
@@ -1354,7 +1354,7 @@ local function page(pageName, parent, y)
             themeH = themeSkinCards(parent, y, function(v) set("theme", v) end, afterFrame)
             bodyParent = afterFrame
             bodyY = 0
-            h = blurb(bodyParent, bodyY, L("Auto keeps the EllesmereUI skin. Blizzard Style and Classic WoW UI use Blizzard's panel instead. The WoW Forever chat look stays on the EllesmereUI skin. ElvUI, GW2 UI, and W2UI use that addon's own colors when it is installed. Extra looks use their own palettes. The preview above follows this."))
+            h = blurb(bodyParent, bodyY, L("Auto keeps the EllesmereUI skin. Blizzard Style and Classic WoW UI use Blizzard colors instead. The WoW Forever chat look stays on the EllesmereUI skin. ElvUI, GW2 UI, and W2UI use that addon's own colors when it is installed. Extra looks use their own palettes. The preview above follows this."))
             bodyY = bodyY - h
         end
         _, h = W:Dropdown(bodyParent, L("Style"), bodyY,
@@ -2164,6 +2164,7 @@ local function ensureVocabManager()
     drag:SetScript("OnDragStop", function()
         win:StopMovingOrSizing()
     end)
+    win.wwDrag = drag
 
     local close = CreateFrame("Button", nil, win)
     close:SetSize(22, 22)
@@ -2175,6 +2176,7 @@ local function ensureVocabManager()
     if ns.TrackFont then ns.TrackFont(closeLabel, "name") end
     if ns.TrackClose then ns.TrackClose(close) end
     close:SetScript("OnClick", function() win:Hide() end)
+    win.wwClose = close
 
     -- Left column: Learned words
     local left = CreateFrame("Frame", nil, win)
@@ -2339,6 +2341,7 @@ local function ensureQuickEditor()
     drag:SetScript("OnDragStop", function()
         win:StopMovingOrSizing()
     end)
+    win.wwDrag = drag
 
     local close = CreateFrame("Button", nil, win)
     close:SetSize(22, 22)
@@ -2350,6 +2353,7 @@ local function ensureQuickEditor()
     if ns.TrackFont then ns.TrackFont(closeLabel, "name") end
     if ns.TrackClose then ns.TrackClose(close) end
     close:SetScript("OnClick", function() win:Hide() end)
+    win.wwClose = close
 
     local hint = win:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     hint:SetPoint("TOPLEFT", 14, -34)

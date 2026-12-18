@@ -643,6 +643,7 @@ local function build()
     drag:SetScript("OnDragStop", function()
         stopWindowDrag(frame)
     end)
+    frame.wwDrag = drag
 
     local left = CreateFrame("Frame", nil, frame)
     left:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -28)
@@ -958,9 +959,6 @@ local function build()
 
     place()
     ns.PaintWindow(frame)
-    if ns.HideForeignCloseButtons then
-        ns.HideForeignCloseButtons(frame, close)
-    end
     if ns.GamePad and ns.GamePad.RegisterConsolePort then
         ns.GamePad.RegisterConsolePort(frame)
     end
@@ -974,9 +972,6 @@ local function build()
     frame:HookScript("OnShow", function(self)
         self.wwClosing = nil
         raiseWindow(self)
-        if ns.HideForeignCloseButtons then
-            ns.HideForeignCloseButtons(self, self.wwClose)
-        end
         if hubDirty then
             ns.Hub.Render()
         end
@@ -1316,6 +1311,7 @@ local function ensureSolo(key)
     drag:SetScript("OnDragStop", function()
         stopWindowDrag(win)
     end)
+    win.wwDrag = drag
     win.wwTitleButtons = { close, clearB, historyB, pinB, whoI, guildI, inviteI, copyI }
     local body = CreateFrame("Frame", nil, win)
     body:SetPoint("TOPLEFT", win, "TOPLEFT", 0, -28)
@@ -1359,9 +1355,6 @@ local function ensureSolo(key)
     }
     solos[key] = solo
     ns.PaintWindow(win)
-    if ns.HideForeignCloseButtons then
-        ns.HideForeignCloseButtons(win, close)
-    end
     if ns.GamePad and ns.GamePad.RegisterConsolePort then
         ns.GamePad.RegisterConsolePort(win)
     end
@@ -1377,9 +1370,6 @@ local function ensureSolo(key)
     win:HookScript("OnShow", function(self)
         self.wwClosing = nil
         raiseWindow(self)
-        if ns.HideForeignCloseButtons then
-            ns.HideForeignCloseButtons(self, self.wwClose)
-        end
         local item = solos[key]
         if item and item.thread and item.thread.key then
             item.thread:Refresh(true)
@@ -2206,8 +2196,6 @@ local function ensureWhoWindow()
     ns.TrackFont(title, "name")
     win.title = title
 
-    -- One Whisperwell close button (same pattern as History). Host skins may also
-    -- inject a CloseButton; those extras are hidden after paint/restyle.
     local close = CreateFrame("Button", nil, win)
     close:SetSize(22, 22)
     close:SetPoint("TOPRIGHT", -6, -4)
@@ -2270,6 +2258,7 @@ local function ensureWhoWindow()
     drag:RegisterForDrag("LeftButton")
     drag:SetScript("OnDragStart", function() startWindowDrag(win) end)
     drag:SetScript("OnDragStop", function() stopWindowDrag(win) end)
+    win.wwDrag = drag
 
     local head = CreateFrame("Frame", nil, win)
     head:SetPoint("TOPLEFT", win, "TOPLEFT", 10, -34)
@@ -2369,9 +2358,6 @@ local function ensureWhoWindow()
     win.emptyLbl = emptyLbl
 
     ns.PaintWindow(win)
-    if ns.HideForeignCloseButtons then
-        ns.HideForeignCloseButtons(win, close)
-    end
     if ns.GamePad and ns.GamePad.RegisterConsolePort then
         ns.GamePad.RegisterConsolePort(win)
     end
@@ -2387,9 +2373,6 @@ local function ensureWhoWindow()
     -- Escape closes via Hub.SyncEscape / UISpecialFrames. Do not EnableKeyboard or
     -- SetPropagateKeyboardInput here: both are unsafe in combat and ate ability keys.
     win:HookScript("OnShow", function(self)
-        if ns.HideForeignCloseButtons then
-            ns.HideForeignCloseButtons(self, self.wwClose)
-        end
         updateWhoRefreshButton()
         ns.Hub.SyncEscape()
     end)

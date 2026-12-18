@@ -6,9 +6,9 @@
 
 <p align="center"><strong>Whispers, next to the chat.</strong></p>
 
-<p align="center">Version 1.5.1</p>
+<p align="center">Version 1.5.1a</p>
 
-> **v1.5.1 — Appearance preview hotfix.** The settings preview is created fresh each time so it shows on retail and Forever. **v1.5.0** brought empty screens that help, start from the hub, mood & away, a welcome tour, and theme cards in collapsible folders.
+> **v1.5.1a — Appearance & window chrome hotfix.** Preview shows again on retail and Forever; Blizzard theme uses Whisperwell chrome with Blizzard colors; Auto/Ellesmere keeps a single close button. Replaces the yanked 1.5.1. **v1.5.0** brought empty screens that help, start from the hub, mood & away, a welcome tour, and theme cards in collapsible folders.
 
 > **Privacy is yours to set.** Open **Settings → Privacy** (`/ww options`) to control typing indicators, read receipts, style sharing, nudges, User Discovery (`/ww who`), stranger Requests, and blocks. Discovery is for meeting other Whisperwell players — not for spam.
 
@@ -20,13 +20,15 @@
 <p align="center">
   <a href="https://github.com/Co2Noss/Whisperwell"><img src="https://img.shields.io/github/stars/Co2Noss/Whisperwell?style=for-the-badge&label=GitHub%20Stars%20%E2%AD%90&logo=github&color=yellow" alt="GitHub Stars"></a>
   <a href="https://www.curseforge.com/wow/addons/whisperwell"><img src="https://cf.way2muchnoise.eu/full_1840958_Downloads.svg?badge_style=for_the_badge" alt="CurseForge Downloads"></a>
-  <a href="https://github.com/Co2Noss/Whisperwell/releases"><img src="https://img.shields.io/badge/version-1.5.1-0cd29f?style=for-the-badge" alt="Version 1.5.1"></a>
+  <a href="https://github.com/Co2Noss/Whisperwell/releases"><img src="https://img.shields.io/badge/version-1.5.1a-0cd29f?style=for-the-badge" alt="Version 1.5.1a"></a>
   <a href="https://discord.gg/wyGwzUSb6k"><img src="https://img.shields.io/badge/Discord-Join%20Server-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Join Discord"></a>
 </p>
 
-## What's new in 1.5.1
+## What's new in 1.5.1a
 - **Fix:** Appearance preview is created fresh for each settings page again, so it shows on retail and Forever.
-- **Fix:** Blizzard window theme keeps a single close button and stops the list bleeding under the left border.
+- **Fix:** Blizzard theme uses Whisperwell chrome with Blizzard colors (no DefaultPanel gold frame).
+- **Fix:** Auto/Ellesmere no longer leaves a second close glyph after switching to another theme.
+- **Fix:** Ellesmere Shell backdrop textures are quieted once; window top bars stay draggable after restyle.
 
 ## What's new in 1.5.0
 - **Empty screens that help:** Hub, thread, History, and Who suggest a next step — demo, Who, clear search, or start a whisper.
@@ -174,7 +176,7 @@ The strip beside chat. Tiles use the class icon, and the count is unread whisper
 
 ## Looks and type
 
-The window theme can stay on EllesmereUI, follow Blizzard, ElvUI, GW2 UI, W2UI, RealUI, or a minimal look, or pick one of nine extra looks (Brass Night through Violet Mist). Auto uses Blizzard's panel when chat is set to Blizzard Style or Classic WoW UI. Whisperwell then has its own looks on top of that chrome: Match EllesmereUI, Soft, Compact, Class, and Inset. On the Ellesmere theme the window, the card, the strip tiles, and the emoji grid use a small rounded corner. Soft fade, on the Look page, starts off and fades those windows in and out. Unread strip tiles stay visible. Sender names follow chat's class-color setting. A preview of the window sits at the top of the settings and follows those choices. The Changes tab is the changelog.
+The window theme can stay on EllesmereUI, follow Blizzard, ElvUI, GW2 UI, W2UI, RealUI, or a minimal look, or pick one of nine extra looks (Brass Night through Violet Mist). Auto uses Blizzard colors when chat is set to Blizzard Style or Classic WoW UI. Whisperwell chrome stays the same shape on every theme; Match EllesmereUI, Soft, Compact, Class, and Inset change the look on top. On the Ellesmere theme the window, the card, the strip tiles, and the emoji grid use a small rounded corner. Soft fade, on the Look page, starts off and fades those windows in and out. Unread strip tiles stay visible. Sender names follow chat's class-color setting. A preview of the window sits at the top of the settings and follows those choices. The Changes tab is the changelog.
 
 Type is separate. The font list is the EllesmereUI font, Blizzard, Blizzard Chat, EllesmereUI's bundled fonts, and SharedMedia. Message size, name size, and outline can each be set. Match EllesmereUI outline follows the font setting you already chose.
 

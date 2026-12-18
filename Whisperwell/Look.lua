@@ -465,33 +465,31 @@ local function paintFill(frame, color)
     return fill
 end
 
+-- After EllesmereUI Shell paints its square backdrop on the window, hide those
+-- BACKGROUND textures once so our wwBacking fill + rounded corners own the look.
+-- Mark each region so later PaintWindow / size changes do not re-walk them.
 local function quietForeignBackground(frame)
-    if not frame.GetRegions or not frame.GetObjectType then
+    if not frame or not frame.GetRegions or not frame.GetObjectType then
         return
     end
     local regions = { frame:GetRegions() }
     for i = 1, #regions do
         local region = regions[i]
-        if type(region) == "table" and region.GetObjectType and region.GetDrawLayer and region.wwOwn ~= true then
+        if type(region) == "table"
+            and region.wwOwn ~= true
+            and region.wwQuieted ~= true
+            and region.GetObjectType
+            and region.GetDrawLayer
+        then
             local kind = region:GetObjectType()
             local layer = region:GetDrawLayer()
-            if kind == "Texture" and layer == "BACKGROUND" and region.Hide then
+            if kind == "Texture" and layer == "BACKGROUND" and type(region.Hide) == "function" then
                 region:Hide()
+                region.Show = region.Hide
+                region.wwQuieted = true
             end
         end
     end
-end
-
-local function watchQuiet(frame)
-    if frame.wwQuietHook or not frame.HookScript then
-        return
-    end
-    frame.wwQuietHook = true
-    frame:HookScript("OnSizeChanged", function(self)
-        if ns.CornerRadius() > 0 then
-            quietForeignBackground(self)
-        end
-    end)
 end
 
 function ns.PaintRounded(frame, fill, edge)
@@ -528,206 +526,22 @@ function ns.RegisterRound(frame, fill, edge)
     ns.PaintRounded(frame, fill, edge)
 end
 
-local function liftTitle(frame, up)
-    if not frame.title then
-        return
-    end
-    if up and not frame.wwTitleHold then
-        local hold = CreateFrame("Frame", nil, frame)
-        hold:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
-        hold:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
-        hold:SetHeight(32)
-        hold:EnableMouse(false)
-        if hold.SetMouseClickEnabled then
-            hold:SetMouseClickEnabled(false)
-        end
-        hold.wwKeep = true
-        frame.wwTitleHold = hold
-    end
-    if not frame.wwTitleHold then
-        return
-    end
-    if up then
-        frame.title:SetParent(frame.wwTitleHold)
-        frame.wwTitleHold:Show()
-        frame.wwTitleHold:SetFrameLevel(frame:GetFrameLevel() + 8)
-    else
-        frame.title:SetParent(frame)
-        frame.wwTitleHold:Hide()
-    end
-end
-
--- Blizzard DefaultPanel / Dialog border sits on the outer edge; content and
--- our 1px edges must stay inside or the left list bleeds under the gold trim.
-local CHROME_PAD = 8
-
-local function hideCloseCandidate(btn, keep)
-    -- Mock frames may __index stub missing fields as functions — require a table.
-    if type(btn) ~= "table" or btn == keep or type(rawget(btn, "Hide") or btn.Hide) ~= "function" then
-        return
-    end
-    btn:Hide()
-    if type(btn.EnableMouse) == "function" then
-        btn:EnableMouse(false)
-    end
-end
-
-local function closeField(root, key)
-    if type(root) ~= "table" then
-        return nil
-    end
-    local v = rawget(root, key)
-    if type(v) == "table" then
-        return v
-    end
-    return nil
-end
-
--- EllesmereUI Shell and DefaultPanelTemplate can inject UIPanelCloseButton
--- (red X). That survives theme switches. Keep Whisperwell's wwClose only.
-function ns.HideForeignCloseButtons(frame, keep)
-    if type(frame) ~= "table" then
-        return
-    end
-    keep = keep or rawget(frame, "wwClose")
-    if type(keep) == "table" and type(keep.Show) == "function" then
-        keep:Show()
-        if type(keep.EnableMouse) == "function" then
-            keep:EnableMouse(true)
-        end
-    end
-    local named = {
-        closeField(frame, "CloseButton"),
-        closeField(frame, "closeButton"),
-        closeField(frame, "TitleCloseButton"),
-        closeField(frame, "titleCloseButton"),
-    }
-    for i = 1, #named do
-        hideCloseCandidate(named[i], keep)
-    end
-    local function looksLikePanelClose(btn)
-        if type(btn) ~= "table" or btn == keep then
-            return false
-        end
-        local name = btn.GetName and btn:GetName() or ""
-        if type(name) == "string" and name ~= "" and string.find(string.lower(name), "close", 1, true) then
-            return true
-        end
-        -- Anonymous UIPanelCloseButton often has a NormalTexture atlas/path.
-        if type(btn.GetNormalTexture) == "function" then
-            local ok, tex = pcall(btn.GetNormalTexture, btn)
-            if ok and type(tex) == "table" and type(tex.GetTexture) == "function" then
-                local okPath, path = pcall(tex.GetTexture, tex)
-                if okPath and type(path) == "string" and (
-                    string.find(string.lower(path), "uipanel", 1, true)
-                    or string.find(string.lower(path), "closebutton", 1, true)
-                    or string.find(string.lower(path), "redx", 1, true)
-                ) then
-                    return true
-                end
-            end
-        end
-        if type(btn.GetNormalAtlas) == "function" then
-            local ok, atlas = pcall(btn.GetNormalAtlas, btn)
-            if ok and type(atlas) == "string" and string.find(string.lower(atlas), "close", 1, true) then
-                return true
-            end
-        end
-        return false
-    end
-    local function walk(root, depth)
-        if type(root) ~= "table" or (depth or 0) > 5 then
-            return
-        end
-        hideCloseCandidate(closeField(root, "CloseButton"), keep)
-        hideCloseCandidate(closeField(root, "closeButton"), keep)
-        if type(root.GetChildren) ~= "function" then
-            return
-        end
-        local okKids, kids = pcall(function()
-            return { root:GetChildren() }
-        end)
-        if not okKids or type(kids) ~= "table" then
-            return
-        end
-        for i = 1, #kids do
-            local kid = kids[i]
-            if type(kid) == "table" and kid ~= keep then
-                local isBtn = kid.IsObjectType and kid:IsObjectType("Button")
-                if isBtn and looksLikePanelClose(kid) then
-                    hideCloseCandidate(kid, keep)
-                end
-                walk(kid, (depth or 0) + 1)
-            end
-        end
-    end
-    walk(frame, 0)
-    local chrome = rawget(frame, "wwChrome")
-    if type(chrome) == "table" then
-        walk(chrome, 0)
-    end
-end
-
-local function applyChromePad(frame, pad)
-    if type(pad) ~= "number" then
-        pad = 0
-    end
-    local fill = frame.wwFill
-    if fill and fill.ClearAllPoints then
-        fill:ClearAllPoints()
-        if pad > 0 then
-            fill:SetPoint("TOPLEFT", frame, "TOPLEFT", pad, -pad)
-            fill:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -pad, pad)
-        else
-            fill:SetAllPoints()
-        end
-    end
-    if frame.left and frame.left.ClearAllPoints then
-        frame.left:ClearAllPoints()
-        frame.left:SetPoint("TOPLEFT", frame, "TOPLEFT", pad, -28)
-        frame.left:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", pad, pad)
-    end
-    if frame.right and frame.right.ClearAllPoints and frame.left then
-        frame.right:ClearAllPoints()
-        frame.right:SetPoint("TOPLEFT", frame.left, "TOPRIGHT", 0, 0)
-        frame.right:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -pad, pad)
-    end
-    if frame.wwBody and frame.wwBody.ClearAllPoints then
-        frame.wwBody:ClearAllPoints()
-        frame.wwBody:SetPoint("TOPLEFT", frame, "TOPLEFT", pad, -28)
-        frame.wwBody:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -pad, pad)
-    end
-end
-
 local function paintPaletteWindow(frame, colors, name)
     paintFill(frame, colors.bg)
-    if name == "BLIZZARD" then
-        local chrome = ns.EnsureChrome(frame)
-        if chrome then
-            chrome:Show()
-            -- NineSlice supplies the border; our 1px edges fight it on the left.
-            hideEdges(frame)
-            applyChromePad(frame, CHROME_PAD)
-            liftTitle(frame, true)
-            ns.HideForeignCloseButtons(frame, frame.wwClose)
-        else
-            paintEdges(frame, colors.border)
-            applyChromePad(frame, 0)
-            liftTitle(frame, false)
-        end
-    else
-        paintEdges(frame, colors.border)
-        if frame.wwChrome then
-            frame.wwChrome:Hide()
-        end
-        applyChromePad(frame, 0)
-        liftTitle(frame, false)
+    paintEdges(frame, colors.border)
+    -- Drop any leftover DefaultPanel chrome from older builds.
+    if frame.wwChrome then
+        frame.wwChrome:Hide()
+    end
+    if frame.wwTitleHold and frame.title then
+        frame.title:SetParent(frame)
+        frame.wwTitleHold:Hide()
     end
     ns.StackChrome(frame)
     if frame.title and frame.title.SetTextColor then
         frame.title:SetTextColor(colors.accent[1], colors.accent[2], colors.accent[3])
     end
-    if name ~= "BLIZZARD" and not frame.wwAccent then
+    if not frame.wwAccent then
         local holder = CreateFrame("Frame", nil, frame)
         holder:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -2)
         holder:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -8, -2)
@@ -742,10 +556,8 @@ local function paintPaletteWindow(frame, colors, name)
         line:SetColorTexture(1, 1, 1, 0.95)
         frame.wwAccent = line
     end
-    if frame.wwAccent then
-        frame.wwAccent:SetVertexColor(colors.accent[1], colors.accent[2], colors.accent[3])
-        frame.wwAccent:SetShown(name ~= "BLIZZARD")
-    end
+    frame.wwAccent:SetVertexColor(colors.accent[1], colors.accent[2], colors.accent[3])
+    frame.wwAccent:Show()
 end
 
 local function paintPaletteButton(button, colors)
@@ -767,9 +579,6 @@ function ns.PaintWindow(frame)
     local colors, name = ns.ResolvePalette()
     if name ~= "ELLESMERE" then
         paintPaletteWindow(frame, colors, name)
-        -- Shell / leftover chrome may still leave a panel CloseButton on
-        -- non-Blizzard themes after a theme switch.
-        ns.HideForeignCloseButtons(frame, frame.wwClose)
         return
     end
     if frame.wwChrome then
@@ -789,7 +598,6 @@ function ns.PaintWindow(frame)
     paintFill(frame, colors.bg)
     paintEdges(frame, colors.border)
     quietForeignBackground(frame)
-    watchQuiet(frame)
     if not frame.wwAccent then
         local holder = CreateFrame("Frame", nil, frame)
         holder:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -2)
@@ -806,8 +614,6 @@ function ns.PaintWindow(frame)
     end
     local r, g, b = ns.Accent()
     frame.wwAccent:SetVertexColor(r, g, b)
-    -- EllesmereUI Shell often injects UIPanelCloseButton beside our own "x".
-    ns.HideForeignCloseButtons(frame, frame.wwClose)
 end
 
 function ns.PaintPlate(frame)
@@ -881,8 +687,55 @@ function ns.SkinButton(button)
     end
 end
 
+-- EllesmereUI S.CloseButton stamps a permanent uitools-icon-close texture on the
+-- button (idempotent via its own flag). After Auto/Ellesmere → another theme, our
+-- "x" label comes back and both show. Whisperwell owns close art — never call it;
+-- strip any leftover host glyph once per texture.
+local function hideHostCloseGlyph(button)
+    if type(button) ~= "table" or type(button.GetRegions) ~= "function" then
+        return
+    end
+    local regions = { button:GetRegions() }
+    for i = 1, #regions do
+        local r = regions[i]
+        if type(r) == "table" and r.wwOwn ~= true and r.wwHostCloseHidden ~= true
+            and r.GetObjectType and r:GetObjectType() == "Texture"
+        then
+            local hit = false
+            if type(r.GetAtlas) == "function" then
+                local ok, atlas = pcall(r.GetAtlas, r)
+                if ok and type(atlas) == "string" then
+                    local lower = string.lower(atlas)
+                    if string.find(lower, "uitools-icon-close", 1, true)
+                        or string.find(lower, "redx", 1, true)
+                    then
+                        hit = true
+                    end
+                end
+            end
+            if not hit and type(r.GetTexture) == "function" then
+                local ok, tex = pcall(r.GetTexture, r)
+                if ok and type(tex) == "string" then
+                    local lower = string.lower(tex)
+                    if string.find(lower, "eui-close", 1, true)
+                        or string.find(lower, "uitools-icon-close", 1, true)
+                    then
+                        hit = true
+                    end
+                end
+            end
+            if hit and type(r.Hide) == "function" then
+                r:Hide()
+                r.Show = r.Hide
+                r.wwHostCloseHidden = true
+            end
+        end
+    end
+end
+
 function ns.SkinClose(button)
     if not button then return end
+    hideHostCloseGlyph(button)
     local colors, name = ns.ResolvePalette()
     if name ~= "ELLESMERE" then
         paintPaletteButton(button, colors)
@@ -892,9 +745,7 @@ function ns.SkinClose(button)
     if button.wwFill then
         button.wwFill:Hide()
     end
-    if ns.SkinEnabled() and ns.skin.CloseButton then
-        ns.skin.CloseButton(button)
-    end
+    -- Do not call ns.skin.CloseButton — see hideHostCloseGlyph.
 end
 
 function ns.PaintInsets()
@@ -964,21 +815,14 @@ function ns.Restyle()
         local button = ns.closes[i]
         ns.SkinClose(button)
         if button.label then
+            -- Always show our "x" label. (Used to hide it under EUI CloseButton glyph.)
+            button.label:SetAlpha(1)
             if ns.UsePalette and ns.UsePalette() and ns.colors and ns.colors.text then
                 local text = ns.colors.text
-                button.label:SetAlpha(1)
                 button.label:SetTextColor(text[1], text[2], text[3])
             else
                 button.label:SetTextColor(1, 1, 1)
-                button.label:SetAlpha(ns.SkinEnabled() and 0 or 1)
             end
-        end
-    end
-    -- SkinClose / Shell can re-inject a panel CloseButton after PaintWindow.
-    for i = 1, #ns.windows do
-        local win = ns.windows[i]
-        if win then
-            ns.HideForeignCloseButtons(win, win.wwClose)
         end
     end
 end

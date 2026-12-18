@@ -64,8 +64,8 @@ end
 
 -- Short hover copy for Appearance theme cards (what the player gets).
 local THEME_TIPS = {
-    AUTO = "Follows your chat UI — Ellesmere when that look is on, Blizzard's panel for Blizzard or Classic style, or another UI addon you're running.",
-    BLIZZARD = "Blizzard's panel chrome and gold accent. Corners stay square.",
+    AUTO = "Follows your chat UI — Ellesmere when that look is on, Blizzard colors for Blizzard or Classic style, or another UI addon you're running.",
+    BLIZZARD = "Warm stone grounds with Blizzard's gold accent. Whisperwell chrome — corners stay square.",
     ELVUI = "Matches ElvUI's backdrop and value color when ElvUI is installed.",
     ELLESMERE = "EllesmereUI colors with Whisperwell's small rounded corners.",
     GW2 = "GW2 UI golds and earth tones when that addon is installed.",
@@ -580,60 +580,7 @@ function ns.UsePalette()
     return name ~= "ELLESMERE"
 end
 
-local function passMouse(frame)
-    frame:EnableMouse(false)
-    if frame.SetMouseClickEnabled then
-        frame:SetMouseClickEnabled(false)
-    end
-    if frame.SetMouseMotionEnabled then
-        frame:SetMouseMotionEnabled(false)
-    end
-    if frame.EnableKeyboard then
-        frame:EnableKeyboard(false)
-    end
-end
-
-local function lowerTree(frame, level, depth)
-    if type(frame) ~= "table" or (depth or 0) > 8 then
-        return
-    end
-    if frame.SetFrameLevel then
-        pcall(frame.SetFrameLevel, frame, level)
-    end
-    passMouse(frame)
-    if frame.GetChildren then
-        local kids = { frame:GetChildren() }
-        for i = 1, #kids do
-            lowerTree(kids[i], level, (depth or 0) + 1)
-        end
-    end
-end
-
-local CHROME_TEMPLATES = { "DefaultPanelTemplate", "DialogBorderTemplate" }
-
-function ns.EnsureChrome(frame)
-    if frame.wwChrome or frame.wwChromeMissing then
-        return frame.wwChrome
-    end
-    for i = 1, #CHROME_TEMPLATES do
-        local ok, chrome = pcall(CreateFrame, "Frame", nil, frame, CHROME_TEMPLATES[i])
-        if ok and chrome then
-            chrome:SetAllPoints(frame)
-            chrome.wwKeep = true
-            passMouse(chrome)
-            if chrome.SetPassThroughButtons then
-                chrome:SetPassThroughButtons("LeftButton", "RightButton", "MiddleButton")
-            end
-            frame.wwChrome = chrome
-            break
-        end
-    end
-    if not frame.wwChrome then
-        frame.wwChromeMissing = true
-    end
-    return frame.wwChrome
-end
-
+-- Raise owned title/drag/close above window content after raiseWindow restacks levels.
 function ns.StackChrome(frame)
     if not frame or not frame.GetFrameLevel then
         return
@@ -642,12 +589,8 @@ function ns.StackChrome(frame)
     if type(base) ~= "number" then
         return
     end
-    if frame.wwChrome then
-        lowerTree(frame.wwChrome, base, 0)
-        local container = frame.wwChrome.TitleContainer
-        if type(container) == "table" and container.TitleText and container.TitleText.Hide then
-            pcall(container.TitleText.Hide, container.TitleText)
-        end
+    if frame.wwChrome and frame.wwChrome.Hide then
+        frame.wwChrome:Hide()
     end
     if frame.logoPlate and frame.logoPlate.SetFrameLevel then
         frame.logoPlate:SetFrameLevel(base + 6)
@@ -664,6 +607,12 @@ function ns.StackChrome(frame)
             if btn and btn.SetFrameLevel then
                 btn:SetFrameLevel(base + 12)
             end
+        end
+    end
+    if frame.wwDrag and frame.wwDrag.SetFrameLevel then
+        frame.wwDrag:SetFrameLevel(base + 14)
+        if frame.wwDrag.EnableMouse then
+            frame.wwDrag:EnableMouse(true)
         end
     end
     if frame.wwClose and frame.wwClose.SetFrameLevel then
