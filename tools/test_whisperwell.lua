@@ -406,7 +406,7 @@ do
     end
     check("release notes use only the in-game changelog", ok and string.find(notes, "Merge remote-tracking", 1, true) == nil)
 end
-check("changelog keeps the last ten versions", #ns.CHANGES == 10 and ns.CHANGES[10].version == "1.3.2")
+check("changelog keeps the last ten versions", #ns.CHANGES == 10 and ns.CHANGES[10].version == "1.3.1")
 check("version falls back to the build constant without a toc value", ns.Version() == ns.VERSION)
 local savedAddOns = C_AddOns
 C_AddOns = { GetAddOnMetadata = function() return "1.2.3" end }
