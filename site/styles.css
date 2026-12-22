@@ -1011,34 +1011,6 @@ pre code { background: none; border: 0; padding: 0; color: var(--muted); white-s
   flex: none;
 }
 
-.dl-card {
-  margin-bottom: 44px;
-  padding: 22px 24px 18px;
-}
-.dl-card[hidden] { display: none; }
-.dl-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.dl-title {
-  margin: 4px 0 0;
-  font-size: 1.55rem;
-  color: var(--gold-bright);
-  font-variant-numeric: tabular-nums;
-}
-.dl-sub {
-  font-size: 0.92rem;
-  font-weight: 400;
-  color: var(--muted);
-  font-family: var(--body);
-}
-.dl-svg-wrap { margin-top: 14px; width: 100%; }
-.dl-svg-wrap svg { width: 100%; height: auto; display: block; }
-.dl-note { margin: 8px 0 0; font-size: 0.84rem; }
-
 /* ---------- roadmap ---------- */
 
 .roadmap-lede { max-width: 720px; margin-top: 10px; }
