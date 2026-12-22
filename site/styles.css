@@ -418,13 +418,6 @@ pre code { background: none; border: 0; padding: 0; color: var(--muted); white-s
 .legal-line { font-size: 0.8rem; }
 
 .hero-art { position: relative; display: flex; justify-content: center; }
-.hero-art .glow {
-  position: absolute;
-  inset: 6% 8%;
-  background: radial-gradient(circle at 50% 38%, rgba(62, 224, 208, 0.38), rgba(212, 176, 106, 0.16) 42%, transparent 70%);
-  filter: blur(28px);
-  animation: well-wash 3.6s ease-in-out infinite;
-}
 
 .hero-stage {
   position: relative;
@@ -432,12 +425,31 @@ pre code { background: none; border: 0; padding: 0; color: var(--muted); white-s
   min-height: 420px;
 }
 
-.hero-art .logo {
+.hero-mark {
   position: relative;
   z-index: 2;
   width: min(210px, 58%);
   margin: 0 auto 0 8%;
-  animation: well-glow-hero 3.6s ease-in-out infinite;
+}
+
+.hero-mark .glow {
+  position: absolute;
+  inset: -28%;
+  border-radius: 50%;
+  background: radial-gradient(circle closest-side at 50% 46%, rgba(62, 224, 208, 0.55) 0%, rgba(62, 224, 208, 0.22) 42%, transparent 72%);
+  filter: blur(16px);
+  pointer-events: none;
+  animation: well-wash 3.6s ease-in-out infinite;
+}
+[data-theme="light"] .hero-mark .glow {
+  background: radial-gradient(circle closest-side at 50% 46%, rgba(13, 125, 116, 0.34) 0%, rgba(13, 125, 116, 0.12) 44%, transparent 72%);
+}
+
+.hero-mark .logo {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  filter: drop-shadow(0 10px 16px rgba(0, 0, 0, 0.35));
 }
 
 .hero-window {
@@ -537,21 +549,8 @@ pre code { background: none; border: 0; padding: 0; color: var(--muted); white-s
 }
 
 @keyframes well-wash {
-  0%, 100% { opacity: 0.4; transform: scale(0.94); }
-  50% { opacity: 1; transform: scale(1.06); }
-}
-
-@keyframes well-glow-hero {
-  0%, 100% {
-    filter:
-      drop-shadow(0 16px 24px rgba(0, 0, 0, 0.5))
-      drop-shadow(0 0 12px rgba(62, 224, 208, 0.35));
-  }
-  50% {
-    filter:
-      drop-shadow(0 16px 24px rgba(0, 0, 0, 0.5))
-      drop-shadow(0 0 22px rgba(62, 224, 208, 0.75));
-  }
+  0%, 100% { opacity: 0.55; transform: scale(0.97); }
+  50% { opacity: 1; transform: scale(1.03); }
 }
 
 /* ---------- strip band ---------- */
@@ -1107,7 +1106,7 @@ pre code { background: none; border: 0; padding: 0; color: var(--muted); white-s
   .hero-grid { grid-template-columns: 1fr; gap: 28px; }
   .hero-art { order: -1; }
   .hero-stage { min-height: 360px; }
-  .hero-art .logo { width: min(168px, 46%); }
+  .hero-mark { width: min(168px, 46%); }
   .strip-grid { grid-template-columns: 1fr; gap: 24px; }
   .gallery { grid-template-columns: 1fr; }
   .split { grid-template-columns: 1fr; gap: 28px; }
@@ -1131,6 +1130,5 @@ pre code { background: none; border: 0; padding: 0; color: var(--muted); white-s
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .btn, .card, .shot-btn, .demo-face { transition: none; }
-  .brand img, .hero-art .logo, .hero-art .glow { animation: none; }
-  .hero-art .logo { filter: drop-shadow(0 16px 24px rgba(0, 0, 0, 0.5)); }
+  .brand img, .hero-mark .glow { animation: none; }
 }
