@@ -8,7 +8,8 @@
 <link rel="icon" href="assets/logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Fira+Sans:wght@400;600&family=Montserrat:wght@400;600&family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Cinzel:wght@500;600;700&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Fira+Sans:wght@400;600&family=Montserrat:wght@400;600&family=Poppins:wght@400;600&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<meta name="theme-color" content="#0b1012">
 <link rel="stylesheet" href="styles.css">
 <script>
 (function () {
@@ -29,11 +30,11 @@
 
 <header class="nav">
   <div class="nav-inner">
-    <a class="brand" href="#top">
+    <a class="brand" href="#top" aria-label="Whisperwell">
       <img src="assets/logo.png" alt="" width="34" height="34">
       <span>Whisperwell</span>
     </a>
-    <nav class="nav-links">
+    <nav class="nav-links" aria-label="Sections">
       <a href="#features">Features</a>
       <a href="#screens">In game</a>
       <a href="#themes">Themes</a>
@@ -42,6 +43,18 @@
       <a href="#roadmap">Roadmap</a>
       <a href="#install">Install</a>
     </nav>
+    <details class="nav-menu">
+      <summary>Menu</summary>
+      <div class="nav-menu-panel">
+        <a href="#features">Features</a>
+        <a href="#screens">In game</a>
+        <a href="#themes">Themes</a>
+        <a href="#commands">Commands</a>
+        <a href="#debug">Troubleshoot</a>
+        <a href="#roadmap">Roadmap</a>
+        <a href="#install">Install</a>
+      </div>
+    </details>
     <div class="nav-actions">
       <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch to light mode" title="Toggle light or dark mode">
         <svg class="icon icon-moon" width="1em" height="1em" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
@@ -78,11 +91,27 @@
           </a>
         </div>
         <p class="hero-note">Requires EllesmereUI Chat, standalone or enabled in the suite.</p>
+        <p class="hero-note legal-line">Unofficial fan addon. Not affiliated with Blizzard Entertainment.</p>
       </div>
 
       <div class="hero-art">
         <div class="glow"></div>
-        <img class="logo" src="assets/logo.png" alt="The Whisperwell logo: a golden well with a rising arcane flame" width="320" height="320">
+        <div class="hero-stage">
+          <img class="logo" src="assets/logo.png" alt="The Whisperwell logo: a golden well with a rising teal flame" width="320" height="320">
+          <div class="hero-window" aria-hidden="true">
+            <div class="hero-window-bar">
+              <span class="hero-window-mark"></span>
+              <span>Whisperwell</span>
+              <span class="hero-window-who">Liriel</span>
+            </div>
+            <div class="hero-window-log">
+              <p><span>Liriel</span> got room for a +10? need lust :)</p>
+              <p class="out"><span>You</span> yep, sending inv now</p>
+              <p class="saved"><span>Liriel</span> omw, just grabbing flasks</p>
+            </div>
+            <div class="hero-window-reply">Reply to Liriel…</div>
+          </div>
+        </div>
       </div>
     </div>
   </section>
@@ -557,6 +586,7 @@
   </div>
   <div class="wrap footer-base">
     <p>Free to use in game. Please do not reupload Whisperwell or reuse its code or logo in another project.</p>
+    <p>Unofficial fan project. World of Warcraft and Blizzard Entertainment are trademarks of Blizzard Entertainment, Inc. Whisperwell is not affiliated with or endorsed by Blizzard.</p>
     <p>© 2026 Co2Noss</p>
   </div>
 </footer>

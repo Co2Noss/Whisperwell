@@ -52,6 +52,17 @@
   }
 })();
 
+// Phone menu closes after a section jump.
+(function () {
+  var menu = document.querySelector('.nav-menu');
+  if (!menu) return;
+  menu.querySelectorAll('a').forEach(function (link) {
+    link.addEventListener('click', function () {
+      menu.open = false;
+    });
+  });
+})();
+
 // Screenshot lightbox
 (function () {
   var box = document.getElementById('lightbox');
@@ -471,26 +482,26 @@
     var lastLabel = latest.date.slice(5);
     var dots = pts.map(function (p, idx) {
       var isLast = idx === pts.length - 1;
-      return '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="' + (isLast ? '4.5' : '3') + '" fill="' + (isLast ? '#f6dca4' : '#63e2d3') + '"><title>' + p.date + ': ' + p.total.toLocaleString() + ' downloads</title></circle>';
+      return '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="' + (isLast ? '4.5' : '3') + '" fill="' + (isLast ? '#f0d7a0' : '#3ee0d0') + '"><title>' + p.date + ': ' + p.total.toLocaleString() + ' downloads</title></circle>';
     }).join('');
 
     wrap.innerHTML =
       '<svg viewBox="0 0 ' + W + ' ' + H + '" xmlns="http://www.w3.org/2000/svg">' +
       '<defs><linearGradient id="dlGrad" x1="0" y1="0" x2="0" y2="1">' +
-      '<stop offset="0%" stop-color="#63e2d3" stop-opacity="0.32"/>' +
-      '<stop offset="100%" stop-color="#63e2d3" stop-opacity="0"/>' +
+      '<stop offset="0%" stop-color="#3ee0d0" stop-opacity="0.32"/>' +
+      '<stop offset="100%" stop-color="#3ee0d0" stop-opacity="0"/>' +
       '</linearGradient></defs>' +
-      '<line x1="' + padL + '" y1="' + padT + '" x2="' + (W - padR) + '" y2="' + padT + '" stroke="#1a242b" stroke-dasharray="3 3"/>' +
-      '<line x1="' + padL + '" y1="' + (padT + plotH / 2) + '" x2="' + (W - padR) + '" y2="' + (padT + plotH / 2) + '" stroke="#1a242b" stroke-dasharray="3 3"/>' +
-      '<line x1="' + padL + '" y1="' + (padT + plotH) + '" x2="' + (W - padR) + '" y2="' + (padT + plotH) + '" stroke="#22303a"/>' +
-      '<text x="' + (padL - 8) + '" y="' + (padT + 4) + '" fill="#93a3ad" font-size="11" text-anchor="end">' + hi.toLocaleString() + '</text>' +
-      '<text x="' + (padL - 8) + '" y="' + (padT + plotH / 2 + 4) + '" fill="#93a3ad" font-size="11" text-anchor="end">' + midVal.toLocaleString() + '</text>' +
-      '<text x="' + (padL - 8) + '" y="' + (padT + plotH + 4) + '" fill="#93a3ad" font-size="11" text-anchor="end">' + lo.toLocaleString() + '</text>' +
+      '<line x1="' + padL + '" y1="' + padT + '" x2="' + (W - padR) + '" y2="' + padT + '" stroke="#8a7a5c" stroke-opacity="0.45" stroke-dasharray="3 3"/>' +
+      '<line x1="' + padL + '" y1="' + (padT + plotH / 2) + '" x2="' + (W - padR) + '" y2="' + (padT + plotH / 2) + '" stroke="#8a7a5c" stroke-opacity="0.45" stroke-dasharray="3 3"/>' +
+      '<line x1="' + padL + '" y1="' + (padT + plotH) + '" x2="' + (W - padR) + '" y2="' + (padT + plotH) + '" stroke="#8a7a5c" stroke-opacity="0.7"/>' +
+      '<text x="' + (padL - 8) + '" y="' + (padT + 4) + '" fill="#8a7a5c" font-size="11" text-anchor="end">' + hi.toLocaleString() + '</text>' +
+      '<text x="' + (padL - 8) + '" y="' + (padT + plotH / 2 + 4) + '" fill="#8a7a5c" font-size="11" text-anchor="end">' + midVal.toLocaleString() + '</text>' +
+      '<text x="' + (padL - 8) + '" y="' + (padT + plotH + 4) + '" fill="#8a7a5c" font-size="11" text-anchor="end">' + lo.toLocaleString() + '</text>' +
       (areaPath ? '<path d="' + areaPath + '" fill="url(#dlGrad)"/>' : '') +
-      (linePath ? '<path d="' + linePath + '" fill="none" stroke="#63e2d3" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>' : '') +
+      (linePath ? '<path d="' + linePath + '" fill="none" stroke="#3ee0d0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>' : '') +
       dots +
-      '<text x="' + padL + '" y="' + (H - 6) + '" fill="#93a3ad" font-size="11" text-anchor="start">' + firstLabel + '</text>' +
-      (rows.length > 1 ? '<text x="' + (W - padR) + '" y="' + (H - 6) + '" fill="#93a3ad" font-size="11" text-anchor="end">' + lastLabel + '</text>' : '') +
+      '<text x="' + padL + '" y="' + (H - 6) + '" fill="#8a7a5c" font-size="11" text-anchor="start">' + firstLabel + '</text>' +
+      (rows.length > 1 ? '<text x="' + (W - padR) + '" y="' + (H - 6) + '" fill="#8a7a5c" font-size="11" text-anchor="end">' + lastLabel + '</text>' : '') +
       '</svg>';
 
     if (noteEl) {
